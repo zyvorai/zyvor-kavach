@@ -176,7 +176,7 @@ func (r *CredentialRegistry) Heartbeat(host, token, sensor string, queued int) e
 type AgentStatus struct {
 	Host     string    `json:"host"`
 	State    string    `json:"state"`
-	LastSeen time.Time `json:"last_seen,omitempty"`
+	LastSeen time.Time `json:"last_seen,omitzero"`
 	Sensor   string    `json:"sensor,omitempty"`
 	Queued   int       `json:"queued"`
 }

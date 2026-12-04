@@ -113,7 +113,9 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		log.Fatal(edr.RunAgentWithOptions(ctx, edr.NewScanner("/proc", host), *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot))
+		if err := edr.RunAgentWithOptions(ctx, edr.NewScanner("/proc", host), *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot); err != nil {
+			log.Fatal(err)
+		}
 	default:
 		log.Fatal("invalid mode")
 	}

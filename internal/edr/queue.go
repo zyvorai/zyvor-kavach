@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -161,6 +162,21 @@ func SendHeartbeat(ctx context.Context, endpoint, token, host, sensor string, qu
 	return nil
 }
 
+// enqueueAll persists events until ctx is cancelled. Each one is synced to
+// disk, so a first pass over a busy host can take minutes on a slow disk and
+// must not hold up shutdown.
+func enqueueAll(ctx context.Context, q Queue, events []Event) error {
+	for _, e := range events {
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err := q.Enqueue(e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func RunAgent(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, q Queue) error {
 	return RunAgentWithOptions(ctx, scanner, endpoint, token, interval, q, nil, "")
 }
@@ -192,20 +208,30 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 	fileTicker := time.NewTicker(3 * time.Second)
 	defer fileTicker.Stop()
 	defer retry.Stop()
-	collect := func() error {
-		for _, e := range scanner.Scan(time.Now()) {
-			if err := q.Enqueue(e); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
+	collect := func() error { return enqueueAll(ctx, q, scanner.Scan(time.Now())) }
 	if err := collect(); err != nil {
 		return err
 	}
+	if ctx.Err() != nil {
+		return nil
+	}
 	_, _ = q.Flush(ctx, endpoint, token, client)
+	// Events can be accepted while heartbeats are refused (the admin token is
+	// not a host credential), which leaves the fleet view showing no online
+	// agent. Say so, once per change.
+	var lastBeat string
+	beat := func(count int) {
+		msg := ""
+		if err := SendHeartbeat(ctx, endpoint, token, scanner.Host, string(ProbeSensor()), count, client); err != nil && ctx.Err() == nil {
+			msg = err.Error()
+		}
+		if msg != "" && msg != lastBeat {
+			log.Printf("agent: heartbeat failed, this host will not show as online: %s (heartbeats need an enrolled per-host credential)", msg)
+		}
+		lastBeat = msg
+	}
 	if count, err := q.Pending(); err == nil {
-		_ = SendHeartbeat(ctx, endpoint, token, scanner.Host, string(ProbeSensor()), count, client)
+		beat(count)
 	}
 	// Host inventories (persistence/firewall/browser/sbom) — observation only.
 	go RunHostCollectors(ctx, endpoint, token, scanner.Host, client)
@@ -223,7 +249,7 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 		case <-heartbeat.C:
 			count, err := q.Pending()
 			if err == nil {
-				_ = SendHeartbeat(ctx, endpoint, token, scanner.Host, string(ProbeSensor()), count, client)
+				beat(count)
 			}
 		case pid, ok := <-kernel:
 			if !ok {

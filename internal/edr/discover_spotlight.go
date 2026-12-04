@@ -17,7 +17,7 @@ type Asset struct {
 	Sensor    string    `json:"sensor"`
 	Online    bool      `json:"online"`
 	Apps      int       `json:"apps"`
-	LastSeen  time.Time `json:"last_seen,omitempty"`
+	LastSeen  time.Time `json:"last_seen,omitzero"`
 	Unmanaged bool      `json:"unmanaged"`
 	Tags      []string  `json:"tags,omitempty"`
 }
