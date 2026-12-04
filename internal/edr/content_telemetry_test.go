@@ -74,7 +74,7 @@ func TestTelemetryRulesFireOnPost(t *testing.T) {
 		if f.Rule == "dns-tunnel-long-txt-query" && (f.Host != "h1" || f.Destination != long || !strings.Contains(f.Evidence.Command, "TXT")) {
 			t.Errorf("dns finding fields wrong: %+v", f)
 		}
-		if f.Rule == "auth-root-ssh-success-public-ip" && (f.Severity != "high" || !containsTag(f.Tags, "T1078") || !containsTag(f.Tags, "batch:T-telemetry")) {
+		if f.Rule == "auth-root-ssh-success-public-ip" && (f.Severity != "high" || !hasExactTag(f.Tags, "T1078") || !hasExactTag(f.Tags, "batch:T-telemetry")) {
 			t.Errorf("auth finding fields wrong: %+v", f)
 		}
 	}
@@ -96,7 +96,7 @@ func TestTelemetryRulesFireOnPost(t *testing.T) {
 	}
 }
 
-func containsTag(tags []string, t string) bool {
+func hasExactTag(tags []string, t string) bool {
 	for _, x := range tags {
 		if x == t {
 			return true

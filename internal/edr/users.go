@@ -121,6 +121,7 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 			Password string `json:"password"`
 			Role     string `json:"role"`
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
 		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Username == "" || body.Password == "" {
 			http.Error(w, "bad request", 400)
 			return

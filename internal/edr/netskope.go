@@ -4,8 +4,6 @@ package edr
 import (
 	"encoding/json"
 	"net/http"
-	"sort"
-	"strings"
 	"time"
 )
 
@@ -27,9 +25,8 @@ func RegisterNetskope(mux *http.ServeMux, token string, store *Store) {
 		json.NewEncoder(w).Encode(map[string]any{
 			"product": "kavach-netskope-observation",
 			"pillars": []string{"casb", "swg", "dlp", "ztna", "ai", "sspm"},
-			"note":    "observation-only mappings of Netskope One; see /v1/netskope/{casb,swg,dlp,ztna,ai}",
+			"note":    "observation-only mappings of Netskope One; only this summary is implemented",
 			"time":    time.Now().UTC(),
 		})
 	})
-	// other handlers follow the same pattern as the feature branch
 }

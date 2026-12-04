@@ -134,6 +134,7 @@ func RegisterSuggestedActions(mux *http.ServeMux, token string, store *Store) {
 			return
 		}
 		var a SuggestedAction
+		r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
 		if json.NewDecoder(r.Body).Decode(&a) != nil || a.Host == "" || a.Action == "" {
 			http.Error(w, "bad request", 400)
 			return

@@ -119,10 +119,3 @@ func netscopeRisk(dest string, count int) string {
 	}
 	return "low"
 }
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
