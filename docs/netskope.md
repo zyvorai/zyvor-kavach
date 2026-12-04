@@ -1,13 +1,7 @@
 # Netskope-inspired observation surfaces
 
-See the full implementation on branch `feat/netskope-observation`.
+Only the summary is implemented:
 
-Endpoints (observation-only):
-- GET /v1/netskope/casb
-- GET /v1/netskope/swg
-- GET /v1/netskope/dlp
-- GET /v1/netskope/ztna
-- GET /v1/netskope/ai
-- GET /v1/netskope/summary
+- `GET /v1/netskope/summary`: names the pillars (CASB, SWG, DLP, ZTNA, AI, SSPM). Needs the bearer token or a session.
 
-Nothing is proxied or blocked.
+The per-pillar routes (`/v1/netskope/casb`, `swg`, `dlp`, `ztna`, `ai`) do not exist yet. Nothing is proxied or blocked.

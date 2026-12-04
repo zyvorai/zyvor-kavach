@@ -9,6 +9,148 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /v1/actions:
+    get:
+      summary: "Suggested actions ledger; filter status="
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+    post:
+      summary: "Record a suggested action (nothing is executed)"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/actions/suggest:
+    post:
+      summary: "Record suggestions from high and critical findings (nothing is executed)"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/ai/brief:
+    get:
+      summary: "AI brief"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/finance/india:
+    get:
+      summary: "India finance observation summary"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/guestkit/report:
+    post:
+      summary: "Ingest an offline GuestKit inspection report as findings"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/k8s/summary:
+    get:
+      summary: "Kubernetes observation summary"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/netscope/risk:
+    get:
+      summary: "Destinations scored medium or high; filter host="
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/netscope/summary:
+    get:
+      summary: "Top destinations from network events; filter host="
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/netskope/summary:
+    get:
+      summary: "Netskope-inspired pillar summary"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/posture/snapshot:
+    get:
+      summary: "Posture snapshot"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/related:
+    get:
+      summary: "Findings related to a finding or host"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/ai:
+    get:
+      summary: "SSE observation: AI applications"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/casb:
+    get:
+      summary: "SSE observation: cloud applications"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/dlp:
+    get:
+      summary: "SSE observation: data loss signals"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/private:
+    get:
+      summary: "SSE observation: private access"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/summary:
+    get:
+      summary: "SSE observation summary"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/sse/web:
+    get:
+      summary: "SSE observation: web traffic"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/users:
+    get:
+      summary: "List console users (no password hashes)"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+    post:
+      summary: "Create or replace a console user"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/xdr/storyline:
+    get:
+      summary: "Cross-source timeline"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/zscaler/summary:
+    get:
+      summary: "Zscaler-style observation summary"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/zscaler/zia:
+    get:
+      summary: "Zscaler-style observation: internet access"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+  /v1/zscaler/zpa:
+    get:
+      summary: "Zscaler-style observation: private access"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
   /healthz:
     get:
       summary: Liveness probe
@@ -831,6 +973,11 @@ paths:
         "401": { description: missing or non-admin token }
         "413": { description: body over the cap }
   /v1/zscaler/zdx:
+    get:
+      summary: "Zscaler-style observation: digital experience"
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
     post:
       summary: Score exported ZDX-style probe metrics offline per user, application and pair; admin token only
       description: Body is CSV, TSV, JSON or JSON lines of probe rows (user, app, time, page_fetch_ms, dns_ms, latency_ms, packet_loss_pct, cpu_pct and similar) or an envelope with probes and host. The score is Kavach's own formula, not the Zscaler ZDX Score. Max 100,000 rows.
