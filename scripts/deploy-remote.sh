@@ -108,11 +108,8 @@ if $SETURA_GATEWAY; then
   export KAVACH_SETURA_GATEWAY=1
 fi
 
-# Default matches lab demo login. Override with KAVACH_ADMIN_TOKEN for production.
-ADMIN_TOKEN_LOCAL="${KAVACH_ADMIN_TOKEN:-Admin@321}"
-if [[ -z "${ADMIN_TOKEN_LOCAL}" ]]; then
-  ADMIN_TOKEN_LOCAL="$(openssl rand -hex 24)"
-fi
+# Empty: the remote script keeps the token already on the host, else generates a random one.
+ADMIN_TOKEN_LOCAL="${KAVACH_ADMIN_TOKEN:-}"
 
 ssh_host() { ssh "${SSH_OPTS[@]}" "$TARGET" "$@"; }
 REMOTE_HOME="$(ssh_host 'printf %s "$HOME"')"
@@ -347,7 +344,18 @@ if [[ "\$PROFILE" != "quick" ]]; then
 fi
 
 mkdir -p "\$HOME/.kavach"
-printf '%s\n' "\$ADMIN_TOKEN" > "\$HOME/.kavach/admin-token"
+# No KAVACH_ADMIN_TOKEN: keep the stored token (host file, then cluster Secret), else make a random one.
+if [[ -z "\$ADMIN_TOKEN" && -s "\$HOME/.kavach/admin-token" ]]; then
+  ADMIN_TOKEN="\$(head -n1 "\$HOME/.kavach/admin-token")"
+fi
+if [[ -z "\$ADMIN_TOKEN" ]]; then
+  ADMIN_TOKEN="\$(kubectl -n kavach-system get secret kavach-auth -o jsonpath='{.data.token}' 2>/dev/null | base64 -d 2>/dev/null || true)"
+fi
+if [[ -z "\$ADMIN_TOKEN" ]]; then
+  ADMIN_TOKEN="\$(openssl rand -hex 24)"
+  log "generated a random admin token"
+fi
+(umask 077; printf '%s\n' "\$ADMIN_TOKEN" > "\$HOME/.kavach/admin-token")
 HOST_IP="\$(hostname -I | awk '{print \$1}')"
 cat > "\$HOME/.kavach/env" <<ENVEOF
 # Written by deploy-remote.sh
@@ -453,11 +461,7 @@ elif kubectl -n kavach-system get deploy -l app.kubernetes.io/name=kavach -o nam
 fi
 
 # Never print the token value (deploy logs get pasted into tickets).
-if [[ "\${ADMIN_TOKEN}" == "Admin@321" ]]; then
-  log "ADMIN_TOKEN is set (the lab default is in use; set KAVACH_ADMIN_TOKEN for anything beyond a lab). Value not logged; see \$HOME/.kavach/admin-token on this host."
-else
-  log "ADMIN_TOKEN is set (custom value). Value not logged; see \$HOME/.kavach/admin-token on this host."
-fi
+log "console sign-in: user admin, password = the admin token. Value not logged; read it on this host: cat \$HOME/.kavach/admin-token"
 log "KAVACH_URL=https://\${HOST_IP}:\${NODE_PORT}"
 curl -skf "https://127.0.0.1:\${NODE_PORT}/healthz" \\
   || curl -skf "https://\${HOST_IP}:\${NODE_PORT}/healthz" \\

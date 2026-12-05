@@ -10,16 +10,29 @@ The Kavach web console is an Apple.com / Netra-sister SPA served from the contro
 
 ## Login
 
-| Field | Demo value |
-|-------|------------|
+| Field | Value |
+|-------|-------|
 | Username | `admin` |
-| Password | `Admin@321` |
+| Password | the console token (`KAVACH_TOKEN`) |
+
+There is no built-in token. Read yours with the command for your install (default names; use yours if they differ):
+
+```bash
+# Helm: the chart generates a random token on the first install unless you set one
+kubectl -n kavach-system get secret kavach-auth -o jsonpath='{.data.token}' | base64 -d; echo
+# scripts/deploy-remote.sh: on the deployed host
+cat ~/.kavach/admin-token
+# Run from source with the README quick start: on that machine
+cat ~/.kavach/api-key
+```
+
+The sign-in page shows the same commands under **Don't have the token?**.
 
 Password **is** the server bearer (`KAVACH_TOKEN`). The form posts candidates to `POST /v1/session` and receives an HttpOnly `zyvor_session` cookie (1h, SameSite=Strict).
 
 Wrong username or password → “Wrong username or password.”
 
-Legacy lab tokens that used `Admin@321Admin@321` are still tried when the password is `Admin@321`, for smooth upgrades.
+For old lab installs only: when the password typed is the former lab value, the doubled form of it is tried too.
 
 ---
 

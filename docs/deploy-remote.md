@@ -64,7 +64,7 @@ missing. If Go is absent it installs a toolchain (version pinned in the script) 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `KAVACH_ADMIN_TOKEN` | `Admin@321` (lab only) | Admin token installed into the chart as `auth.token`. This is the variable the script reads, not `KAVACH_TOKEN`. An empty value also falls back to `Admin@321` (the script's random-secret branch is unreachable). Set a real secret for anything beyond a lab |
+| `KAVACH_ADMIN_TOKEN` | random | Admin token installed into the chart as `auth.token`. This is the variable the script reads, not `KAVACH_TOKEN`. Unset or empty: the script keeps the token already in `~/.kavach/admin-token` on the host (or in the `kavach-auth` Secret), else generates a random one |
 | `KAVACH_NODE_PORT` | `30899` | HTTPS NodePort for the controller |
 | `KAVACH_SETURA_HTTPS_NODE_PORT` | `30943` | HTTPS NodePort of the Setura Gateway listener |
 | `KAVACH_REMOTE_SUBDIR` | `.deployments/kavach` | Remote checkout directory, relative to the target user's `$HOME`. Use a path outside `.deployments/` on hosts where sibling projects `rsync --delete` the shared parent |
@@ -90,9 +90,9 @@ checkout directory is removed on the next deploy.
   `KAVACH_TLS_INSECURE` from `~/.kavach/env`, and also reads `KAVACH_ADMIN_TOKEN` from it as a token fallback
   (lowest precedence, after `KAVACH_TOKEN` and `ZYVOR_EDR_TOKEN`), so `kavachctl` works on that host without further setup.
 
-The script no longer prints the token. At the end of a run it logs only that `ADMIN_TOKEN` is set and
-whether the lab default (`Admin@321`) is in use; read the value from `~/.kavach/admin-token` on the
-host. The lab default still applies when `KAVACH_ADMIN_TOKEN` is unset or empty, so the flow is unchanged.
+The script never prints the token. Read it on the host with `cat ~/.kavach/admin-token`. A redeploy keeps the stored
+token unless you set `KAVACH_ADMIN_TOKEN`. Hosts deployed by an earlier version keep the old lab token until you set a
+new one.
 
 ### State and persistence
 
@@ -120,7 +120,7 @@ keep the token out of Helm values.
 
 ```bash
 export KAVACH_URL=https://HOST:30899
-export KAVACH_TOKEN="${KAVACH_ADMIN_TOKEN:-Admin@321}"
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
 export KAVACH_TLS_INSECURE=true            # self-signed lab certificate
 
 curl -sk https://HOST:30899/healthz        # public probes: /healthz /livez /readyz
@@ -136,7 +136,7 @@ curl -sk https://kavach.HOST.sslip.io:30943/healthz
 
 1. Open `https://HOST:30899/` or the Setura URL.
 2. Sign in with username **`admin`** and, as the password, the controller token
-   (`KAVACH_ADMIN_TOKEN`, lab default `Admin@321`). The console posts the token to
+   (`cat ~/.kavach/admin-token` on the host). The console posts the token to
    `POST /v1/session` and receives an HttpOnly, SameSite=Strict cookie valid for 1 hour.
 3. Prefer `kavachctl status --wait` for a CLI health board.
 

@@ -20,7 +20,7 @@ one ECS-flavoured JSON document per line, `application/x-ndjson`, no filters or 
 ## Examples
 
 ```bash
-export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN='Admin@321'
+export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 H="Authorization: Bearer $KAVACH_TOKEN"
 
 # First page, OCSF, and keep the response headers to read the cursor

@@ -65,7 +65,7 @@ documented in [kavachctl.md](kavachctl.md).
 ### Worked examples
 
 ```bash
-export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN='Admin@321'
+export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 kavachctl events summary
 kavachctl exposure report --min_score 50 --json
 kavachctl regression gate --max-regressions 0 --max-false-positives 0; echo "exit=$?"   # 0 pass, non-zero on HTTP 412

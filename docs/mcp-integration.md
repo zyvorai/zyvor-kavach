@@ -12,7 +12,7 @@ go build -o bin/kavach-mcp ./cmd/kavach-mcp
 
 ```bash
 export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
-export KAVACH_TOKEN='Admin@321'
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"   # written by deploy-remote.sh
 export KAVACH_MCP_TLS_INSECURE=true   # self-signed lab certs
 # optional ledger mutations (still observation-only on the controller):
 # export KAVACH_MCP_ALLOW_MUTATIONS=true
@@ -82,7 +82,7 @@ change as tools are added; [cli-reference.md](cli-reference.md) shows how to re-
 ## Worked example (raw JSON-RPC)
 
 ```bash
-export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN='Admin@321'
+export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 (printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"demo","version":"1"}}}' \
   '{"jsonrpc":"2.0","method":"notifications/initialized"}' \

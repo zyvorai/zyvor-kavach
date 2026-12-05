@@ -41,7 +41,7 @@ Console: **Browse → Observe** shows the ATT&CK heatmap, compliance gauges and 
 ### Worked examples
 
 ```bash
-export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN='Admin@321'
+export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 H="Authorization: Bearer $KAVACH_TOKEN"
 
 curl -s $KAVACH_URL/readyz                                  # no auth needed; 200 ok

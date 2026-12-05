@@ -11,7 +11,9 @@ How we verify Kavach stays correct and observation-only.
 ## Quick suite
 
 ```bash
-export KAVACH_TOKEN='Admin@321'
+mkdir -p ~/.kavach
+[ -s ~/.kavach/api-key ] || (umask 077; openssl rand -hex 24 > ~/.kavach/api-key)   # random token, made once
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go test ./...
 ```
 
@@ -44,7 +46,7 @@ With a running server:
 
 ```bash
 export KAVACH_URL=http://127.0.0.1:8099
-export KAVACH_TOKEN=Admin@321
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 
 curl -sf "$KAVACH_URL/healthz"
 curl -sf -H "Authorization: Bearer $KAVACH_TOKEN" "$KAVACH_URL/v1/summary"
@@ -72,7 +74,7 @@ KAVACH_URL=$KAVACH_URL KAVACH_TOKEN=$KAVACH_TOKEN ./bin/kavachctl status
 
 ```bash
 export KAVACH_URL=http://127.0.0.1:8099   # or https://…:30943
-export KAVACH_TOKEN=Admin@321
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 export KAVACH_TLS_INSECURE=true            # if self-signed HTTPS
 ./scripts/demo-lab.sh
 ```
@@ -84,7 +86,7 @@ Exercises common GETs against a live controller.
 ## Console checks
 
 1. Open `/` — login shell shows username + password.  
-2. Sign in `admin` / `Admin@321`.  
+2. Sign in as `admin` with the token as password.  
 3. Confirm Overview uses full width (~1800px shell).  
 4. Browse → **eBPF** shows health metrics + feature table.  
 4b. Browse → **Finance** shows exchanges, rails, institutions, events.  
@@ -99,11 +101,12 @@ Exercises common GETs against a live controller.
 ./scripts/deploy-remote.sh sus@HOST --k8s --setura-gateway
 # wait for pods Ready
 kubectl -n kavach-system get pods,svc
-curl -sk -H "Authorization: Bearer Admin@321" \
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
+curl -sk -H "Authorization: Bearer $KAVACH_TOKEN" \
   https://kavach.HOST.sslip.io:30943/v1/summary
 ```
 
-Helm requires `auth.token` ≥ 8 characters (`Admin@321` is valid).
+An `auth.token` you set must be at least 8 characters; without one the chart generates a random token.
 
 ---
 

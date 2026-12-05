@@ -14,14 +14,17 @@ Start with the [product story](/), then the [tutorial](./tutorial.md) for a firs
 ## Quickstart
 
 ```bash
-export KAVACH_TOKEN='Admin@321'
+mkdir -p ~/.kavach
+[ -s ~/.kavach/api-key ] || (umask 077; openssl rand -hex 24 > ~/.kavach/api-key)   # random token, made once
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go test ./...
 go run ./cmd/kavach -mode server -listen 127.0.0.1:8099
 # second terminal:
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go run ./cmd/kavach -mode agent -url http://127.0.0.1:8099
 ```
 
-Console: http://127.0.0.1:8099/ — sign in **`admin` / `Admin@321`**.
+Console: http://127.0.0.1:8099/ — sign in as **`admin`** with the token as password (`cat ~/.kavach/api-key`).
 
 ## Documentation map
 

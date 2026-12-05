@@ -11,7 +11,9 @@ This walkthrough takes you from zero to a working observation-only EDR console, 
 ```bash
 git clone https://github.com/zyvorai/zyvor-kavach.git
 cd zyvor-kavach
-export KAVACH_TOKEN='Admin@321'
+mkdir -p ~/.kavach
+[ -s ~/.kavach/api-key ] || (umask 077; openssl rand -hex 24 > ~/.kavach/api-key)   # random token, made once
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go test ./...
 ```
 
@@ -41,7 +43,7 @@ curl -s http://127.0.0.1:8099/healthz
 Open the console: http://127.0.0.1:8099/
 
 - **Username:** `admin`
-- **Password:** your `KAVACH_TOKEN` (`Admin@321` in this tutorial). The console posts the token to
+- **Password:** your `KAVACH_TOKEN` (`cat ~/.kavach/api-key` prints it). The console posts the token to
   `POST /v1/session`; there is a single shared token and no separate user database.
 
 You should see the Overview story hero, metric band, and Browse navigation.
@@ -53,7 +55,7 @@ You should see the Overview story hero, metric band, and Browse navigation.
 In a second terminal:
 
 ```bash
-export KAVACH_TOKEN='Admin@321'
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go run ./cmd/kavach -mode agent \
   -url http://127.0.0.1:8099 \
   -interval 3s
@@ -75,7 +77,7 @@ Or in the console: **Fleet**.
 ```bash
 go build -o bin/kavachctl ./cmd/kavachctl
 export KAVACH_URL=http://127.0.0.1:8099
-export KAVACH_TOKEN=Admin@321
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 
 ./bin/kavachctl status
 ./bin/kavachctl findings
@@ -291,13 +293,14 @@ Then:
 
 ```bash
 export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
-export KAVACH_TOKEN=Admin@321
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
 export KAVACH_TLS_INSECURE=true
 ./bin/kavachctl status --wait
 ```
 
-The deploy script reads `KAVACH_ADMIN_TOKEN` (default `Admin@321`) for the chart token. Browser: same URL, accept the
-self-signed cert, sign in as `admin` with that token as the password.
+The deploy script takes the chart token from `KAVACH_ADMIN_TOKEN`; without it, it generates a random one and keeps it
+in `~/.kavach/admin-token` on the host. Browser: same URL, accept the self-signed cert, sign in as `admin` with that
+token as the password.
 
 Full steps: [deploy-remote.md](deploy-remote.md), [setura-gateway.md](setura-gateway.md).
 
@@ -309,7 +312,7 @@ With a running server:
 
 ```bash
 export KAVACH_URL=http://127.0.0.1:8099
-export KAVACH_TOKEN=Admin@321
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 ./scripts/demo-lab.sh
 ```
 
