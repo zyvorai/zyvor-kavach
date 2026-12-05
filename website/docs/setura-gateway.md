@@ -43,8 +43,8 @@ and `BackendTLSPolicy`.
 helm upgrade --install kavach ./helm/kavach -n kavach-system \
   --set auth.token="$KAVACH_TOKEN" \
   --set seturaGateway.enabled=true \
-  --set seturaGateway.hostname=kavach.80.79.5.173.sslip.io \
-  --set seturaGateway.addressHint=80.79.5.173 \
+  --set seturaGateway.hostname=kavach.192.0.2.10.sslip.io \
+  --set seturaGateway.addressHint=192.0.2.10 \
   --set agent.enabled=false
 ```
 
@@ -52,7 +52,7 @@ Or via remote deploy (this also patches the `setura-gateway` Service in
 `setura-system` to type NodePort with `30943` and `30980`):
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --k8s --setura-gateway
+./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 ```
 
 Then open `https://kavach.<node-ip>.sslip.io:30943/` (self-signed; `curl -sk`).
@@ -92,7 +92,7 @@ Prefer `seturaGateway.*` unless you explicitly want Cilium’s GatewayClass.
 | `enabled` | `false` | Render the Setura Gateway objects. Off unless you opt in (`--setura-gateway` on deploy sets it) |
 | `gatewayClassName` | `setura` | GatewayClass of Setura Gateway; `k8s/bootstrap/ensure-setura-gateway.sh` checks the Gateway API CRDs and this class (installing the controller with the `setura` CLI if it is missing) and exits non-zero if the class is owned by another controller (`KAVACH_SETURA_GATEWAY_CLASS`, `KAVACH_SETURA_IMAGE` and `KAVACH_SETURA_NAMESPACE` override the defaults) |
 | `hostname` | empty | HTTPS listener hostname. When empty the chart builds `kavach.<addressHint with dots replaced by dashes>.sslip.io`. `deploy-remote.sh` passes `kavach.<node-ip>.sslip.io` explicitly |
-| `addressHint` | `80.79.5.173` | Only used to build a default hostname and certificate SAN; set it to your node IP |
+| `addressHint` | empty | Only used to build a default hostname and certificate SAN; set it to your node IP |
 | `httpsPort` / `httpPort` | `8443` / `8080` | Gateway listener ports |
 | `httpsNodePort` / `httpNodePort` | `30943` / `30980` | NodePorts applied by `deploy-remote.sh` to the shared `setura-gateway` Service (the chart itself does not own that Service) |
 | `httpRedirect` | `true` | Adds an HTTP to HTTPS redirect `HTTPRoute` |
@@ -108,10 +108,10 @@ app `HTTPRoute`, the redirect `HTTPRoute` and `BackendTLSPolicy` (SNI
 ```bash
 kubectl get gatewayclass setura
 kubectl -n kavach-system get gateway,httproute,backendtlspolicy
-curl -sk https://kavach.80.79.5.173.sslip.io:30943/healthz
-curl -sk -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.80.79.5.173.sslip.io:30943/v1/summary
+curl -sk https://kavach.192.0.2.10.sslip.io:30943/healthz
+curl -sk -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:30943/v1/summary
 # live stream through the gateway (should stay open):
-curl -skN -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.80.79.5.173.sslip.io:30943/v1/stream
+curl -skN -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:30943/v1/stream
 kavachctl doctor     # with KAVACH_URL pointing at the Setura URL
 ```
 

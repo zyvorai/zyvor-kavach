@@ -286,13 +286,13 @@ Pull-based with checkpointing; format mappings were not validated against any ve
 Run the test gates first ([deploy-remote.md](deploy-remote.md) explains the gated flow), then:
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --k8s --setura-gateway
+./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 ```
 
 Then:
 
 ```bash
-export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
+export KAVACH_URL=https://kavach.192.0.2.10.sslip.io:30943
 export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
 export KAVACH_TLS_INSECURE=true
 ./bin/kavachctl status --wait

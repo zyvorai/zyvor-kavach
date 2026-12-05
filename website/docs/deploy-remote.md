@@ -11,7 +11,7 @@ needed, and installs the Helm chart. Default lab access is **HTTPS NodePort
 ## Usage
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --k8s
+./scripts/deploy-remote.sh user@host --k8s
 # → https://HOST:30899
 ```
 

@@ -2,28 +2,28 @@
 # ─────────────────────────────────────────────────────────────
 # Kavach — Deploy remote + health verification
 #
-# Canonical lab path (kept for repeat deploys):
-#   ./scripts/deploy-and-test.sh
-#   ./scripts/deploy-and-test.sh 80.79.5.173 sus
-#   ./scripts/deploy-and-test.sh sus@80.79.5.173
+# Usage:
+#   ./scripts/deploy-and-test.sh user@host
+#   ./scripts/deploy-and-test.sh host user
+#   KAVACH_DEPLOY_HOST=user@host ./scripts/deploy-and-test.sh --quick
 #
-# Defaults to the shared demo host (same lab as PacketWolf/Netra).
 # Extra flags are forwarded to deploy-remote.sh (--k8s, --quick, …).
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-HOST="${1:-80.79.5.173}"
-USER="${2:-sus}"
+usage() { echo "usage: $0 user@host [flags], or set KAVACH_DEPLOY_HOST=user@host" >&2; exit 2; }
 
-if [[ "$HOST" == *@* ]]; then
-  exec "${SCRIPT_DIR}/deploy-remote.sh" "$HOST" "${@:2}"
+# With no host argument (nothing, or flags only), use KAVACH_DEPLOY_HOST.
+if [[ $# -eq 0 || "$1" == -* ]]; then
+  [[ -n "${KAVACH_DEPLOY_HOST:-}" ]] || usage
+  exec "${SCRIPT_DIR}/deploy-remote.sh" "$KAVACH_DEPLOY_HOST" "$@"
 fi
 
-# When only flags are passed (e.g. --quick), treat first arg as a flag and use defaults.
-if [[ "$HOST" == -* ]]; then
-  exec "${SCRIPT_DIR}/deploy-remote.sh" "sus@80.79.5.173" "$@"
+if [[ "$1" == *@* ]]; then
+  exec "${SCRIPT_DIR}/deploy-remote.sh" "$@"
 fi
 
-exec "${SCRIPT_DIR}/deploy-remote.sh" "$HOST" "$USER" "${@:3}"
+[[ $# -ge 2 ]] || usage
+exec "${SCRIPT_DIR}/deploy-remote.sh" "$@"

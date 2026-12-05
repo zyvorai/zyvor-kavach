@@ -27,7 +27,7 @@ go build -o bin/kavachctl ./cmd/kavachctl
 The console username is `admin` and the password is the token itself ([how to read it](console.md)).
 
 ```bash
-export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
+export KAVACH_URL=https://kavach.192.0.2.10.sslip.io:30943
 export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"   # written by deploy-remote.sh
 export KAVACH_TLS_INSECURE=true
 ```
