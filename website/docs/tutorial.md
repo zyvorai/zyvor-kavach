@@ -201,13 +201,13 @@ Console: **World** domain loader.
 ## 11. Deploy to the lab cluster (optional)
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --k8s --setura-gateway
+./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 ```
 
 Then:
 
 ```bash
-export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
+export KAVACH_URL=https://kavach.192.0.2.10.sslip.io:30943
 export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
 export KAVACH_TLS_INSECURE=true
 ./bin/kavachctl status --wait

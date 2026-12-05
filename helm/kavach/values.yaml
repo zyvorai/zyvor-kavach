@@ -92,7 +92,7 @@ seturaGateway:
   # Public hostname for the HTTPS listener (sslip.io-friendly if addressHint set).
   hostname: ""
   # Used only to build a default hostname when hostname is empty.
-  addressHint: "80.79.5.173"
+  addressHint: ""
   path: /
   requestTimeout: "0s"
   httpRedirect: true

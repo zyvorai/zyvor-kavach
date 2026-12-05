@@ -23,14 +23,14 @@ gate is green. They mirror the CI jobs in `.github/workflows/ci.yml` (`go`, `go-
 go test -race -timeout 30m ./... \
   && go test ./... \
   && go vet ./... \
-  && ./scripts/deploy-remote.sh sus@80.79.5.173 --k8s --setura-gateway
+  && ./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 ```
 
 Then verify (the script already curls `/healthz` at the end, but `--verify-only` is the
 repeatable check):
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --verify-only
+./scripts/deploy-remote.sh user@host --verify-only
 ```
 
 Do not push or deploy from a tree where either test run was skipped; the two runs prove
@@ -39,11 +39,11 @@ different things (race safety versus full statistical coverage).
 ## Usage
 
 ```bash
-./scripts/deploy-remote.sh sus@80.79.5.173 --k8s
+./scripts/deploy-remote.sh user@host --k8s
 # -> https://HOST:30899
 ./scripts/deploy-remote.sh HOST USER --quick        # argument order HOST USER also works
-./scripts/deploy-and-test.sh                        # lab wrapper, defaults to the shared demo host
-./scripts/deploy-and-test.sh sus@80.79.5.173 --quick
+KAVACH_DEPLOY_HOST=user@host ./scripts/deploy-and-test.sh   # deploy and health check
+./scripts/deploy-and-test.sh user@host --quick
 ```
 
 | Profile / flag | What it does |

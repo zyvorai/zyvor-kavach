@@ -27,8 +27,18 @@ Observation-first endpoint, cloud, and AI security by [ZYVOR](https://zyvor.dev)
 
 ## Quickstart
 
+**Install the dependencies in one step** (Debian or Ubuntu; uses `sudo`):
+
 ```bash
 git clone https://github.com/zyvorai/zyvor-kavach.git && cd zyvor-kavach
+./scripts/install-deps.sh
+```
+
+It installs git, openssl, Go, Helm and kubectl; tools that are already new enough are left alone, and downloads are checked against their published SHA-256. It does not create a Kubernetes cluster or install Docker or Podman. Installing more than one Zyvor product? See [Install the whole stack](https://github.com/zyvorai/zyvor-kairon/blob/main/docs/guides/install-the-stack.md).
+
+Run from source (from the checkout):
+
+```bash
 mkdir -p ~/.kavach
 [ -s ~/.kavach/api-key ] || (umask 077; openssl rand -hex 24 > ~/.kavach/api-key)   # random token, made once
 export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
@@ -49,6 +59,20 @@ KAVACH_URL=http://127.0.0.1:8099 ./bin/kavachctl status
 open http://127.0.0.1:8099/   # sign in: username admin, password = the token
 cat ~/.kavach/api-key         # prints the token
 ```
+
+### Install on Kubernetes (Helm)
+
+No public Kavach image is published, so build one and load it where the cluster can run it. On a k3s node, with Docker, from the checkout:
+
+```bash
+docker build -t kavach:local .
+docker save kavach:local | sudo k3s ctr -n k8s.io images import -
+helm upgrade --install kavach ./helm/kavach -n kavach-system --create-namespace \
+  --set image.repository=docker.io/library/kavach --set image.tag=local \
+  --set agent.enabled=false --wait
+```
+
+This installs the controller and console on NodePort `30899` (`https://<node-ip>:30899/`, self-signed certificate). With Podman, build and save the image as `docker.io/library/kavach:local`. On another cluster, push the image to your registry and set `image.repository` and `image.tag` to match. The node agent needs its own image and stays off here.
 
 ### Console password
 
@@ -84,7 +108,7 @@ go run ./cmd/kavach -mode server -listen 0.0.0.0:8099 -tls-cert tls.crt -tls-key
 
 ```bash
 go test -race -timeout 30m ./... && go test ./... && go vet ./...
-KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh sus@80.79.5.173 --k8s --setura-gateway
+KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 # NodePort  → https://HOST:30899/
 # Setura    → https://kavach.HOST.sslip.io:30943/
 ```
