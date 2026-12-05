@@ -29,7 +29,9 @@ Observation-first endpoint, cloud, and AI security by [ZYVOR](https://zyvor.dev)
 
 ```bash
 git clone https://github.com/zyvorai/zyvor-kavach.git && cd zyvor-kavach
-export KAVACH_TOKEN='Admin@321'
+mkdir -p ~/.kavach
+[ -s ~/.kavach/api-key ] || (umask 077; openssl rand -hex 24 > ~/.kavach/api-key)   # random token, made once
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 
 go run ./cmd/kavach -mode server -listen 127.0.0.1:8099
 ```
@@ -40,12 +42,23 @@ The token must be at least 8 characters (a warning is logged under 16). State is
 Second terminal:
 
 ```bash
-export KAVACH_TOKEN='Admin@321'
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go run ./cmd/kavach -mode agent -url http://127.0.0.1:8099
 go build -o bin/kavachctl ./cmd/kavachctl
 KAVACH_URL=http://127.0.0.1:8099 ./bin/kavachctl status
-open http://127.0.0.1:8099/   # username admin, password = your KAVACH_TOKEN
+open http://127.0.0.1:8099/   # sign in: username admin, password = the token
+cat ~/.kavach/api-key         # prints the token
 ```
+
+### Console password
+
+Sign in as `admin`. The password is the console token; there is no fixed default. Read it with the command for your install (default names; use yours if you changed them):
+
+| Install | Command |
+|---|---|
+| Quick start above (from source) | `cat ~/.kavach/api-key` |
+| Helm (random on the first install unless `auth.token` is set) | `kubectl -n kavach-system get secret kavach-auth -o jsonpath='{.data.token}' \| base64 -d; echo` |
+| `scripts/deploy-remote.sh` (on the deployed host) | `cat ~/.kavach/admin-token` |
 
 Check it end to end:
 
@@ -62,8 +75,9 @@ curl -s -H "Authorization: Bearer $KAVACH_TOKEN" http://127.0.0.1:8099/v1/summar
 **Local**
 
 ```bash
-export KAVACH_TOKEN='Admin@321'
-go run ./cmd/kavach -mode server -listen 0.0.0.0:8099
+export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
+# a non-loopback listener needs TLS
+go run ./cmd/kavach -mode server -listen 0.0.0.0:8099 -tls-cert tls.crt -tls-key tls.key
 ```
 
 **Kubernetes lab** (run the test gates first, see [deploy-remote.md](docs/deploy-remote.md); the script does not run tests itself)
@@ -83,7 +97,7 @@ KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh sus@80.79.5.17
 
 | Surface | |
 |---------|--|
-| **Console** | Sign in as `admin` with the controller token as password (lab default `Admin@321`) — [console.md](docs/console.md) |
+| **Console** | Sign in as `admin` with the controller token as password ([read it](#console-password)) — [console.md](docs/console.md) |
 | **kavachctl** | `status` · `doctor` · `watch` · `findings` · `export` · `exposure` · `fleet slo` · `finance` · `sectors` · `ebpf` — [kavachctl.md](docs/kavachctl.md), [cli-reference.md](docs/cli-reference.md) |
 | **Finance** | Banks, UPI, insurance, IRDAI — never freezes money — [finance.md](docs/finance.md) |
 | **Sectors** | Rail, fleets, industry, space — never immobilizes — [sectors.md](docs/sectors.md) |

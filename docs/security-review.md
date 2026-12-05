@@ -146,8 +146,8 @@ These came out of a documentation pass that compared docs to code. They are obse
 2. **Fixed:** a corrupt `<store>.incidents` file is moved aside to `.corrupt-<unixtime>` and the ledger starts empty (`TestIncidentLedgerCorruptMovedAside`). The credential registry stays fail-closed on invalid JSON, now with a clear error instead of a bare JSON error (`TestCredentialRegistryCorruptFailsClosedClearly`); see [persistence-files.md](persistence-files.md).
 3. **Fixed:** the chart no longer sets `KAVACH_TLS_INSECURE` for agents and `tls.agentInsecureSkipVerify` was removed. The agent never skips verification (the safer option); use `-ca` / `mtls.secretName`.
 4. **`KAVACH_SIEM_FORMAT` is cosmetic:** the push payload is always ECS-flavoured JSON.
-5. **`deploy-remote.sh`** no longer logs the admin token (fixed: it logs only that a token is set and whether the lab default is in use). Its random-token fallback is still unreachable
-   (`${KAVACH_ADMIN_TOKEN:-Admin@321}`), so the lab default is used whenever the variable is empty ([deploy-remote.md](deploy-remote.md)).
+5. **Fixed:** `deploy-remote.sh` no longer logs the admin token, and it no longer falls back to a fixed lab token: without
+   `KAVACH_ADMIN_TOKEN` it keeps the stored token or generates a random one ([deploy-remote.md](deploy-remote.md)).
    (`kavachctl` now accepts `KAVACH_ADMIN_TOKEN` as the lowest-precedence token fallback, so the `~/.kavach/env` the script writes works.)
 
 ## Accepted risks

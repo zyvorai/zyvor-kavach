@@ -876,6 +876,14 @@ main {
   width: 100%;
   margin-top: 4px;
 }
+.login-hint, .login-help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
+.login-help summary { cursor: pointer; }
+.login-help p { margin: 8px 0 0; }
+.login-cmd { margin-top: 10px; }
+.login-cmd > span { display: block; margin-bottom: 4px; color: var(--text-tertiary); }
+.login-cmd > div { display: flex; align-items: flex-start; gap: 8px; }
+.login-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; user-select: all; }
+.login-copy { font: inherit; font-size: 12px; cursor: pointer; background: none; border: 0; padding: 0; color: var(--text-secondary); text-decoration: underline; }
 .tokenbox {
   font-size: 12px;
   color: var(--text-tertiary);
@@ -1497,6 +1505,27 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       Password
       <input id="password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
     </label>
+    <p class="login-hint">The username is <code>admin</code>. The password is the console token (<code>KAVACH_TOKEN</code>).</p>
+    <details class="login-help">
+      <summary>Don&rsquo;t have the token?</summary>
+      <p>Run the command for your install, then paste the output as the password.</p>
+      <div class="login-cmd">
+        <span>Kubernetes (Helm)</span>
+        <div><code id="cmd-helm">kubectl -n kavach-system get secret kavach-auth -o jsonpath='{.data.token}' | base64 -d; echo</code>
+        <button type="button" class="login-copy" data-copy="cmd-helm" aria-label="Copy the Kubernetes command">Copy</button></div>
+      </div>
+      <div class="login-cmd">
+        <span>deploy-remote.sh, on the deployed host</span>
+        <div><code id="cmd-host">cat ~/.kavach/admin-token</code>
+        <button type="button" class="login-copy" data-copy="cmd-host" aria-label="Copy the deployed host command">Copy</button></div>
+      </div>
+      <div class="login-cmd">
+        <span>Run from source (README quick start), on that machine</span>
+        <div><code id="cmd-local">cat ~/.kavach/api-key</code>
+        <button type="button" class="login-copy" data-copy="cmd-local" aria-label="Copy the from-source command">Copy</button></div>
+      </div>
+      <p>These are the default names; use yours if the install differs. Started another way, the token is the <code>KAVACH_TOKEN</code> the server was started with.</p>
+    </details>
     <p id="error" class="login-error" role="alert" aria-live="assertive"></p>
     <button class="primary" type="submit" id="login-btn">Sign in</button>
   </form>
@@ -5651,6 +5680,17 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
 
   $('login-host').textContent = location.host || location.hostname || 'localhost';
+  document.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($(btn.getAttribute('data-copy')).textContent);
+        btn.textContent = 'Copied';
+      } catch (_) {
+        btn.textContent = 'Select and copy';
+      }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    });
+  });
 
   document.querySelectorAll('.navlinks [data-page], .nav-browse-menu [data-page]').forEach((btn) => {
     btn.addEventListener('click', () => showPage(btn.getAttribute('data-page')));

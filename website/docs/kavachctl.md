@@ -24,11 +24,11 @@ go build -o bin/kavachctl ./cmd/kavachctl
 | `~/.kavach/api-key` | Token file if env unset |
 | `~/.kavach/env` | Optional dotenv |
 
-Demo login password `Admin@321` is the API token when deployed with that secret.
+The console username is `admin` and the password is the token itself ([how to read it](console.md)).
 
 ```bash
 export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
-export KAVACH_TOKEN='Admin@321'
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"   # written by deploy-remote.sh
 export KAVACH_TLS_INSECURE=true
 ```
 

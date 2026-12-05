@@ -24,8 +24,8 @@ go build -o bin/kavachctl ./cmd/kavachctl
 | `KAVACH_CLI_NO_BANNER` | Any value hides the TTY banner |
 | `KAVACH_CLI_COLOR` | `true`/`false` (or `0`) forces colour on or off; `NO_COLOR` and `TERM=dumb` always turn it off; default is colour on a TTY |
 
-Demo login password `Admin@321` is the API token when deployed with that secret. The console username is `admin`; the
-password is the token itself.
+The console username is `admin` and the password is the token itself. Nothing ships a default token: the Helm
+chart and `deploy-remote.sh` generate a random one ([console.md](console.md#login) shows how to read it).
 
 Token resolution order: `KAVACH_TOKEN`, then `ZYVOR_EDR_TOKEN`, then `~/.kavach/env`, then `~/.kavach/api-key`. Note that
 `KAVACH_ADMIN_TOKEN` (written by `deploy-remote.sh` into `~/.kavach/env` on the remote host) is **not** read by
@@ -35,7 +35,7 @@ a listener that requires mTLS ([agent-mtls.md](agent-mtls.md)).
 
 ```bash
 export KAVACH_URL=https://kavach.80.79.5.173.sslip.io:30943
-export KAVACH_TOKEN='Admin@321'
+export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"   # written by deploy-remote.sh
 export KAVACH_TLS_INSECURE=true
 ```
 

@@ -78,7 +78,7 @@ console session. `POST /v1/ebpf/events` is capped at 4 MiB and `POST /v1/ebpf/fe
 ### Worked example (real output from a macOS lab, no kernel sensor)
 
 ```bash
-export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN='Admin@321'
+export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 H="Authorization: Bearer $KAVACH_TOKEN"
 
 curl -s -H "$H" $KAVACH_URL/v1/ebpf/health

@@ -15,7 +15,10 @@ agentImage:
 
 replicaCount: 1
 
-# Admin bearer token (min 8 chars; lab default Admin@321). Prefer existingSecret in real installs.
+# Admin bearer token, also the console password for user "admin". Empty: a random
+# token is generated on the first install and kept in the kavach-auth Secret across
+# upgrades. helm template and Argo CD cannot read that Secret, so set token or
+# existingSecret there. A value you set must be at least 8 characters.
 auth:
   existingSecret: ""
   # Key in the Secret that holds the admin token.

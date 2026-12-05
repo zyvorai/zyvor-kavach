@@ -15,8 +15,11 @@ Kavach {{ .Chart.AppVersion | default .Chart.Version }}
     open {{ $scheme }}://127.0.0.1:{{ .Values.service.port }}
 {{- end }}
 
-  Auth: send Authorization: Bearer $KAVACH_TOKEN
-        (docs also accept the legacy env name ZYVOR_EDR_TOKEN for the same secret)
+  Console sign-in: username admin, password = the admin token. Read it with:
+    kubectl -n {{ .Release.Namespace }} get secret {{ include "kavach.authSecretName" . }} -o jsonpath='{.data.{{ .Values.auth.secretKey | default "token" }}}' | base64 -d; echo
+
+  API: send Authorization: Bearer $KAVACH_TOKEN (the same token)
+       (docs also accept the legacy env name ZYVOR_EDR_TOKEN for it)
 
 {{- if .Values.agent.enabled }}
   Agent DaemonSet: kavach-agent (enabled)
