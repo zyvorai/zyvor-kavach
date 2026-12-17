@@ -41,6 +41,11 @@ func requireAdminOrSession(w http.ResponseWriter, r *http.Request, token string)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false, false
 	}
+	if !admin && sessionRole(r, token) == "viewer" {
+		// A console user whose role is viewer has a session like any other, but it is read-only.
+		http.Error(w, "forbidden: this user is read-only", http.StatusForbidden)
+		return false, false
+	}
 	return admin, true
 }
 
@@ -84,6 +89,9 @@ func requestRole(r *http.Request, token string) string {
 	}
 	if p, ok := requestUserToken(r); ok {
 		return p.Role // the role comes from the token, never from a header the caller sets
+	}
+	if user, ok := sessionIdentity(r, token); ok && user != "" {
+		return sessionRole(r, token) // a console user's role is the one in the store, never a header the caller sets
 	}
 	if h := strings.TrimSpace(r.Header.Get("X-Kavach-Role")); h != "" {
 		return strings.ToLower(h)

@@ -590,7 +590,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		}
 		metrics.Write(w, store, registry)
 	})
-	return Harden(viewerReadOnly(metrics.Middleware(mux)))
+	return Harden(identifySession(token, viewerReadOnly(metrics.Middleware(mux))))
 }
 func Poll(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, client *http.Client) error {
 	if interval < time.Second {

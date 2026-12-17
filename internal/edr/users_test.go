@@ -131,7 +131,7 @@ func TestOnlyTheSharedTokenManagesConsoleUsers(t *testing.T) {
 	cookie := "zyvor_session=" + strconvI(ts) + "." + sessionSignature(master, strconvI(ts))
 	_, analyst, _ := mint(t, srv2, master, `{"user":"ana","role":"analyst"}`)
 	_, viewer, _ := mint(t, srv2, master, `{"user":"vic","role":"viewer"}`)
-	body := `{"username":"eve","password":"correct horse battery","role":"admin"}`
+	body := `{"username":"eve","password":"correct horse battery","role":"analyst"}`
 	do := func(method, auth, cookie string) int {
 		req, _ := http.NewRequest(method, srv2.URL+"/v1/users", strings.NewReader(body))
 		if auth != "" {

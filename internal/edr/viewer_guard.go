@@ -58,12 +58,17 @@ func viewerMayCall(method, path string) bool {
 	return false
 }
 
-// viewerReadOnly refuses a write made with a viewer user token. Other credentials pass through untouched.
+// viewerReadOnly refuses a write made with a viewer user token, or from the session of a console user whose role
+// is viewer (identifySession records that). Other credentials pass through untouched.
 func viewerReadOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !viewerMayCall(r.Method, r.URL.Path) {
 			if p, ok := requestUserToken(r); ok && p.Role == "viewer" {
 				http.Error(w, "forbidden: this token is read-only", http.StatusForbidden)
+				return
+			}
+			if who, ok := requestSessionWho(r); ok && who.Role == "viewer" {
+				http.Error(w, "forbidden: this user is read-only", http.StatusForbidden)
 				return
 			}
 		}

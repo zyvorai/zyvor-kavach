@@ -3,7 +3,6 @@ package edr
 import (
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/base64"
 	"encoding/json"
@@ -23,27 +22,8 @@ func sessionSignature(secret, payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 func validSession(r *http.Request, secret string) bool {
-	if secret == "" {
-		return false // an empty secret would make the cookie forgeable by anyone
-	}
-	c, err := r.Cookie("zyvor_session")
-	if err != nil {
-		return false
-	}
-	parts := strings.Split(c.Value, ".")
-	if len(parts) != 2 {
-		return false
-	}
-	ts, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return false
-	}
-	now := time.Now().Unix()
-	if ts > now+60 || ts < now-3600 {
-		return false
-	}
-	expected := sessionSignature(secret, parts[0])
-	return subtle.ConstantTimeCompare([]byte(parts[1]), []byte(expected)) == 1
+	_, ok := sessionIdentity(r, secret)
+	return ok
 }
 func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 	mux.HandleFunc("GET /kavach-mark.svg", func(w http.ResponseWriter, r *http.Request) {
@@ -68,14 +48,34 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		defer r.Body.Close()
 		var credentials struct {
-			Token string `json:"token"`
+			Token    string `json:"token"`
+			Username string `json:"username"`
+			Password string `json:"password"`
 		}
-		if json.NewDecoder(r.Body).Decode(&credentials) != nil || !secureEqual(credentials.Token, token) {
+		if json.NewDecoder(r.Body).Decode(&credentials) != nil {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		user := ""
+		if credentials.Username != "" {
+			// A console user signs in with their own password. When a user name is given the shared token is not
+			// tried as well, so one request is one kind of attempt.
+			if globalUsers == nil {
+				http.Error(w, "unauthorized", 401)
+				return
+			}
+			u, ok := globalUsers.Authenticate(credentials.Username, credentials.Password)
+			if !ok || len(u.Username) > maxConsoleUserLen {
+				http.Error(w, "unauthorized", 401)
+				return
+			}
+			user = u.Username
+		} else if !secureEqual(credentials.Token, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
-		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: ts + "." + sessionSignature(token, ts), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: 3600})
+		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: sessionCookieValue(token, ts, user), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second)})
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"ok":true}`)
 	})

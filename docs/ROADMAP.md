@@ -13,29 +13,29 @@ Last updated: 2026-11-27.
 
 ## 1. Multi-user auth / RBAC (or OIDC)
 
-**Status:** Partial (advisory roles exist)
+**Status:** Partial (console users with enforced analyst and viewer roles shipped; the four built-in roles under `KAVACH_RBAC` and OIDC still open)
 
 **Current state**
 - Single shared `KAVACH_TOKEN` (or session cookie derived from it).
 - `KAVACH_RBAC=1` + `X-Kavach-Role` / `KAVACH_ROLE` gives advisory restrictions (`internal/edr/authz.go`). Roles: admin, analyst, viewer, mssp. Not a hard authorisation boundary.
-- Console login is username `admin` + token as password.
+- Console login is username `admin` + token as password, or a console user's own name and password.
 
 **Goal**
 Proper multi-user identity so multiple analysts can work without sharing the admin token. Required for real Enterprise deployments.
 
 **Acceptance criteria**
-- [ ] User store (file-backed first, Postgres later) with hashed passwords or OIDC.
+- [x] User store (file-backed first, Postgres later) with hashed passwords or OIDC. (File-backed, salted PBKDF2.)
 - [ ] Roles enforced as a real boundary (not advisory) when `KAVACH_RBAC=1`.
-- [ ] Console login accepts real users; session cookie carries user id + role.
-- [ ] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.).
-- [ ] Backward compatible: empty user store or missing `KAVACH_RBAC` falls back to current single-token behaviour.
+- [x] Console login accepts real users; the session cookie carries the user id, and the role is read from the store on each request, so it applies at once. (Analyst and viewer are enforced, including for every write route.)
+- [ ] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.). (Alert-rule changes, tuning and rule lifecycle do; the rest are still to do.)
+- [x] Backward compatible: empty user store or missing `KAVACH_RBAC` falls back to current single-token behaviour.
 - [ ] Optional OIDC (Dex or any OIDC provider) for SSO; offline-capable when IdP is unreachable.
-- [ ] Docs: `docs/auth.md`, update `docs/security-review.md` and `docs/architecture.md`.
+- [ ] Docs: `docs/auth.md` (done), update `docs/security-review.md` and `docs/architecture.md`.
 
 **Next steps**
 1. Add `users.json` (or similar) persistence next to other state files.
 2. Extend `requireAuth` / `requireRole` to check the real user store when enabled.
-3. Console login form gains a username field that is not hard-coded to `admin`.
+3. (Done) Console login accepts console users, not only `admin`.
 
 ---
 

@@ -24,9 +24,12 @@ cat ~/.kavach/api-key
 
 The sign-in page shows the same commands under **Don't have the token?**.
 
-Password **is** the server bearer (`KAVACH_TOKEN`). The form posts candidates to `POST /v1/session` and receives an HttpOnly `zyvor_session` cookie (1h, SameSite=Strict).
+Two ways to sign in, both ending in an HttpOnly `zyvor_session` cookie (1h, SameSite=Strict) from `POST /v1/session`:
 
-Wrong username or password gives "Wrong username or password."
+- **The shared token:** username `admin`, and the password **is** the server bearer (`KAVACH_TOKEN`). This is how it has always worked, and it is what a deployment with no console users uses.
+- **A console user:** their own username and password, as created with `POST /v1/users` (see [auth.md](auth.md)). Their role decides what they can do: an analyst works as a shared-token session does, a viewer reads and runs queries but every other write is refused. The role is read from the user store on each request, so changing it or removing the user applies to a session that is already open.
+
+Wrong username or password gives "Wrong username or password." Sign-in attempts are limited per address, so a run of wrong guesses is answered "rate limited" for a short while.
 
 For old lab installs only: when the password typed is the former lab value, the doubled form of it is tried too.
 
