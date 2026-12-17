@@ -91,8 +91,11 @@ func requestRole(r *http.Request, token string) string {
 	if v := strings.TrimSpace(os.Getenv("KAVACH_ROLE")); v != "" {
 		return strings.ToLower(v)
 	}
+	if _, role, ok := sessionUser(r, token); ok && role != "" {
+		return strings.ToLower(role)
+	}
 	if validSession(r, token) {
-		return "analyst"
+		return "analyst" // legacy token session
 	}
 	return "viewer"
 }

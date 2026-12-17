@@ -22,28 +22,64 @@ func sessionSignature(secret, payload string) string {
 	mac.Write([]byte("kavach-session-v1:" + payload))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
+
+// sessionCookieValue builds a cookie value. For token-only (legacy) it is "ts.sig".
+// For multi-user it is "ts.username.role.sig" (username and role are URL-safe; they contain no dots).
+func sessionCookieValue(secret, ts, username, role string) string {
+	if username == "" {
+		return ts + "." + sessionSignature(secret, ts)
+	}
+	payload := ts + "." + username + "." + role
+	return payload + "." + sessionSignature(secret, payload)
+}
+
 func validSession(r *http.Request, secret string) bool {
+	_, ok := sessionUser(r, secret)
+	return ok
+}
+
+// sessionUser returns the authenticated user and role from the session cookie, or empty for a legacy token session.
+// ok is false if the cookie is missing, expired, or the signature does not match.
+func sessionUser(r *http.Request, secret string) (username, role string, ok bool) {
 	if secret == "" {
-		return false // an empty secret would make the cookie forgeable by anyone
+		return "", "", false
 	}
 	c, err := r.Cookie("zyvor_session")
 	if err != nil {
-		return false
+		return "", "", false
 	}
 	parts := strings.Split(c.Value, ".")
-	if len(parts) != 2 {
-		return false
+	if len(parts) < 2 {
+		return "", "", false
 	}
-	ts, err := strconv.ParseInt(parts[0], 10, 64)
+	tsStr := parts[0]
+	ts, err := strconv.ParseInt(tsStr, 10, 64)
 	if err != nil {
-		return false
+		return "", "", false
 	}
 	now := time.Now().Unix()
 	if ts > now+60 || ts < now-3600 {
-		return false
+		return "", "", false
 	}
-	expected := sessionSignature(secret, parts[0])
-	return subtle.ConstantTimeCompare([]byte(parts[1]), []byte(expected)) == 1
+	var payload, sig string
+	if len(parts) == 2 {
+		// legacy: ts.sig
+		payload = tsStr
+		sig = parts[1]
+	} else if len(parts) == 4 {
+		// multi-user: ts.username.role.sig
+		payload = parts[0] + "." + parts[1] + "." + parts[2]
+		sig = parts[3]
+		username = parts[1]
+		role = parts[2]
+	} else {
+		return "", "", false
+	}
+	expected := sessionSignature(secret, payload)
+	if subtle.ConstantTimeCompare([]byte(sig), []byte(expected)) != 1 {
+		return "", "", false
+	}
+	return username, role, true
 }
 func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 	mux.HandleFunc("GET /kavach-mark.svg", func(w http.ResponseWriter, r *http.Request) {
@@ -68,14 +104,46 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		defer r.Body.Close()
 		var credentials struct {
-			Token string `json:"token"`
+			Token    string `json:"token"`
+			Username string `json:"username"`
+			Password string `json:"password"`
 		}
-		if json.NewDecoder(r.Body).Decode(&credentials) != nil || !secureEqual(credentials.Token, token) {
+		if json.NewDecoder(r.Body).Decode(&credentials) != nil {
+			http.Error(w, "bad request", 400)
+			return
+		}
+		var username, role string
+		authed := false
+		// Prefer real user store when a username is supplied and users exist.
+		if credentials.Username != "" && credentials.Password != "" && globalUsers != nil {
+			if u, ok := globalUsers.Authenticate(credentials.Username, credentials.Password); ok {
+				username = u.Username
+				role = u.Role
+				if role == "" {
+					role = "analyst"
+				}
+				authed = true
+			}
+		}
+		// Fall back to the shared admin token (legacy / empty user store).
+		if !authed && credentials.Token != "" && secureEqual(credentials.Token, token) {
+			authed = true
+			// username/role stay empty → legacy cookie
+		}
+		if !authed {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
-		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: ts + "." + sessionSignature(token, ts), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: 3600})
+		http.SetCookie(w, &http.Cookie{
+			Name:     "zyvor_session",
+			Value:    sessionCookieValue(token, ts, username, role),
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   r.TLS != nil,
+			SameSite: http.SameSiteStrictMode,
+			MaxAge:   3600,
+		})
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"ok":true}`)
 	})

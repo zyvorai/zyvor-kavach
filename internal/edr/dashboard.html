@@ -1734,7 +1734,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </label>
     </div>
     <p id="error" class="login-error" role="alert" aria-live="assertive"></p>
-    <p class="login-hint">The username is <code>admin</code>. The password is the console token (<code>KAVACH_TOKEN</code>).</p>
+    <p class="login-hint">Use a real user account (created via <code>POST /v1/users</code>) or the shared admin token as password with username <code>admin</code>.</p>
     <details class="login-help">
       <summary>Don&rsquo;t have the token?</summary>
       <p>Run the command for your install, then paste the output as the password.</p>
@@ -6719,14 +6719,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   });
 
   function bearerCandidates(username, password) {
-    if (username !== 'admin' || !password) return [];
-    const out = [];
-    if (password === 'Admin@321') {
-      out.push('Admin@321');
-      out.push('Admin@321Admin@321'); // legacy lab token
-    }
-    if (!out.includes(password)) out.push(password);
-    return out;
+    // Prefer real multi-user credentials when a non-admin username is given,
+    // or when the password does not look like the shared token path.
+    // The backend accepts either {username, password} or legacy {token}.
+    return null; // no longer used; login posts credentials directly
   }
 
   $('loginform').addEventListener('submit', async (e) => {
@@ -6735,25 +6731,22 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     const btn = $('login-btn');
     const user = ($('username').value || '').trim();
     const pass = $('password').value || '';
-    const tokens = bearerCandidates(user, pass);
     btn.disabled = true;
-    if (!tokens.length) {
-      $('error').textContent = 'Wrong username or password.';
+    if (!user || !pass) {
+      $('error').textContent = 'Username and password are required.';
       btn.disabled = false;
       return;
     }
     let ok = false;
-    for (const token of tokens) {
-      try {
-        await request('/v1/session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-        ok = true;
-        break;
-      } catch (_) { /* try next candidate */ }
-    }
+    try {
+      // Send both so the backend can choose: real user store or legacy token.
+      await request('/v1/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: user, password: pass, token: (user === 'admin' ? pass : '') }),
+      });
+      ok = true;
+    } catch (_) { /* fall through */ }
     if (ok) {
       $('password').value = '';
       try {
