@@ -703,6 +703,32 @@ main {
 .tl-svg .fdot:focus-visible { outline: none; stroke: var(--apple-blue); stroke-width: 2.5; }
 .tl-svg:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 8px; }
 .viz-legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--sw); }
+/* Process tree in the finding drawer */
+.pt-hint { margin: 0; font-size: 13px; color: var(--text-tertiary); }
+#ptree-out p.hint { font-size: 13px; color: var(--text-tertiary); margin: 6px 0 0; }
+.pt { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+.pt ul { list-style: none; margin: 0; padding: 0 0 0 12px; position: relative; }
+.pt ul::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 14px; width: 1px; background: var(--hairline-1); }
+.pt li { position: relative; margin: 0; padding: 3px 0; }
+.pt ul > li::before { content: ""; position: absolute; left: -7px; top: 17px; width: 7px; height: 1px; background: var(--hairline-1); }
+.pt-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; border-radius: 10px; border: 1px solid transparent; }
+.pt-row.is-start { border-color: var(--apple-blue); background: color-mix(in srgb, var(--apple-blue) 10%, transparent); }
+.pt-ico { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--apple-blue); }
+.pt-ico.dest { border-radius: 2px; background: var(--viz-low); }
+.pt-ico.file { border-radius: 2px; background: var(--viz-medium); transform: rotate(45deg); }
+.pt-name { font-weight: 600; color: var(--text-primary); }
+.pt-meta { color: var(--text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pt-cmd { flex-basis: 100%; margin-left: 0; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.pt-tog { all: unset; box-sizing: border-box; flex: none; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--text-secondary); cursor: pointer; font-size: 13px; line-height: 1; }
+.pt-tog:hover, .pt-tog:focus-visible { background: var(--hover-fill); }
+.pt-tog:focus-visible { box-shadow: var(--focus-ring); }
+.pt-chip { all: unset; box-sizing: border-box; cursor: pointer; padding: 1px 8px; border-radius: 980px; font-size: 11px; font-weight: 600; color: var(--text-primary); border: 1px solid var(--sev, var(--hairline-1)); background: color-mix(in srgb, var(--sev, transparent) 16%, transparent); }
+.pt-chip:focus-visible { box-shadow: var(--focus-ring); }
+.pt-chip.s-critical { --sev: var(--viz-critical); }
+.pt-chip.s-high { --sev: var(--viz-high); }
+.pt-chip.s-medium { --sev: var(--viz-medium); }
+.pt-chip.s-low { --sev: var(--viz-low); }
+.pt-deny { color: var(--danger-text); font-weight: 600; font-size: 12px; }
 .chapter {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -4371,6 +4397,11 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         </dl>
       </div>
       <div class="drawer-section">
+        <h3>Process tree</h3>
+        <p class="pt-hint" id="ptree-hint">Where this process came from and what it started, within three steps.</p>
+        <div id="ptree-out" aria-live="polite"></div>
+      </div>
+      <div class="drawer-section">
         <h3>AI score</h3>
         <div class="score-line">
           <span class="score-num" id="ai-score-num">—</span>
@@ -5146,6 +5177,108 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     $('drawer-root').hidden = true;
   }
 
+  // ── Process tree for a finding (drawer): ancestors above, what it started below ──
+  let ptToken = 0;
+  function ptBase(v) {
+    const t = String(v || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || String(v || '');
+    return t.length > 28 ? t.slice(0, 27) + '…' : t;
+  }
+  async function loadProcessTree(fid) {
+    const out = $('ptree-out');
+    if (!out) return;
+    const my = ++ptToken;
+    out.replaceChildren(el('p', 'Tracing…', 'hint'));
+    out.setAttribute('aria-busy', 'true');
+    let r;
+    try { r = await request('/v1/prov/trace?finding_id=' + encodeURIComponent(fid) + '&dir=both&hops=3'); }
+    catch (e) { if (my !== ptToken) return; out.removeAttribute('aria-busy'); out.replaceChildren(el('p', 'The process tree could not be loaded (' + e.message + ').', 'hint')); return; }
+    if (my !== ptToken) return;
+    out.removeAttribute('aria-busy');
+    out.replaceChildren();
+    r = r || {};
+    if (r.attached === false) { out.appendChild(el('p', 'This finding is not attached to an observed process, so there is no tree: ' + (r.reason || 'no reason given') + '.', 'hint')); return; }
+    const nodes = r.nodes || [], edges = r.edges || [];
+    if (!nodes.length) { out.appendChild(el('p', 'No process history was observed around this finding.', 'hint')); return; }
+    const byId = {};
+    nodes.forEach((n) => { byId[n.id] = n; });
+    const kids = {}, hasParent = {};
+    const leaves = {};
+    edges.forEach((e) => {
+      if (!byId[e.from] || !byId[e.to] || e.from === e.to) return;
+      if (e.kind === 'spawn') { (kids[e.from] = kids[e.from] || []).push(e.to); hasParent[e.to] = true; }
+      else { (leaves[e.from] = leaves[e.from] || []).push(e); }
+    });
+    const first = (id) => Date.parse(byId[id].first_seen) || 0;
+    Object.keys(kids).forEach((k) => kids[k].sort((a, b) => first(a) - first(b)));
+    const roots = nodes.filter((n) => n.kind === 'process' && !hasParent[n.id]).map((n) => n.id).sort((a, b) => first(a) - first(b));
+    let drawn = 0;
+    const CAP = 80;
+    const seen = {};
+    const sevOf = (id) => { const f = (cache.findings || []).find((x) => x.id === id); return f ? vizSev(f.severity) : 'low'; };
+    function row(n, isStart, edge) {
+      const d = el('div', '', 'pt-row' + (isStart ? ' is-start' : ''));
+      const dest = n.kind !== 'process';
+      d.appendChild(el('span', '', 'pt-ico' + (dest ? (n.kind === 'file' ? ' file' : ' dest') : '')));
+      d.appendChild(el('span', dest ? ptBase(n.label || n.id) : ptBase(n.exe || n.command || 'pid ' + n.pid), 'pt-name'));
+      const bits = [];
+      if (!dest && n.pid) bits.push('pid ' + n.pid);
+      if (dest && edge) bits.push(edge.kind === 'connect' ? 'connected' : 'file');
+      if (n.first_seen) { const d0 = new Date(n.first_seen); if (!isNaN(d0)) bits.push(d0.toISOString().slice(11, 19)); }
+      d.appendChild(el('span', bits.join(' · '), 'pt-meta'));
+      if (edge && edge.verdict && String(edge.verdict).toLowerCase() === 'deny') d.appendChild(el('span', 'denied', 'pt-deny'));
+      if (isStart) d.appendChild(el('span', 'this finding', 'pt-meta'));
+      (n.finding_ids || []).filter((f) => f !== fid).forEach((f) => {
+        const k = sevOf(f);
+        const b = el('button', k + ' finding', 'pt-chip s-' + k);
+        b.type = 'button';
+        b.setAttribute('aria-label', 'Open related ' + k + ' finding ' + f);
+        b.addEventListener('click', () => { const ff = (cache.findings || []).find((x) => x.id === f); if (ff) openDrawer(ff); });
+        d.appendChild(b);
+      });
+      if (!dest && n.command && n.command !== n.exe) d.appendChild(el('span', n.command, 'pt-cmd mono'));
+      return d;
+    }
+    function build(id, depth) {
+      const n = byId[id];
+      if (!n || seen[id] || drawn >= CAP) return null;
+      seen[id] = true; drawn++;
+      const li = document.createElement('li');
+      li.setAttribute('role', 'treeitem');
+      const isStart = id === r.start;
+      const rowEl = row(n, isStart, null);
+      const children = (kids[id] || []).slice();
+      const lv = leaves[id] || [];
+      if (children.length || lv.length) {
+        const tog = el('button', '▾', 'pt-tog');
+        tog.type = 'button';
+        tog.setAttribute('aria-expanded', 'true');
+        tog.setAttribute('aria-label', 'Collapse ' + (n.exe || n.command || 'node'));
+        rowEl.insertBefore(tog, rowEl.firstChild);
+        const ul = document.createElement('ul');
+        ul.setAttribute('role', 'group');
+        children.forEach((c) => { const x = build(c, depth + 1); if (x) ul.appendChild(x); });
+        lv.slice(0, 12).forEach((e) => {
+          const t = byId[e.to]; if (!t || seen[t.id]) return; seen[t.id] = true; drawn++;
+          const l = document.createElement('li'); l.setAttribute('role', 'treeitem'); l.appendChild(row(t, false, e)); ul.appendChild(l);
+        });
+        tog.addEventListener('click', () => { const open = tog.getAttribute('aria-expanded') === 'true'; tog.setAttribute('aria-expanded', open ? 'false' : 'true'); tog.textContent = open ? '▸' : '▾'; ul.hidden = open; });
+        li.appendChild(rowEl); li.appendChild(ul);
+      } else li.appendChild(rowEl);
+      return li;
+    }
+    const tree = document.createElement('ul');
+    tree.className = 'pt';
+    tree.setAttribute('role', 'tree');
+    tree.setAttribute('aria-label', 'Process tree around this finding');
+    roots.forEach((id) => { const x = build(id, 0); if (x) tree.appendChild(x); });
+    out.appendChild(tree);
+    const note = [];
+    if (r.truncated) note.push('The server cut the trace at ' + r.node_cap + ' nodes.');
+    if (nodes.length > drawn) note.push('Showing ' + drawn + ' of ' + nodes.length + ' nodes.');
+    if (note.length) out.appendChild(el('p', note.join(' '), 'hint'));
+    const st = tree.querySelector('.is-start');
+    if (st) st.scrollIntoView({ block: 'nearest' });
+  }
   function openDrawer(finding) {
     if (!finding) return;
     selectedFindingId = finding.id || '';
@@ -5170,6 +5303,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     syncIncidentFindingSelect();
     if (typeof fbDrawerOpen === 'function') fbDrawerOpen(finding.id);
     loadAIScore(finding.id);
+    loadProcessTree(finding.id);
   }
 
   async function loadAIScore(id) {
