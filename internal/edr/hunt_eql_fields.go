@@ -15,7 +15,7 @@ const (
 )
 
 // SeqCategories is the ordered list of event categories.
-var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module"}
+var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit"}
 
 // SeqField describes one queryable field.
 type SeqField struct {
@@ -63,12 +63,16 @@ var seqCatalogue = []seqCatalog{
 		{Name: "destination", Type: ftString, Note: "destination string as reported by the adapter (typically host or ip[:port])"},
 		{Name: "verdict", Type: ftString, Optional: true}, {Name: "source", Type: ftString, Optional: true, Note: "which adapter/sensor reported it"},
 		{Name: "process_start", Type: ftString, Optional: true},
+		{Name: "guid", Type: ftString, Optional: true, Note: "the process's GUID (host agent only)"},
+		{Name: "proto", Type: ftString, Optional: true, Note: "tcp|udp; the five-tuple fields are set only by the host agent"},
+		{Name: "src_ip", Type: ftString, Optional: true}, {Name: "src_port", Type: ftInt, Optional: true},
+		{Name: "dst_ip", Type: ftString, Optional: true}, {Name: "dst_port", Type: ftInt, Optional: true},
+		{Name: "state", Type: ftString, Optional: true, Note: "established|syn_sent|connected"},
+		{Name: "direction", Type: ftString, Optional: true, Note: "inbound|outbound"},
 	}, []SeqAbsent{
 		{"executable", "network events carry no process image; join on pid (sequence by host, pid) and match the image in the process step"},
 		{"command", "network events carry no command line"},
-		{"port", "no separate port field; match with destination like \"*:443\""},
-		{"protocol", "protocol is not recorded"}, {"bytes", "byte counts are not recorded"},
-		{"direction", "direction is not recorded"}, {"source_ip", "local address is not recorded on network events"},
+		{"bytes", "byte counts are not recorded"},
 	}},
 	{"file", "file ledger (file scanner / agent ingest)", []SeqField{
 		seqHost, seqPIDOpt,
@@ -103,6 +107,12 @@ var seqCatalogue = []seqCatalog{
 		{Name: "signed", Type: ftBool}, {Name: "signer", Type: ftString, Optional: true},
 		{Name: "kind", Type: ftString, Note: "dll|so|kext|driver"},
 	}, []SeqAbsent{{"executable", "module events carry no loading image; join on pid"}}},
+	{"process_exit", "telemetry ring (type process_exit)", []SeqField{
+		seqHost, seqPIDOpt, {Name: "user", Type: ftString, Optional: true},
+		{Name: "guid", Type: ftString, Optional: true}, {Name: "executable", Type: ftString, Optional: true},
+		{Name: "command", Type: ftString, Optional: true},
+		{Name: "observed_ms", Type: ftInt, Optional: true, Note: "how long the process was seen running: a lower bound on its life"},
+	}, []SeqAbsent{{"exit_code", "a poll sees that a process is gone, not how it ended"}}},
 }
 
 func seqLookupCat(cat string) (*seqCatalog, bool) {
