@@ -689,6 +689,20 @@ main {
 .cg .edge.cg-draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: cg-draw 600ms ease forwards; }
 @keyframes cg-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .cg .cg-in { animation: none; } .cg .edge.cg-draw { animation: none; stroke-dashoffset: 0; } .cg .node { transition: none; } }
+/* Host timeline: a lane per host; activity bars under finding dots. */
+.tl-svg .lane-bg { fill: var(--fill-tertiary); }
+.tl-svg .host-label { fill: var(--text-primary); font-size: 12px; font-family: inherit; font-weight: 600; }
+.tl-svg .bar-p { fill: var(--apple-blue); }
+.tl-svg .bar-n { fill: var(--viz-low); }
+.tl-svg .bar-d { fill: var(--viz-critical); }
+.tl-svg .fdot { stroke: var(--surface-1); stroke-width: 1.5; cursor: pointer; }
+.tl-svg .fdot.s-critical { fill: var(--viz-critical); }
+.tl-svg .fdot.s-high { fill: var(--viz-high); }
+.tl-svg .fdot.s-medium { fill: var(--viz-medium); }
+.tl-svg .fdot.s-low { fill: var(--viz-low); }
+.tl-svg .fdot:focus-visible { outline: none; stroke: var(--apple-blue); stroke-width: 2.5; }
+.tl-svg:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 8px; }
+.viz-legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--sw); }
 .chapter {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -1823,8 +1837,6 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           <div class="viz-tiles" id="viz-fleet"></div>
         </div>
       </section>
-      <div class="viz-tip" id="viz-tip" role="presentation"></div>
-      <div class="viz-sr" id="viz-live" aria-live="polite"></div>
       <div class="apple-story-stack apple-story-stack--after-metrics">
         <article class="chapter">
           <div>
@@ -1875,6 +1887,14 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <h1>Recent events</h1>
         <p class="lede">Latest process and network signals observed by this controller.</p>
       </header>
+      <section class="viz" aria-label="Host timeline">
+        <div class="viz-card viz-card--full">
+          <h3>Host timeline</h3>
+          <p id="tl-sub">One lane per host: activity as bars, findings as dots.</p>
+          <div id="tl-lanes"></div>
+          <div class="viz-legend" id="tl-legend"></div>
+        </div>
+      </section>
       <p class="table-caption">Process</p>
       <div class="table-wrap">
         <table>
@@ -4308,6 +4328,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     </section>
     <!-- === end auditor bundle page === -->
   </main>
+  <div class="viz-tip" id="viz-tip" role="presentation"></div>
+  <div class="viz-sr" id="viz-live" aria-live="polite"></div>
   <footer>© Zyvor · Kavach · Sister to Netra · Security without compromise.</footer>
 </div>
 
@@ -4814,11 +4836,146 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     renderSpark('sp-findings', all);
     renderSpark('sp-high', high);
   }
+  // ── Host timeline: one lane per host over a window sized to the data ──
+  function renderLanes() {
+    const host = $('tl-lanes');
+    if (!host) return;
+    const now = Date.now();
+    const P = cache.process || [], N = cache.network || [], F = cache.findings || [];
+    const ts = (v) => vizTime(v);
+    const times = [];
+    P.forEach((e) => times.push(ts(e.time))); N.forEach((e) => times.push(ts(e.time))); F.forEach((f) => times.push(ts(f.time)));
+    const valid = times.filter((t) => Number.isFinite(t) && t <= now);
+    host.replaceChildren();
+    const legend = $('tl-legend');
+    if (legend) {
+      legend.replaceChildren();
+      [['--apple-blue', 'Process events'], ['--viz-low', 'Network flows'], ['--viz-critical', 'Denied flows'], ['--viz-high', 'Finding (dot, coloured by severity)']].forEach((x) => {
+        const sp = document.createElement('span'); const i = document.createElement('i'); i.className = 'sw'; i.style.setProperty('--sw', 'var(' + x[0] + ')');
+        sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); legend.appendChild(sp);
+      });
+    }
+    const sub = $('tl-sub');
+    if (!valid.length) {
+      if (sub) sub.textContent = 'One lane per host. Nothing observed yet; lanes appear as agents report.';
+      const svg = svgEl('svg', { viewBox: '0 0 640 90', role: 'img', 'aria-label': 'No events to show yet' }, host);
+      svgEl('rect', { class: 'lane-bg', x: 0, y: 18, width: 640, height: 54, rx: 10 }, svg);
+      const t = svgEl('text', { class: 'viz-empty', x: 320, y: 50 }, svg); t.textContent = 'No events or findings yet';
+      return;
+    }
+    const spans = [900000, 3600000, 21600000, 86400000, 604800000];
+    const earliest = Math.min(...valid);
+    const W_MS = spans.find((x) => now - earliest <= x) || spans[spans.length - 1];
+    const start = now - W_MS;
+    const B = 96;
+    const bw = W_MS / B;
+    const lanes = new Map();
+    const lane = (h) => { const k = h || 'unknown'; if (!lanes.has(k)) lanes.set(k, { host: k, p: new Array(B).fill(0), n: new Array(B).fill(0), d: new Array(B).fill(0), f: [] }); return lanes.get(k); };
+    const bi = (t) => Math.min(B - 1, Math.floor((t - start) / bw));
+    P.forEach((e) => { const t = ts(e.time); if (t >= start && t <= now) lane(e.host).p[bi(t)]++; });
+    N.forEach((e) => { const t = ts(e.time); if (t >= start && t <= now) { const L = lane(e.host); (String(e.verdict || '').toLowerCase() === 'deny' ? L.d : L.n)[bi(t)]++; } });
+    F.forEach((f) => { const t = ts(f.time); if (t >= start && t <= now) lane(f.host).f.push({ t, sev: vizSev(f.severity), f }); });
+    const score = (L) => L.f.length * 1000 + L.p.reduce((a, b) => a + b, 0) + L.n.reduce((a, b) => a + b, 0) + L.d.reduce((a, b) => a + b, 0);
+    const all = [...lanes.values()].sort((a, b) => score(b) - score(a));
+    const MAXL = 10;
+    const shown = all.slice(0, MAXL);
+    const spanLabel = W_MS <= 3600000 ? Math.round(W_MS / 60000) + ' minutes' : W_MS <= 86400000 ? Math.round(W_MS / 3600000) + ' hours' : '7 days';
+    if (sub) sub.textContent = 'Last ' + spanLabel + ', ' + vizPlural(all.length, 'host', 'hosts') + (all.length > MAXL ? ' (busiest ' + MAXL + ' shown)' : '') + '. Bars are activity; dots are findings.';
+    const LW = 120, RW = 8, LH = 46, GAP = 6, TOP = 4, AX = 22, W = 760;
+    const H = TOP + shown.length * (LH + GAP) + AX;
+    const px0 = LW, px1 = W - RW;
+    const X = (t) => px0 + ((t - start) / W_MS) * (px1 - px0);
+    const maxC = Math.max(1, ...shown.flatMap((L) => L.p.map((v, i) => v + L.n[i] + L.d[i])));
+    const svg = svgEl('svg', { class: 'tl-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'group', tabindex: 0, 'aria-label': 'Host timeline: ' + vizPlural(shown.length, 'lane', 'lanes') + ' over the last ' + spanLabel + '. Use the left and right arrow keys to move through time, up and down to change host.' }, host);
+    const rows = [];
+    shown.forEach((L, li) => {
+      const y0 = TOP + li * (LH + GAP);
+      svgEl('rect', { class: 'lane-bg', x: px0, y: y0, width: px1 - px0, height: LH, rx: 8 }, svg);
+      const lab = svgEl('text', { class: 'host-label', x: LW - 10, y: y0 + LH / 2 + 4, 'text-anchor': 'end' }, svg);
+      lab.textContent = String(L.host).length > 16 ? String(L.host).slice(0, 15) + '…' : L.host;
+      const tt = svgEl('title', {}, lab); tt.textContent = L.host;
+      const barW = ((px1 - px0) / B) - 1;
+      for (let i = 0; i < B; i++) {
+        const tot = L.p[i] + L.n[i] + L.d[i];
+        if (!tot) continue;
+        let yb = y0 + LH - 4;
+        const totH = Math.max(3, (tot / maxC) * (LH - 18));
+        [['bar-p', L.p[i]], ['bar-n', L.n[i]], ['bar-d', L.d[i]]].forEach((seg) => {
+          if (!seg[1]) return;
+          const h = totH * (seg[1] / tot);
+          yb -= h;
+          svgEl('rect', { class: seg[0], x: px0 + (i * (px1 - px0)) / B, y: yb, width: Math.max(1.5, barW), height: h, rx: 1 }, svg);
+        });
+      }
+      L.f.forEach((d) => {
+        const c = svgEl('circle', { class: 'fdot s-' + d.sev, cx: X(d.t), cy: y0 + 9, r: 5.5, tabindex: 0, role: 'button', 'aria-label': (d.f.rule || 'finding') + ' on ' + L.host + ', ' + d.sev + ', ' + fmtTime(d.f.time) + '. Open finding.' }, svg);
+        const t = svgEl('title', {}, c); t.textContent = (d.f.rule || 'finding') + ' · ' + d.sev + ' · ' + fmtTime(d.f.time);
+        c.addEventListener('click', () => openDrawer(d.f));
+        c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); openDrawer(d.f); } });
+      });
+      rows.push({ L, y0 });
+    });
+    // time axis
+    const fmtAx = (t) => { const d = new Date(t); return W_MS > 86400000 ? (d.getMonth() + 1) + '/' + d.getDate() : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    for (let k = 0; k <= 4; k++) {
+      const t = start + (W_MS * k) / 4;
+      const tx = svgEl('text', { class: 'axis-label', x: X(t), y: H - 6, 'text-anchor': k === 0 ? 'start' : k === 4 ? 'end' : 'middle' }, svg);
+      tx.textContent = k === 4 ? 'now' : fmtAx(t);
+    }
+    const guide = svgEl('line', { class: 'guide', y1: TOP, y2: H - AX }, svg);
+    const hit = svgEl('rect', { x: px0, y: TOP, width: px1 - px0, height: H - AX - TOP, fill: 'transparent' }, svg);
+    hit.style.pointerEvents = 'all';
+    // Hit area sits under the dots (added first in z-order below them): re-append dots afterwards.
+    svg.querySelectorAll('.fdot').forEach((n) => svg.appendChild(n));
+    let cb = B - 1, cl = 0;
+    const show = (b, l, cx, cy) => {
+      const L = rows[l].L;
+      const gx = px0 + ((b + 0.5) * (px1 - px0)) / B;
+      guide.setAttribute('x1', gx); guide.setAttribute('x2', gx); guide.classList.add('on');
+      const from = start + b * bw, to = from + bw;
+      const fs = L.f.filter((d) => d.t >= from && d.t < to + (b === B - 1 ? 1 : 0));
+      const lines = ['<b>' + L.host + '</b>', fmtAx(from) + '–' + fmtAx(to)];
+      if (L.p[b]) lines.push(vizPlural(L.p[b], 'process event', 'process events'));
+      if (L.n[b]) lines.push(vizPlural(L.n[b], 'network flow', 'network flows'));
+      if (L.d[b]) lines.push(vizPlural(L.d[b], 'denied flow', 'denied flows'));
+      fs.slice(0, 3).forEach((d) => lines.push(SEV_NAME[d.sev] + ': ' + (d.f.rule || 'finding')));
+      if (fs.length > 3) lines.push('+' + (fs.length - 3) + ' more findings');
+      if (lines.length === 2) lines.push('No activity');
+      vizTip(lines.join('<br>'), cx, cy);
+      const live = $('viz-live'); if (live) live.textContent = L.host + ', ' + lines.slice(1).join(', ').replace(/<[^>]+>/g, '');
+    };
+    const hide = () => { guide.classList.remove('on'); vizTip(null); };
+    hit.addEventListener('pointermove', (ev) => {
+      const r = svg.getBoundingClientRect();
+      const sx = ((ev.clientX - r.left) / r.width) * W, sy = ((ev.clientY - r.top) / r.height) * H;
+      const b = Math.max(0, Math.min(B - 1, Math.floor(((sx - px0) / (px1 - px0)) * B)));
+      const l = Math.max(0, Math.min(rows.length - 1, Math.floor((sy - TOP) / (LH + GAP))));
+      show(b, l, ev.clientX, ev.clientY);
+    });
+    hit.addEventListener('pointerleave', hide);
+    const kb = () => { const r = svg.getBoundingClientRect(); show(cb, cl, r.left + ((px0 + ((cb + 0.5) * (px1 - px0)) / B) / W) * r.width, r.top + ((TOP + cl * (LH + GAP)) / H) * r.height); };
+    svg.addEventListener('keydown', (ev) => {
+      if (ev.target !== svg) return;
+      const k = ev.key;
+      if (k === 'Escape') { hide(); return; }
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(k)) return;
+      ev.preventDefault();
+      if (k === 'ArrowLeft') cb = Math.max(0, cb - 1);
+      if (k === 'ArrowRight') cb = Math.min(B - 1, cb + 1);
+      if (k === 'Home') cb = 0;
+      if (k === 'End') cb = B - 1;
+      if (k === 'ArrowUp') cl = Math.max(0, cl - 1);
+      if (k === 'ArrowDown') cl = Math.min(rows.length - 1, cl + 1);
+      kb();
+    });
+    svg.addEventListener('focus', (ev) => { if (ev.target === svg && svg.matches(':focus-visible')) kb(); });
+    svg.addEventListener('blur', hide);
+  }
   let vizQueued = false;
   function scheduleViz() {
     if (vizQueued) return;
     vizQueued = true;
-    requestAnimationFrame(() => { vizQueued = false; renderOverviewViz(); });
+    requestAnimationFrame(() => { vizQueued = false; renderOverviewViz(); renderLanes(); });
   }
 
   function countUp(node, target) {
