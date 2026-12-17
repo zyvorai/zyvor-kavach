@@ -753,6 +753,13 @@ main {
 .rk-top .vl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 @media (max-width: 900px) { .viz.viz--halves { grid-template-columns: minmax(0, 1fr); } .rk-top li { grid-template-columns: minmax(60px, 110px) 1fr 36px; } }
 @media (prefers-reduced-motion: reduce) { .gg .g-val, .band-bar i, .rk-top .tr i { transition: none; } }
+/* API tokens page */
+.tok-reveal { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--warning-border); background: var(--warning-bg); border-radius: var(--radius-md, 12px); }
+.tok-reveal-head { margin: 0 0 10px; color: var(--warning-text); font-size: 14px; }
+.tok-reveal-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tok-value { flex: 1 1 320px; min-width: 0; font-family: var(--font-mono); font-size: 13px; }
+.tok-exp-soon { color: var(--warning-text); font-weight: 600; }
+.tok-exp-past { color: var(--danger-text, var(--warning-text)); font-weight: 600; }
 .chapter {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -1785,6 +1792,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <button type="button" data-page="observe" role="menuitem">Observe</button>
         <button type="button" data-page="ebpf" role="menuitem">eBPF</button>
         <button type="button" data-page="alerts" role="menuitem">Alerts</button>
+        <button type="button" data-page="tokens" role="menuitem">API tokens</button>
         <button type="button" data-page="risk" role="menuitem">Risk</button>
         <button type="button" data-page="soc" role="menuitem">SOC</button>
         <button type="button" data-page="posture" role="menuitem">Posture</button>
@@ -2685,6 +2693,66 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <table>
           <thead><tr><th>Status</th><th>Time</th><th>Rule</th><th>Finding</th><th>Destination</th><th>Attempts</th><th>Detail</th></tr></thead>
           <tbody id="alert-delivery-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="page-tokens" class="page" hidden>
+      <header class="page-hero">
+        <p class="apple-eyebrow">Access</p>
+        <h1>API tokens. One per person.</h1>
+        <p class="lede">The shared console token names nobody. A personal token belongs to one person, has a role and an expiry, and can be revoked on its own. Tokens only read and report; nothing here contains or changes a host.</p>
+      </header>
+      <div class="work-panel" id="tok-work">
+        <h3>New token</h3>
+        <p class="hint">An analyst token can do what a console session can. A viewer token can read and run queries, but every other write is refused. The token is shown once, right after you create it.</p>
+        <form id="tok-form" novalidate>
+          <div class="work-grid">
+            <div class="field">
+              <label for="tok-user">Person</label>
+              <input class="input-field" id="tok-user" type="text" maxlength="64" placeholder="ana or ana@example.com" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="tok-role">Role</label>
+              <select class="select-field" id="tok-role">
+                <option value="analyst" selected>analyst</option>
+                <option value="viewer">viewer</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tok-days">Expires after</label>
+              <select class="select-field" id="tok-days">
+                <option value="30">30 days</option>
+                <option value="90" selected>90 days</option>
+                <option value="180">180 days</option>
+                <option value="365">365 days</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tok-label">Label</label>
+              <input class="input-field" id="tok-label" type="text" maxlength="128" placeholder="Optional, for example laptop or CI" autocomplete="off">
+            </div>
+          </div>
+          <div class="work-actions">
+            <button type="submit" class="primary" id="tok-add">Create token</button>
+          </div>
+          <p class="work-msg" id="tok-msg" role="status"></p>
+        </form>
+        <div class="tok-reveal" id="tok-reveal" hidden>
+          <p class="tok-reveal-head"><b>Copy this token now.</b> It is not stored and cannot be shown again.</p>
+          <div class="tok-reveal-row">
+            <input class="input-field tok-value" id="tok-value" type="text" readonly aria-label="The new token" spellcheck="false" autocomplete="off">
+            <button type="button" class="secondary" id="tok-copy">Copy</button>
+            <button type="button" class="secondary" id="tok-done">Done</button>
+          </div>
+          <p class="hint">Send it as <code>Authorization: Bearer &lt;token&gt;</code>. <b>Done</b> clears it from this page.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <h3 style="margin:0 0 12px;font-size:17px">Tokens <small class="hint" id="tok-count"></small></h3>
+        <table>
+          <thead><tr><th>Person</th><th>Role</th><th>Label</th><th>Created</th><th>Expires</th><th>Last used</th><th>ID</th><th></th></tr></thead>
+          <tbody id="tok-rows"></tbody>
         </table>
       </div>
     </section>
@@ -4506,8 +4574,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const pages = ['overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
-  const pageLabels = { overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
+  const pages = ['overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
+  const pageLabels = { overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
   let current = 'overview';
   // Theme choice is auto (follow the OS), light or dark; stored with try/catch.
   let themeChoice = 'auto';
@@ -5100,7 +5168,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return res.json();
   }
 
-  const browsePages = new Set(['timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
+  const browsePages = new Set(['timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
 
   function closeBrowse() {
     const browse = $('nav-browse');
@@ -5132,6 +5200,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     document.title = 'Kavach · ' + (pageLabels[current] || current);
     if (typeof enhancePage === 'function') setTimeout(enhancePage, 0);
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
+    if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
+    if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
     if (current === 'detections' && typeof loadSaved === 'function') loadSaved();
     if (current === 'risk' && typeof loadRisk === 'function') loadRisk();
     if (current === 'soc' && typeof loadSoc === 'function') loadSoc();
@@ -6831,6 +6901,107 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('alert-type').addEventListener('change', alertKindFields);
   alertKindFields();
   setInterval(() => { if (current === 'alerts' && !document.hidden && appVisible()) loadAlerts(); }, 10000);
+
+  // --- API tokens: personal tokens with a role and an expiry (the secret is shown once, never stored here) ---
+  let tokConfirmId = '';
+  let tokList = [];
+  function tokMsg(text, bad) {
+    const m = $('tok-msg');
+    m.textContent = text || '';
+    m.classList.toggle('is-error', !!bad); m.classList.toggle('is-ok', !bad && !!text);
+  }
+  function tokHide() {
+    const v = $('tok-value');
+    if (v) v.value = '';
+    const box = $('tok-reveal');
+    if (box) box.hidden = true;
+  }
+  function renderTokens() {
+    const tbody = $('tok-rows');
+    $('tok-count').textContent = tokList.length ? tokList.length + (tokList.length === 1 ? ' token' : ' tokens') : '';
+    if (!tokList.length) {
+      listEmpty(tbody, 8, 'No personal tokens', 'Create one above to give a person their own credential instead of the shared token.', '', null);
+      return;
+    }
+    tbody.replaceChildren();
+    const now = Date.now();
+    for (const t of tokList) {
+      const act = document.createElement('div');
+      act.className = 'alert-confirm';
+      if (tokConfirmId === t.id) {
+        const yes = el('button', 'Revoke', 'danger');
+        yes.type = 'button';
+        yes.addEventListener('click', async () => {
+          yes.disabled = true;
+          try {
+            await wsFetch('/v1/tokens?id=' + encodeURIComponent(t.id), { method: 'DELETE' });
+            tokConfirmId = '';
+            tokMsg('Token revoked. It stops working immediately.', false);
+          } catch (e) { tokMsg('Revoke failed: ' + e.message, true); }
+          loadTokens();
+        });
+        const no = el('button', 'Cancel', 'secondary');
+        no.type = 'button';
+        no.addEventListener('click', () => { tokConfirmId = ''; renderTokens(); });
+        act.append(el('span', 'Revoke this token?'), yes, no);
+      } else {
+        const rv = el('button', 'Revoke', 'secondary');
+        rv.type = 'button';
+        rv.setAttribute('aria-label', 'Revoke the token for ' + t.user + ' (' + t.id + ')');
+        rv.addEventListener('click', () => { tokConfirmId = t.id; renderTokens(); });
+        act.appendChild(rv);
+      }
+      const exp = Date.parse(t.expires);
+      const expCell = el('span', fmtTime(t.expires));
+      if (Number.isFinite(exp)) {
+        if (exp <= now) { expCell.className = 'tok-exp-past'; expCell.textContent += ' (expired)'; }
+        else if (exp - now < 7 * 864e5) { expCell.className = 'tok-exp-soon'; expCell.textContent += ' (soon)'; }
+      }
+      tableRow(tbody, [t.user, el('span', t.role, 'tag ' + (t.role === 'viewer' ? 'low' : 'medium')), t.label || '\u2014',
+        fmtTime(t.created), expCell, t.last_used ? fmtTime(t.last_used) : 'never', el('code', t.id), act]);
+    }
+  }
+  async function loadTokens() {
+    try {
+      const r = await wsFetch('/v1/tokens');
+      tokList = (r && r.tokens) || [];
+      renderTokens();
+    } catch (e) {
+      tokMsg('Could not load tokens: ' + e.message, true);
+    }
+  }
+  $('tok-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = $('tok-user').value.trim();
+    if (!user) { tokMsg('Enter the person this token is for.', true); $('tok-user').focus(); return; }
+    const btn = $('tok-add');
+    btn.disabled = true;
+    tokHide();
+    try {
+      const r = await wsFetch('/v1/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user, role: $('tok-role').value, label: $('tok-label').value.trim(), expires_in_days: Number($('tok-days').value) }),
+      });
+      $('tok-value').value = r.token;
+      $('tok-reveal').hidden = false;
+      $('tok-value').focus();
+      $('tok-value').select();
+      $('tok-user').value = '';
+      $('tok-label').value = '';
+      tokMsg('Token created for ' + user + '. Copy it now.', false);
+      loadTokens();
+    } catch (err) {
+      tokMsg(err.message, true);
+    }
+    btn.disabled = false;
+  });
+  $('tok-copy').addEventListener('click', async () => {
+    const v = $('tok-value');
+    try { await navigator.clipboard.writeText(v.value); tokMsg('Copied.', false); }
+    catch (_) { v.focus(); v.select(); tokMsg('Press the copy shortcut to copy the selected token.', false); }
+  });
+  $('tok-done').addEventListener('click', () => { tokHide(); tokMsg('', false); });
 
   // --- Risk, trends, export, notes, saved searches ---
   async function wsFetch(path, opts) {
