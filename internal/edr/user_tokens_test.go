@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,42 @@ func TestOnlyTheMasterTokenManagesTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestAConsoleSessionCanManageTokensButAUserTokenCannot(t *testing.T) {
+	srv, master, _ := tokenServer(t)
+	ts := time.Now().Unix()
+	cookie := "zyvor_session=" + strconvI(ts) + "." + sessionSignature(master, strconvI(ts))
+	do := func(method, path, body string) int {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		req.Header.Set("Cookie", cookie)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if c := do("POST", "/v1/tokens", `{"user":"ana"}`); c != 201 {
+		t.Fatalf("a console session creating a token: %d", c)
+	}
+	if c := do("GET", "/v1/tokens", ""); c != 200 {
+		t.Fatalf("a console session listing tokens: %d", c)
+	}
+	_, analyst, _ := mint(t, srv, master, `{"user":"bob"}`)
+	if r, _ := send(t, "POST", srv.URL+"/v1/tokens", analyst, `{"user":"eve"}`); r.StatusCode != 401 {
+		t.Fatalf("a user token creating a token: %d", r.StatusCode)
+	}
+	forged := "zyvor_session=" + strconvI(ts) + ".AAAA"
+	req, _ := http.NewRequest("GET", srv.URL+"/v1/tokens", nil)
+	req.Header.Set("Cookie", forged)
+	resp, _ := http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if resp.StatusCode != 401 {
+		t.Fatalf("a forged session: %d", resp.StatusCode)
+	}
+}
+
+func strconvI(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestTokenRolesViewerCannotWriteAnalystCan(t *testing.T) {
 	srv, master, _ := tokenServer(t)

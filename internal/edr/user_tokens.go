@@ -218,9 +218,11 @@ func RegisterUserTokens(mux *http.ServeMux, token string, store *Store) {
 	}
 	globalTokens = ts
 
-	// Only the master token manages tokens: a session or another user token cannot mint more access.
+	// Only the master token, or a console session, manages tokens. A session can only be created by presenting the
+	// master token (POST /v1/session), so it is no more access than the master token already gives; a user token
+	// never qualifies, so a token cannot mint another.
 	masterOnly := func(w http.ResponseWriter, r *http.Request) bool {
-		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
+		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !validSession(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return false
 		}
