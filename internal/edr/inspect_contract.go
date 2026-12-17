@@ -29,11 +29,15 @@ import (
 	"time"
 )
 
+// InspectAnalyzerTime is the per-analyzer budget. It is a variable only so a test
+// can widen it for a case that checks something other than the budget; production
+// code never assigns it.
+var InspectAnalyzerTime = 5 * time.Second
+
 // Hard limits shared by every analyzer. Analyzers must also honour ctx.
 const (
 	InspectMaxBytes     = 32 << 20 // largest accepted input
 	InspectMaxTextBytes = 4 << 20  // largest accepted script/cmdline/domain text
-	InspectAnalyzerTime = 5 * time.Second
 	InspectTotalTime    = 20 * time.Second
 	InspectMaxFindings  = 200
 	InspectMaxIOCs      = 500

@@ -211,6 +211,12 @@ func TestFileStringsAnalyzerASCIIAndUTF16(t *testing.T) {
 		bigN = 3 << 18 // 2 MiB: the race detector makes the 5 s analyzer budget flaky at full size
 	}
 	big := bytes.Repeat([]byte("abcdefg\x00"), bigN)
+	// This case checks that big input is handled without an analyzer error, not the
+	// 5 s budget (the 32 MiB digest test in inspect_sim_test.go and
+	// TestInspectAnalyzerTimeout pin the budget). A loaded host under -race can exceed it, so widen it here only.
+	oldBudget := InspectAnalyzerTime
+	InspectAnalyzerTime = time.Minute
+	defer func() { InspectAnalyzerTime = oldBudget }()
 	r = fileRun(big)
 	if len(r.Errors) > 0 {
 		t.Fatal(r.Errors)
