@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+package edr
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Console-user sessions are recorded on the server as well as signed into the cookie, so a person can see where they
+// are signed in, end one, and so a password change or a reset can end the others. (A shared-token session stays a
+// plain signed cookie: it names nobody, so there is nobody to list it under.)
+//
+// The record is small and short-lived: an hour, the same as the cookie. It is kept in a file so a restart does not
+// sign everybody out, and so a revoked session does not come back to life with the process.
+
+const (
+	maxSessionsPerUser = 25
+	maxSessionsTotal   = 5000
+	maxSessionAgentLen = 160
+)
+
+// consoleSession is one sign-in of a console user.
+type consoleSession struct {
+	ID      string    `json:"id"`
+	User    string    `json:"user"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	Addr    string    `json:"addr,omitempty"`
+	Agent   string    `json:"agent,omitempty"`
+}
+
+// SessionStore holds the open console-user sessions.
+type SessionStore struct {
+	path string
+	mu   sync.Mutex
+	byID map[string]consoleSession
+	now  func() time.Time
+}
+
+var globalSessions *SessionStore
+
+func NewSessionStore(path string) (*SessionStore, error) {
+	s := &SessionStore{path: path, byID: map[string]consoleSession{}, now: time.Now}
+	if path == "" {
+		return s, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return s, nil
+		}
+		return nil, err
+	}
+	var list []consoleSession
+	if json.Unmarshal(b, &list) == nil {
+		for _, c := range list {
+			if c.ID != "" && c.User != "" && c.Expires.After(s.now()) {
+				s.byID[c.ID] = c
+			}
+		}
+	}
+	return s, nil
+}
+
+// saveLocked writes the file; the caller holds s.mu. Expired sessions are dropped on the way.
+func (s *SessionStore) saveLocked() {
+	now := s.now()
+	list := make([]consoleSession, 0, len(s.byID))
+	for id, c := range s.byID {
+		if !c.Expires.After(now) {
+			delete(s.byID, id)
+			continue
+		}
+		list = append(list, c)
+	}
+	if s.path == "" {
+		return
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+	b, err := json.Marshal(list)
+	if err != nil {
+		return
+	}
+	tmp := s.path + ".tmp"
+	if os.WriteFile(tmp, b, 0600) == nil {
+		_ = os.Rename(tmp, s.path)
+	}
+}
+
+// Create records a new sign-in and returns its id (128 random bits). The oldest sessions of a user, or overall, are
+// dropped when a cap is reached, so neither a loop of sign-ins nor a long uptime can grow the file without bound.
+func (s *SessionStore) Create(user, addr, agent string) (string, error) {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	id := hex.EncodeToString(raw)
+	if len(agent) > maxSessionAgentLen {
+		agent = agent[:maxSessionAgentLen]
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.byID[id] = consoleSession{ID: id, User: user, Created: now.UTC(), Expires: now.Add(sessionLifetime).UTC(), Addr: addr, Agent: agent}
+	s.evictLocked(strings.ToLower(user), maxSessionsPerUser)
+	s.evictLocked("", maxSessionsTotal)
+	s.saveLocked()
+	return id, nil
+}
+
+// evictLocked drops the oldest sessions of one user (or of everyone when user is "") above the limit.
+func (s *SessionStore) evictLocked(user string, limit int) {
+	var mine []consoleSession
+	for _, c := range s.byID {
+		if user == "" || strings.ToLower(c.User) == user {
+			mine = append(mine, c)
+		}
+	}
+	if len(mine) <= limit {
+		return
+	}
+	sort.Slice(mine, func(i, j int) bool { return mine[i].Created.Before(mine[j].Created) })
+	for _, c := range mine[:len(mine)-limit] {
+		delete(s.byID, c.ID)
+	}
+}
+
+// Valid reports whether the session exists, belongs to that user and has not expired.
+func (s *SessionStore) Valid(id, user string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.byID[id]
+	return ok && strings.EqualFold(c.User, user) && c.Expires.After(s.now())
+}
+
+// List returns a user's open sessions, newest first.
+func (s *SessionStore) List(user string) []consoleSession {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	var out []consoleSession
+	for _, c := range s.byID {
+		if strings.EqualFold(c.User, user) && c.Expires.After(now) {
+			out = append(out, c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.After(out[j].Created) })
+	return out
+}
+
+// Revoke ends one session of that user. It reports whether there was one.
+func (s *SessionStore) Revoke(user, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.byID[id]
+	if !ok || !strings.EqualFold(c.User, user) {
+		return false
+	}
+	delete(s.byID, id)
+	s.saveLocked()
+	return true
+}
+
+// RevokeAll ends every session of the user except the one named (use "" to keep none) and returns how many it ended.
+func (s *SessionStore) RevokeAll(user, except string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for id, c := range s.byID {
+		if id != except && strings.EqualFold(c.User, user) {
+			delete(s.byID, id)
+			n++
+		}
+	}
+	if n > 0 {
+		s.saveLocked()
+	}
+	return n
+}

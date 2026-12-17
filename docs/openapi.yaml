@@ -116,6 +116,56 @@ paths:
       responses:
         "200": { description: OK }
         "401": { description: Unauthorized }
+  /v1/account/sessions:
+    get:
+      summary: "The signed-in console user's own sign-ins (id, created, expires, address, browser, which is current). A console-user session only: a shared-token session gets 403"
+      security: []
+      responses:
+        "200": { description: OK }
+        "401": { description: Not signed in }
+        "403": { description: A shared-token session has no account }
+    delete:
+      summary: "End one of the caller's own sign-ins by ?id= (the current one signs out), or all the others with ?others=1"
+      security: []
+      parameters:
+        - {name: id, in: query, required: false, schema: {type: string}}
+        - {name: others, in: query, required: false, schema: {type: string, enum: ["1"]}}
+      responses:
+        "200": { description: Ended }
+        "401": { description: Not signed in }
+        "403": { description: A shared-token session has no account }
+        "404": { description: No such sign-in of the caller's }
+  /v1/account/password:
+    post:
+      summary: "Change the signed-in console user's own password {current_password, new_password of 12 to 128 bytes}. Ends the user's other sign-ins. Five wrong current passwords lock the attempt for fifteen minutes"
+      security: []
+      responses:
+        "200": { description: Changed; says how many other sign-ins were ended }
+        "400": { description: New password too short, too long or the same }
+        "401": { description: Not signed in }
+        "403": { description: Wrong current password, or a shared-token session }
+        "429": { description: Too many wrong current passwords }
+  /v1/users/sessions:
+    get:
+      summary: "List a console user's sign-ins, by ?user=. The shared token only"
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: user, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+        "403": { description: Not the shared token }
+        "404": { description: No such user }
+    delete:
+      summary: "End all of a console user's sign-ins, by ?user= (when someone leaves). The shared token only"
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: user, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": { description: Ended; says how many }
+        "401": { description: Unauthorized }
+        "403": { description: Not the shared token }
+        "404": { description: No such user }
   /v1/tokens:
     get:
       summary: "List per-user API tokens (never the secret or its hash). Master token only"

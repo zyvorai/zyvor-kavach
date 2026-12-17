@@ -184,6 +184,15 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 		return
 	}
 	globalUsers = us
+	spath := os.Getenv("KAVACH_SESSIONS_FILE")
+	if spath == "" && store != nil {
+		spath = store.path + ".sessions.json"
+	}
+	if ss, err := NewSessionStore(spath); err == nil {
+		globalSessions = ss
+	} else {
+		globalSessions = nil // without a record no console-user sign-in is possible; the shared token still works
+	}
 
 	// Console users carry a role, and creating one is a grant of access, so only the shared token may do it: not a
 	// console session, a personal token, or a viewer. (The shared token is what a session is minted from, but a
@@ -228,6 +237,9 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "store error", 500)
 			return
 		}
+		if globalSessions != nil {
+			globalSessions.RevokeAll(body.Username, "") // a replaced password or role starts from a clean sign-in
+		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"status": "created", "username": body.Username})
 	})
@@ -245,6 +257,9 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(list)
 	})
+	if globalSessions != nil {
+		registerAccount(mux, token, us)
+	}
 }
 
 // validConsoleUsername keeps names to what can be typed, logged and shown without surprises. (The session cookie
@@ -261,4 +276,23 @@ func validConsoleUsername(n string) bool {
 		}
 	}
 	return true
+}
+
+// SetPassword replaces an existing user's password and keeps everything else about them.
+func (us *UserStore) SetPassword(username, password string) error {
+	h, err := hashPassword(password)
+	if err != nil {
+		return err
+	}
+	key := strings.ToLower(username)
+	us.mu.Lock()
+	u, ok := us.users[key]
+	if !ok {
+		us.mu.Unlock()
+		return os.ErrNotExist
+	}
+	u.Hash = h
+	us.users[key] = u
+	us.mu.Unlock()
+	return us.save()
 }
