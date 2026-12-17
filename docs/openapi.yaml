@@ -116,6 +116,37 @@ paths:
       responses:
         "200": { description: OK }
         "401": { description: Unauthorized }
+  /v1/tokens:
+    get:
+      summary: "List per-user API tokens (never the secret or its hash). Master token only"
+      security: [{bearerAuth: []}]
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
+    post:
+      summary: "Create a per-user API token {user, role analyst|viewer, label, expires_in_days 1-365}. The full token is returned once. Master token only"
+      security: [{bearerAuth: []}]
+      responses:
+        "201": { description: Created }
+        "400": { description: Invalid request }
+        "401": { description: Unauthorized }
+        "409": { description: Too many tokens }
+    delete:
+      summary: "Revoke a per-user API token by ?id=. Master token only"
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: query, required: true, schema: {type: string}}
+      responses:
+        "204": { description: Revoked }
+        "401": { description: Unauthorized }
+        "404": { description: Not found }
+  /v1/whoami:
+    get:
+      summary: "Who the credential in this request is: master token, user token (user, role) or console session"
+      security: [{bearerAuth: []}]
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
   /v1/users:
     get:
       summary: "List console users (no password hashes)"

@@ -91,6 +91,9 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		if secureEqual(auth, token) {
 			return true
 		}
+		if _, ok := requestUserToken(r); ok {
+			return true
+		}
 		http.Error(w, "unauthorized", 401)
 		return false
 	}

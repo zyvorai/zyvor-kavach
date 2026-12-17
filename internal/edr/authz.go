@@ -9,7 +9,11 @@ import (
 
 func bearerOrSession(r *http.Request, token string) bool {
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	return secureEqual(got, token) || validSession(r, token)
+	if secureEqual(got, token) || validSession(r, token) {
+		return true
+	}
+	_, ok := requestUserToken(r)
+	return ok
 }
 
 func requireAuth(w http.ResponseWriter, r *http.Request, token string) bool {
@@ -25,6 +29,15 @@ func requireAdminOrSession(w http.ResponseWriter, r *http.Request, token string)
 	admin = secureEqual(got, token)
 	session := validSession(r, token)
 	if !admin && !session {
+		// A user token is treated as a console session of its role: an analyst token may do what a session may, a
+		// viewer token may not write. It is never admin.
+		if p, ok := requestUserToken(r); ok {
+			if p.Role != "analyst" {
+				http.Error(w, "forbidden: this token is read-only", http.StatusForbidden)
+				return false, false
+			}
+			return false, true
+		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false, false
 	}
@@ -68,6 +81,9 @@ func requestRole(r *http.Request, token string) string {
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if secureEqual(got, token) {
 		return "admin"
+	}
+	if p, ok := requestUserToken(r); ok {
+		return p.Role // the role comes from the token, never from a header the caller sets
 	}
 	if h := strings.TrimSpace(r.Header.Get("X-Kavach-Role")); h != "" {
 		return strings.ToLower(h)

@@ -550,7 +550,7 @@ func (s *tuneService) routes(mux *http.ServeMux, token string) {
 			in.Reason = "tuning: " + in.Rule
 		}
 		rec := TuningRecord{ID: tuneID("tun-"), ExclusionID: tuneID("ex-tune-"), Rule: in.Rule, Pattern: in.Pattern,
-			Reason: in.Reason, AppliedBy: tuneActor(admin), AppliedAt: s.now(), Status: "active"}
+			Reason: in.Reason, AppliedBy: actorOf(r, admin), AppliedAt: s.now(), Status: "active"}
 		s.mu.Lock()
 		if len(s.st.History) >= tuneMaxHistory {
 			s.mu.Unlock()
@@ -599,7 +599,7 @@ func (s *tuneService) routes(mux *http.ServeMux, token string) {
 			exclusions = kept
 			worldMu.Unlock()
 			now := s.now()
-			h.Status, h.RevertedAt, h.RevertedBy = "reverted", &now, tuneActor(admin)
+			h.Status, h.RevertedAt, h.RevertedBy = "reverted", &now, actorOf(r, admin)
 			if err := s.saveLocked(); err != nil {
 				http.Error(w, "storage error", 500)
 				return

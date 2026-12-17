@@ -161,6 +161,29 @@ Observation-only notifications: Kavach reports matching findings; it never block
   creation and again at connect time, redirects are not followed. Set `KAVACH_ALERT_ALLOW_PRIVATE=1` to allow
   internal receivers.
 
+## Per-user API tokens
+
+The shared `KAVACH_TOKEN` is one secret for everyone and names nobody. A per-user token belongs to one named person,
+has a role and an expiry, and is revoked on its own:
+
+- `POST /v1/tokens` `{user, role, label, expires_in_days}` creates one. `role` is `analyst` (the default) or
+  `viewer`; `expires_in_days` is 1 to 365 (default 90); `user` is 1 to 64 letters, digits or `. _ @ -`. The response
+  carries the full token (`kvt_<id>_<secret>`) **once**; it cannot be shown again.
+- `GET /v1/tokens` lists them (user, role, label, created, expires, last used), never the secret or its hash.
+  `DELETE /v1/tokens?id=` revokes one. `GET /v1/whoami` says which credential a request carries.
+- Only the master token creates, lists and revokes tokens. No user token is ever the master, and a token cannot
+  mint another.
+- Send it as `Authorization: Bearer kvt_...`. An **analyst** token has the access a console session has. A
+  **viewer** token reads, and is refused (403) by the endpoints that need a session or the master token to write.
+  With `KAVACH_RBAC=1` the role is applied by the endpoints that check roles, and a caller cannot raise it with
+  an `X-Kavach-Role` header.
+- Changes made with a token are attributed to the person (`user:ana`) in the alert-rule, rule-lifecycle and tuning
+  records, not to "session". Creating and revoking tokens are in the audit log.
+- Stored in `<findings file>.tokens.json` (or `KAVACH_TOKENS_FILE`), mode 0600, with only a SHA-256 of each secret.
+
+Limits: this is not single sign-on and not a role system. Endpoints that check the shared token directly (agent
+ingest, a few admin routes) do not accept user tokens. The console's sign-in is unchanged.
+
 ## Detection-as-code lab (sandbox)
 
 A sandbox for authoring detections. Lab rules are **never** promoted into live detection or the
