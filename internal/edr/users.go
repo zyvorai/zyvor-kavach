@@ -2,9 +2,13 @@
 package edr
 
 import (
+	"crypto/pbkdf2"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -18,10 +22,12 @@ import (
 // Observation-only.
 
 type User struct {
-	Username string    `json:"username"`
-	Hash     string    `json:"hash"` // sha256 hex of password
-	Role     string    `json:"role"`
-	Created  time.Time `json:"created"`
+	Username string `json:"username"`
+	// Hash is "pbkdf2-sha256$<iterations>$<salt>$<key>" (base64). A bare 64-character hex string is an older,
+	// unsalted SHA-256: it is still accepted so existing users can sign in, and is replaced on their next login.
+	Hash    string    `json:"hash"`
+	Role    string    `json:"role"`
+	Created time.Time `json:"created"`
 }
 
 type UserStore struct {
@@ -72,26 +78,93 @@ func (us *UserStore) save() error {
 	return os.Rename(tmp, us.path)
 }
 
+// passwordIterations is the PBKDF2-HMAC-SHA256 work factor (OWASP's 2023 figure). It is stored in each hash, so it
+// can be raised later without locking anyone out.
+const passwordIterations = 600000
+
+// hashPassword returns a salted PBKDF2 hash of the password in the stored format.
+func hashPassword(password string) (string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	key, err := pbkdf2.Key(sha256.New, password, salt, passwordIterations, 32)
+	if err != nil {
+		return "", err
+	}
+	enc := base64.RawStdEncoding
+	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", passwordIterations, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
+}
+
+// verifyPassword reports whether the password matches the stored hash, and whether the hash should be replaced
+// with a current one (it is the old unsalted SHA-256, or uses fewer iterations than now).
+func verifyPassword(password, stored string) (ok, upgrade bool) {
+	if strings.HasPrefix(stored, "pbkdf2-sha256$") {
+		parts := strings.Split(stored, "$")
+		if len(parts) != 4 {
+			return false, false
+		}
+		var iter int
+		if _, err := fmt.Sscanf(parts[1], "%d", &iter); err != nil || iter < 1 || iter > 10_000_000 {
+			return false, false
+		}
+		enc := base64.RawStdEncoding
+		salt, err1 := enc.DecodeString(parts[2])
+		want, err2 := enc.DecodeString(parts[3])
+		if err1 != nil || err2 != nil || len(want) == 0 {
+			return false, false
+		}
+		got, err := pbkdf2.Key(sha256.New, password, salt, iter, len(want))
+		if err != nil {
+			return false, false
+		}
+		return secureEqual(hex.EncodeToString(got), hex.EncodeToString(want)), iter < passwordIterations
+	}
+	sum := sha256.Sum256([]byte(password))
+	return secureEqual(hex.EncodeToString(sum[:]), stored), true
+}
+
+// dummyHash is checked against when the user does not exist, so a sign-in costs the same either way.
+var dummyHash, _ = hashPassword("kavach-no-such-user")
+
 func (us *UserStore) Authenticate(username, password string) (User, bool) {
+	key := strings.ToLower(username)
 	us.mu.Lock()
-	defer us.mu.Unlock()
-	u, ok := us.users[strings.ToLower(username)]
+	u, found := us.users[key]
+	us.mu.Unlock()
+	if !found {
+		verifyPassword(password, dummyHash)
+		return User{}, false
+	}
+	// The slow hash is computed outside the lock so one sign-in does not hold up the others.
+	ok, upgrade := verifyPassword(password, u.Hash)
 	if !ok {
 		return User{}, false
 	}
-	sum := sha256.Sum256([]byte(password))
-	if secureEqual(hex.EncodeToString(sum[:]), u.Hash) {
-		return u, true
+	if upgrade {
+		if h, err := hashPassword(password); err == nil {
+			us.mu.Lock()
+			if cur, still := us.users[key]; still && cur.Hash == u.Hash {
+				cur.Hash = h
+				us.users[key] = cur
+				u = cur
+			}
+			us.mu.Unlock()
+			_ = us.save()
+		}
 	}
-	return User{}, false
+	return u, true
 }
 
 func (us *UserStore) Add(username, password, role string) error {
-	sum := sha256.Sum256([]byte(password))
+	h, err := hashPassword(password)
+	if err != nil {
+		return err
+	}
 	us.mu.Lock()
 	us.users[strings.ToLower(username)] = User{
 		Username: username,
-		Hash:     hex.EncodeToString(sum[:]),
+		Hash:     h,
 		Role:     role,
 		Created:  time.Now().UTC(),
 	}
