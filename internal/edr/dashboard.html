@@ -3383,8 +3383,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           <div class="field"><label for="dg-schedule">Schedule</label><select class="select-field" id="dg-schedule"><option value="daily">Daily</option><option value="weekly">Weekly (Mondays)</option></select></div>
           <div class="field"><label for="dg-hour">Hour (UTC)</label><input class="input-field" id="dg-hour" type="number" min="0" max="23" value="9"></div>
           <div class="field"><label for="dg-content">Content</label><select class="select-field" id="dg-content"><option value="shift-report">Shift report</option><option value="soc-metrics">SOC metrics</option><option value="top-risks">Top risks</option></select></div>
-          <div class="field"><label for="dg-type">Destination</label><select class="select-field" id="dg-type"><option value="slack">Slack</option><option value="webhook">Webhook</option></select></div>
-          <div class="field"><label for="dg-url">URL</label><input class="input-field" id="dg-url" type="url" autocomplete="off"></div>
+          <div class="field"><label for="dg-type">Destination</label><select class="select-field" id="dg-type"><option value="slack">Slack</option><option value="teams">Microsoft Teams</option><option value="email">Email</option><option value="webhook">Webhook</option></select></div>
+          <div class="field" id="dg-url-field"><label for="dg-url">URL</label><input class="input-field" id="dg-url" type="url" autocomplete="off"></div>
+          <div class="field" id="dg-to-field" hidden><label for="dg-to">Recipients</label><input class="input-field" id="dg-to" type="text" autocomplete="off" placeholder="soc@example.com, lead@example.com"></div>
           <div class="field px-actions"><button type="button" id="dg-create">Create digest</button></div>
         </div>
         <p class="work-msg" id="dg-msg" role="status"></p>
@@ -11313,16 +11314,24 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       const acts = el('span', '', 'px-actions');
       acts.appendChild(pgBtn('Send now', 'secondary', () => dgAct('send', x.id)));
       acts.appendChild(pxConfirm('Delete', 'Delete ' + x.name + '?', 'Delete', () => dgAct('delete', x.id)));
-      tableRow(tb, [x.name, x.schedule + ' ' + String(x.hour_utc).padStart(2, '0') + ':00 UTC', x.content, x.type + (x.url ? ' ' + pgMask(x.url) : ''), pxTime(x.last_run), acts]);
+      tableRow(tb, [x.name, x.schedule + ' ' + String(x.hour_utc).padStart(2, '0') + ':00 UTC', x.content, x.type + (x.url ? ' ' + pgMask(x.url) : '') + (x.to && x.to.length ? ' ' + x.to.length + (x.to.length === 1 ? ' recipient' : ' recipients') : ''), pxTime(x.last_run), acts]);
     });
     else pxFail('dg-rows', 6, 'digests', d.reason);
     if (dl.status === 'fulfilled' && dl.value) pxFill('dg-del-rows', 7, dl.value.deliveries, 'No deliveries', 'No digest has been sent yet.', (tb, x) => tableRow(tb, [pxTime(x.time), x.digest_id, x.trigger, x.destination_host || x.type, el('span', x.status, 'tag ' + (x.status === 'delivered' ? 'delivered' : 'failed')), x.attempts, x.error || '-']));
     else pxFail('dg-del-rows', 7, 'deliveries', dl.reason);
   }
+  function dgKindFields() {
+    const email = $('dg-type').value === 'email';
+    $('dg-url-field').hidden = email;
+    $('dg-to-field').hidden = !email;
+  }
+  $('dg-type').addEventListener('change', dgKindFields);
   $('dg-create').addEventListener('click', async () => {
-    const body = { name: $('dg-name').value.trim(), schedule: $('dg-schedule').value, hour_utc: parseInt($('dg-hour').value, 10) || 0, content: $('dg-content').value, type: $('dg-type').value, url: $('dg-url').value.trim() };
-    if (!body.name || !body.url) { setMsg('dg-msg', 'Name and URL are required.', true); return; }
-    try { await pgApi('/v1/digests', pgJSON(body)); setMsg('dg-msg', 'Digest created.', false); $('dg-name').value = ''; $('dg-url').value = ''; loadTuning(); }
+    const body = { name: $('dg-name').value.trim(), schedule: $('dg-schedule').value, hour_utc: parseInt($('dg-hour').value, 10) || 0, content: $('dg-content').value, type: $('dg-type').value };
+    if (body.type === 'email') body.to = $('dg-to').value.split(',').map((x) => x.trim()).filter(Boolean);
+    else body.url = $('dg-url').value.trim();
+    if (!body.name || (body.type === 'email' ? !body.to.length : !body.url)) { setMsg('dg-msg', body.type === 'email' ? 'Name and at least one recipient are required.' : 'Name and URL are required.', true); return; }
+    try { await pgApi('/v1/digests', pgJSON(body)); setMsg('dg-msg', 'Digest created.', false); $('dg-name').value = ''; $('dg-url').value = ''; $('dg-to').value = ''; loadTuning(); }
     catch (e) { setMsg('dg-msg', 'Could not create digest: ' + e.message, true); }
   });
   /* === end ops-intel pages === */

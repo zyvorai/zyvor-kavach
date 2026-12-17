@@ -319,9 +319,13 @@ Observation only: suggestions never change anything by themselves, and digests a
   `POST /v1/tuning/revert?id=` removes the exclusion. State is persisted in `<findings>.tuning.json`; active
   tuning exclusions are re-applied at startup.
 - `GET/POST/DELETE /v1/digests`: `{name, schedule: daily|weekly, hour_utc, content: shift-report|soc-metrics|top-risks,
-  type: webhook|slack, url}`. Weekly digests fire on Mondays. The URL uses the same validation and guarded dialer
+  type: webhook|slack|teams|email, url | to}`. Weekly digests fire on Mondays. The URL uses the same validation and guarded dialer
   as alert rules (https, no private ranges unless `KAVACH_ALERT_ALLOW_PRIVATE=1`) and is redacted to its host in
-  listings. Webhooks are signed with `X-Kavach-Signature: sha256=<hmac>` using `KAVACH_WEBHOOK_SECRET`.
+  listings. Webhooks are signed with `X-Kavach-Signature: sha256=<hmac>` using `KAVACH_WEBHOOK_SECRET` and carry
+  the full JSON; Slack, Teams (an Adaptive Card) and email carry the same numbers as a few readable lines. Email
+  takes `to` (1 to 10 plain addresses) and uses the server's mail settings (`KAVACH_SMTP_ADDR`, `_USER`,
+  `_PASSWORD`, `_FROM`; TLS required except to a loopback server), as alert rules do. PagerDuty is not offered:
+  it pages about one incident, not a periodic report.
 - A scheduler (checks every minute) fires each digest at most once per period (day or ISO week) once the UTC
   hour has passed; the period is persisted before sending so restarts never double-send (at-most-once; a crash
   mid-send loses that period rather than repeating it). `POST /v1/digests/send-now?id=` (admin) sends immediately;

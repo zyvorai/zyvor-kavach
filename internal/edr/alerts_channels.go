@@ -105,15 +105,8 @@ func prepareAlertRule(in *AlertRule) error {
 		if loadSMTPConfig().Addr == "" {
 			return errors.New("email needs a mail server: set KAVACH_SMTP_ADDR (host:port) on the server")
 		}
-		if len(in.To) == 0 || len(in.To) > maxEmailRecipients {
-			return fmt.Errorf("email needs between 1 and %d recipients in to", maxEmailRecipients)
-		}
-		for i, a := range in.To {
-			p, err := mail.ParseAddress(strings.TrimSpace(a))
-			if err != nil || p.Name != "" || strings.ContainsAny(p.Address, "\r\n") {
-				return fmt.Errorf("to[%d] is not a plain email address", i)
-			}
-			in.To[i] = p.Address
+		if err := validateRecipients(in.To); err != nil {
+			return err
 		}
 		in.URL, in.SecretEnv = "", ""
 	}
@@ -213,12 +206,18 @@ func emailMessage(from string, to []string, f Finding) []byte {
 	body := fmt.Sprintf("Kavach reported a finding.\r\n\r\nSeverity: %s\r\nHost: %s\r\nRule: %s\r\nTime: %s\r\nFinding: %s\r\n\r\n%s\r\n\r\nKavach only reports: nothing was blocked or changed on the host.\r\n",
 		strings.ToUpper(f.Severity), headerSafe(f.Host), headerSafe(f.Rule), f.Time.UTC().Format(time.RFC3339), headerSafe(f.ID),
 		strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(clip(f.Description, 4000)))
+	return plainMail(from, to, subject, body, time.Now())
+}
+
+// plainMail assembles a plain-text message. The subject and from are stripped of line breaks, so nothing a caller
+// passes in can add a header; the body is normalised to CRLF.
+func plainMail(from string, to []string, subject, body string, now time.Time) []byte {
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\n", "\r\n")
 	var sb strings.Builder
 	sb.WriteString("From: " + headerSafe(from) + "\r\n")
 	sb.WriteString("To: " + strings.Join(to, ", ") + "\r\n")
-	sb.WriteString("Subject: " + subject + "\r\n")
-	sb.WriteString("Date: " + time.Now().UTC().Format(time.RFC1123Z) + "\r\n")
+	sb.WriteString("Subject: " + clip(headerSafe(subject), 200) + "\r\n")
+	sb.WriteString("Date: " + now.UTC().Format(time.RFC1123Z) + "\r\n")
 	sb.WriteString("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n")
 	sb.WriteString(body)
 	return []byte(sb.String())
