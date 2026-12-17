@@ -18,6 +18,11 @@
   --text-faint: #767679;
   --bg-elevated: #ffffff;
   --apple-blue: #0071e3;
+  --viz-critical: #d70015;
+  --viz-high: #c2410c;
+  --viz-medium: #a16207;
+  --viz-low: #0a7ea4;
+  --viz-fill: 0.3;
   --apple-blue-hover: #0077ed;
   --apple-link: #0066cc;
   --zyvor-orange: #ff5a15;
@@ -85,6 +90,11 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
+  --viz-critical: #ff453a;
+  --viz-high: #ff7a45;
+  --viz-medium: #ff9f0a;
+  --viz-low: #64d2ff;
+  --viz-fill: 0.45;
   --bg-page: #000000;
   --bg-glass: rgba(22, 22, 23, 0.8);
   --surface-1: #1d1d1f;
@@ -583,13 +593,16 @@ main {
 .viz svg { display: block; width: 100%; height: auto; overflow: visible; }
 .viz .grid-line { stroke: var(--hairline-1); stroke-width: 1; }
 .viz .axis-label { fill: var(--text-tertiary); font-size: 11px; font-family: inherit; font-variant-numeric: tabular-nums; }
-.viz .s-critical { --sev: var(--danger); }
-.viz .s-high { --sev: var(--zyvor-orange); }
-.viz .s-medium { --sev: var(--accent-amber); }
-.viz .s-low { --sev: var(--accent-cyan); }
-.viz .area { fill: var(--sev); fill-opacity: 0.55; stroke: var(--sev); stroke-width: 1.5; animation: viz-fade 600ms ease both; }
+.viz .s-critical { --sev: var(--viz-critical); }
+.viz .s-high { --sev: var(--viz-high); }
+.viz .s-medium { --sev: var(--viz-medium); }
+.viz .s-low { --sev: var(--viz-low); }
+.viz .area { fill: var(--sev); fill-opacity: var(--viz-fill); stroke: var(--sev); stroke-width: 1.5; animation: viz-fade 600ms ease both; }
 .viz .guide { stroke: var(--text-tertiary); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; pointer-events: none; }
 .viz .guide.on { opacity: 0.8; }
+.viz-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.viz svg.focusable { border-radius: 8px; }
+.viz svg.focusable:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .viz-empty { fill: var(--text-tertiary); font-size: 13px; text-anchor: middle; }
 .viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12px; color: var(--text-secondary); }
 .viz-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--sev); margin-right: 6px; }
@@ -1774,6 +1787,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         </div>
       </section>
       <div class="viz-tip" id="viz-tip" role="presentation"></div>
+      <div class="viz-sr" id="viz-live" aria-live="polite"></div>
       <div class="apple-story-stack apple-story-stack--after-metrics">
         <article class="chapter">
           <div>
@@ -4480,7 +4494,6 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
     return d;
   }
-  function vizHour(ts) { return String(new Date(ts).getHours()).padStart(2, '0') + ':00'; }
   function vizPlural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function vizAgo(ms) {
     const s = Math.max(0, Math.round(ms / 1000));
@@ -4550,15 +4563,15 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (!host) return;
     const now = Date.now();
     const HR = 3600000;
-    const end = Math.ceil(now / HR) * HR;
+    const end = now;
     const N = 24;
     const layers = { critical: new Array(N).fill(0), high: new Array(N).fill(0), medium: new Array(N).fill(0), low: new Array(N).fill(0) };
     let total = 0;
     (cache.findings || []).forEach((f) => {
       const t = vizTime(f.time);
       if (!Number.isFinite(t)) return;
-      const i = N - 1 - Math.floor((end - 1 - t) / HR);
-      if (i >= 0 && i < N) { layers[vizSev(f.severity)][i]++; total++; }
+      const i = N - 1 - Math.floor((end - t) / HR);
+      if (i >= 0 && i < N && t <= end) { layers[vizSev(f.severity)][i]++; total++; }
     });
     host.replaceChildren();
     const W = 640, H = 190, L = 30, R = 8, T = 10, B = 24;
@@ -4576,8 +4589,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
     for (let i = 0; i < N; i += 6) {
       const t = svgEl('text', { class: 'axis-label', x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : 'middle' }, svg);
-      t.textContent = vizHour(end - (N - i) * HR);
+      t.textContent = (N - i) + 'h ago';
     }
+    const nowLabel = svgEl('text', { class: 'axis-label', x: W - R, y: H - 6, 'text-anchor': 'end' }, svg);
+    nowLabel.textContent = 'now';
     if (!total) {
       const t = svgEl('text', { class: 'viz-empty', x: W / 2, y: H / 2 - 4 }, svg);
       t.textContent = 'No findings in the last 24 hours';
@@ -4597,17 +4612,46 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
     const guide = svgEl('line', { class: 'guide', y1: T, y2: H - B }, svg);
     const hit = svgEl('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }, svg);
+    const hhmm = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    // Bucket i covers the hour ending (N-1-i) hours before now: every bucket is a full hour.
+    const describe = (i) => {
+      const to = end - (N - 1 - i) * HR;
+      const rows = SEV_ORDER.filter((k) => layers[k][i]).map((k) => SEV_NAME[k] + ' ' + layers[k][i]);
+      return { title: hhmm(to - HR) + '–' + hhmm(to), rows };
+    };
+    const showAt = (i, cx, cy) => {
+      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i));
+      guide.classList.add('on');
+      const d = describe(i);
+      vizTip('<b>' + d.title + '</b><br>' + (d.rows.join('<br>') || 'No findings'), cx, cy);
+      const live = $('viz-live');
+      if (live) live.textContent = d.title + ': ' + (d.rows.join(', ') || 'no findings');
+    };
+    const hide = () => { guide.classList.remove('on'); vizTip(null); };
     hit.addEventListener('pointermove', (ev) => {
       const r = svg.getBoundingClientRect();
       const px = ((ev.clientX - r.left) / r.width) * W;
-      const i = Math.max(0, Math.min(N - 1, Math.round(((px - L) / (W - L - R)) * (N - 1))));
-      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i));
-      guide.classList.add('on');
-      const from = end - (N - i) * HR;
-      const rows = SEV_ORDER.filter((k) => layers[k][i]).map((k) => SEV_NAME[k] + ' ' + layers[k][i]).join('<br>');
-      vizTip('<b>' + vizHour(from) + '–' + vizHour(from + HR) + '</b><br>' + (rows || 'No findings'), ev.clientX, ev.clientY);
+      showAt(Math.max(0, Math.min(N - 1, Math.round(((px - L) / (W - L - R)) * (N - 1)))), ev.clientX, ev.clientY);
     });
-    hit.addEventListener('pointerleave', () => { guide.classList.remove('on'); vizTip(null); });
+    hit.addEventListener('pointerleave', hide);
+    // Keyboard: focus the chart, then Left/Right (Home/End) to step through the hours.
+    let cur = N - 1;
+    svg.setAttribute('tabindex', '0');
+    svg.setAttribute('class', 'focusable');
+    svg.setAttribute('aria-label', svg.getAttribute('aria-label') + '. Use the left and right arrow keys to read each hour.');
+    const kbShow = () => {
+      const r = svg.getBoundingClientRect();
+      showAt(cur, r.left + (x(cur) / W) * r.width, r.top + (y(0) / H) * r.height - 30);
+    };
+    svg.addEventListener('keydown', (ev) => {
+      const map = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: 0, End: N - 1 };
+      if (!(ev.key in map)) { if (ev.key === 'Escape') hide(); return; }
+      ev.preventDefault();
+      cur = Math.max(0, Math.min(N - 1, map[ev.key]));
+      kbShow();
+    });
+    svg.addEventListener('focus', () => { if (svg.matches(':focus-visible')) kbShow(); });
+    svg.addEventListener('blur', hide);
     const sub = $('viz-activity-sub');
     if (sub) sub.textContent = total ? vizPlural(total, 'finding', 'findings') + ' by severity, per hour.' : 'Findings by severity, per hour. Nothing yet.';
     const lg = $('viz-activity-legend');
@@ -4719,13 +4763,13 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     renderRing();
     renderFleetTiles();
     const DAY = 86400000;
-    const endDay = Math.ceil(Date.now() / DAY) * DAY;
+    const endDay = Date.now();
     const all = new Array(7).fill(0), high = new Array(7).fill(0);
     (cache.findings || []).forEach((f) => {
       const t = vizTime(f.time);
       if (!Number.isFinite(t)) return;
-      const i = 6 - Math.floor((endDay - 1 - t) / DAY);
-      if (i < 0 || i > 6) return;
+      const i = 6 - Math.floor((endDay - t) / DAY);
+      if (i < 0 || i > 6 || t > endDay) return;
       all[i]++;
       const k = vizSev(f.severity);
       if (k === 'high' || k === 'critical') high[i]++;
