@@ -347,8 +347,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	BootstrapLivePlatform(store, registry, store.path)
 	RegisterFalconPlatform(mux, token, store, registry)
 	mux.HandleFunc("GET /v1/sensor", func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && !validSession(r, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
@@ -362,8 +361,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		})
 	})
 	fleetHandler := func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !validSession(r, token) && !secureEqual(got, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
@@ -556,6 +554,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterRansomLogs(mux, token, store)
 	RegisterTripwires(mux, token, store)
 	RegisterUsers(mux, token, store)
+	RegisterUserTokens(mux, token, store)
 	RegisterGuestKit(mux, token, store)
 	RegisterXDR(mux, token, store)
 	RegisterNetScope(mux, token, store)

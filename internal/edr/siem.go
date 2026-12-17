@@ -278,8 +278,7 @@ func (s *SIEMExporter) Status() map[string]any {
 
 func (s *SIEMExporter) RegisterRoutes(mux *http.ServeMux, token string, store *Store) {
 	mux.HandleFunc("GET /v1/siem/status", func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && !validSession(r, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
@@ -287,8 +286,7 @@ func (s *SIEMExporter) RegisterRoutes(mux *http.ServeMux, token string, store *S
 		json.NewEncoder(w).Encode(s.Status())
 	})
 	mux.HandleFunc("GET /v1/siem/export", func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && !validSession(r, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}

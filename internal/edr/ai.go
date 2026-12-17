@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 )
 
@@ -99,8 +98,7 @@ func triageStub(f Finding) string {
 
 func RegisterAIRoutes(mux *http.ServeMux, token string, store *Store) {
 	mux.HandleFunc("GET /v1/ai/score", func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && !validSession(r, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
@@ -121,8 +119,7 @@ func RegisterAIRoutes(mux *http.ServeMux, token string, store *Store) {
 		json.NewEncoder(w).Encode(ScoreFinding(*found))
 	})
 	mux.HandleFunc("GET /v1/ai/scores", func(w http.ResponseWriter, r *http.Request) {
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && !validSession(r, token) {
+		if !bearerOrSession(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
