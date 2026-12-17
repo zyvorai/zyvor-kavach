@@ -668,6 +668,27 @@ main {
   .viz-ring .seg, .viz-tile { transition: none !important; }
 }
 
+/* Attack-chain graph: findings as nodes, left to right by time, one lane per tactic. */
+.cg { margin: 14px 0 6px; border: 1px solid var(--hairline-1); border-radius: var(--radius-xl); background: var(--surface-1); padding: 14px 16px 12px; }
+.cg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cg-head span { font-size: 12px; color: var(--text-tertiary); }
+.cg-scroll { overflow-x: auto; }
+.cg svg { display: block; min-width: 100%; height: auto; }
+.cg .lane { stroke: var(--hairline-1); stroke-width: 1; }
+.cg .lane-label { fill: var(--text-tertiary); font-size: 11px; font-family: inherit; }
+.cg .edge { fill: none; stroke: var(--text-tertiary); stroke-linecap: round; }
+.cg .node { stroke: var(--surface-1); stroke-width: 2; cursor: pointer; transition: transform 140ms ease; transform-box: fill-box; transform-origin: center; }
+.cg .node:hover, .cg .node:focus-visible { transform: scale(1.25); }
+.cg .node:focus-visible { outline: none; stroke: var(--apple-blue); stroke-width: 3; }
+.cg .node.s-critical { fill: var(--viz-critical); }
+.cg .node.s-high { fill: var(--viz-high); }
+.cg .node.s-medium { fill: var(--viz-medium); }
+.cg .node.s-low { fill: var(--viz-low); }
+.cg .n-label { fill: var(--text-secondary); font-size: 10.5px; font-family: inherit; pointer-events: none; }
+.cg .cg-in { animation: viz-fade 420ms ease both; }
+.cg .edge.cg-draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: cg-draw 600ms ease forwards; }
+@keyframes cg-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .cg .cg-in { animation: none; } .cg .edge.cg-draw { animation: none; stroke-dashoffset: 0; } .cg .node { transition: none; } }
 .chapter {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -9117,6 +9138,68 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       if (r.case && r.case.id) chOpenDetail(c.id);
     } catch (e) { setMsg('ch-msg', 'Could not create case: ' + e.message, true); btn.disabled = false; }
   }
+  // Graph of one chain: a node per finding (left to right by time, one lane per tactic) and an edge per link.
+  function chGraph(r) {
+    const all = (r.members || []).slice().sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    const MAXN = 60;
+    const members = all.slice(0, MAXN);
+    const wrap = el('div', '', 'cg');
+    const head = el('div', '', 'cg-head');
+    head.appendChild(el('b', 'How it unfolded'));
+    head.appendChild(el('span', members.length + ' findings, oldest on the left' + (all.length > MAXN ? ' (first ' + MAXN + ' of ' + all.length + ')' : '') + '. Arrow width is link strength.'));
+    wrap.appendChild(head);
+    if (!members.length) { wrap.appendChild(el('p', 'No findings to draw.', 'hint')); return wrap; }
+    const lanes = (r.tactics_in_order || []).slice();
+    if (members.some((m) => !m.tactic) || !lanes.length) lanes.push('unmapped');
+    const laneOf = (m) => { const i = lanes.indexOf(m.tactic || 'unmapped'); return i < 0 ? lanes.length - 1 : i; };
+    const LW = 132, LH = 52, PX = 48, PY = 26;
+    const n = members.length;
+    const gap = n > 1 ? Math.max(44, Math.min(120, 760 / (n - 1))) : 0;
+    const W = LW + PX + 70 + Math.max(1, n - 1) * gap, H = PY * 2 + lanes.length * LH - LH + 20;
+    const x = (i) => LW + PX + i * gap;
+    const y = (l) => PY + l * LH;
+    const scroll = el('div', '', 'cg-scroll');
+    const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, role: 'group', 'aria-label': 'Attack chain graph: ' + n + ' findings across ' + lanes.length + (lanes.length === 1 ? ' lane' : ' lanes') + '. Each finding is a focusable node.' }, scroll);
+    const defs = svgEl('defs', {}, svg);
+    const mk = svgEl('marker', { id: 'cg-arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto' }, defs);
+    svgEl('path', { d: 'M0 0 L8 4 L0 8 z', fill: 'context-stroke' }, mk);
+    lanes.forEach((name, l) => {
+      svgEl('line', { class: 'lane', x1: LW, x2: W - PX / 2, y1: y(l), y2: y(l) }, svg);
+      const t = svgEl('text', { class: 'lane-label', x: LW - 12, y: y(l) + 4, 'text-anchor': 'end' }, svg);
+      t.textContent = name;
+    });
+    const pos = {};
+    members.forEach((m, i) => { pos[m.id] = { x: x(i), y: y(laneOf(m)), i }; });
+    const links = (r.links || []).filter((l) => pos[l.from] && pos[l.to]);
+    const maxW = Math.max(0.0001, ...links.map((l) => Number(l.weight) || 0));
+    links.forEach((l) => {
+      const a = pos[l.from], b = pos[l.to];
+      const w = (Number(l.weight) || 0) / maxW;
+      const mx = (a.x + b.x) / 2;
+      const ax = a.x + 11, bx = b.x - 13;
+      const d = 'M' + ax + ' ' + a.y + ' C' + mx + ' ' + a.y + ' ' + mx + ' ' + b.y + ' ' + bx + ' ' + b.y;
+      const e = svgEl('path', { class: 'edge' + (reduceMotion ? '' : ' cg-draw'), d, 'stroke-width': (1 + w * 2.5).toFixed(2), 'stroke-opacity': (0.3 + w * 0.5).toFixed(2), 'marker-end': 'url(#cg-arrow)' }, svg);
+      const len = Math.hypot(b.x - a.x, b.y - a.y) * 1.3 + 40;
+      e.style.setProperty('--len', String(Math.round(len)));
+      e.style.animationDelay = (Math.min(a.i, 30) * 40) + 'ms';
+      const ti = svgEl('title', {}, e);
+      ti.textContent = 'Link ' + (typeof l.weight === 'number' ? l.weight.toFixed(2) : '') + ': ' + (l.reasons || []).map((q) => q.reason).join('; ');
+    });
+    const openNode = (m) => openDrawer(cache.findings.find((f) => f.id === m.id) || { id: m.id, rule: m.rule, host: m.host, severity: m.severity, time: m.time, description: '', evidence: {} });
+    members.forEach((m, i) => {
+      const p = pos[m.id];
+      const k = vizSev(m.severity);
+      const c = svgEl('circle', { class: 'node s-' + k + (reduceMotion ? '' : ' cg-in'), cx: p.x, cy: p.y, r: 9, tabindex: 0, role: 'button', 'aria-label': (m.rule || 'finding') + ' on ' + (m.host || 'host') + ', ' + k + ', ' + fmtTime(m.time) + (m.tactic ? ', ' + m.tactic : '') + '. Open finding.' }, svg);
+      if (!reduceMotion) c.style.animationDelay = (Math.min(i, 30) * 40) + 'ms';
+      const ti = svgEl('title', {}, c);
+      ti.textContent = (m.rule || 'finding') + ' · ' + (m.host || '') + ' · ' + fmtTime(m.time);
+      c.addEventListener('click', () => openNode(m));
+      c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openNode(m); } });
+      if (n <= 14) { const t = svgEl('text', { class: 'n-label', x: p.x, y: p.y - 15, 'text-anchor': 'middle' }, svg); t.textContent = String(m.rule || '').slice(0, 24); }
+    });
+    wrap.appendChild(scroll);
+    return wrap;
+  }
   function chOpenDetail(id) {
     const p = $('ch-detail'), box = $('ch-detail-out');
     p.hidden = false;
@@ -9134,6 +9217,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       if ((r.tactics_in_order || []).length) { box.appendChild(el('p', 'Tactics in order', 'hint')); bhChips(box, r.tactics_in_order, true); }
       uiMeta(box, ['First: ' + fmtTime(c.first), 'Last: ' + fmtTime(c.last)]);
       box.appendChild(el('p', 'Why grouped: ' + chWhy(c), 'nx-note'));
+      box.appendChild(chGraph(r));
       const act = el('div', '', 'px-actions');
       if (c.case_id) act.appendChild(pgBtn('Open case ' + c.case_id, 'secondary', () => chOpenCase(c.case_id)));
       act.appendChild(pgBtn(c.case_id ? 'Create case again (returns the same case)' : 'Create case', 'secondary', function () { chCreateCase(c, this); }));
