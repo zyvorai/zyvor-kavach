@@ -139,11 +139,8 @@ func (w *Workspace) verifyLocked() (int, string) {
 	return 0, ""
 }
 
-func wsActor(admin bool) string {
-	if admin {
-		return "admin"
-	}
-	return "session"
+func wsActor(r *http.Request, token string) string {
+	return requestActor(r, token)
 }
 
 func wsJSON(w http.ResponseWriter, code int, v any) {
@@ -191,7 +188,7 @@ func RegisterAnalystWorkspace(mux *http.ServeMux, token string, store *Store) *W
 			http.Error(w, "scope must be detections, findings or hosts", 400)
 			return
 		}
-		in.ID, in.Created, in.Author = newWSID("ss-"), time.Now().UTC(), wsActor(admin)
+		in.ID, in.Created, in.Author = newWSID("ss-"), time.Now().UTC(), wsActor(r, token)
 		ws.mu.Lock()
 		defer ws.mu.Unlock()
 		if len(ws.data.Searches) >= maxSavedSearches {
@@ -217,7 +214,7 @@ func RegisterAnalystWorkspace(mux *http.ServeMux, token string, store *Store) *W
 		for i, x := range ws.data.Searches {
 			if x.ID == id {
 				ws.data.Searches = append(ws.data.Searches[:i:i], ws.data.Searches[i+1:]...)
-				ws.appendJournalLocked(wsActor(admin), "saved_search.delete", id)
+				ws.appendJournalLocked(wsActor(r, token), "saved_search.delete", id)
 				if err := ws.saveLocked(); err != nil {
 					http.Error(w, "storage error", 500)
 					return
@@ -271,7 +268,7 @@ func RegisterAnalystWorkspace(mux *http.ServeMux, token string, store *Store) *W
 			return
 		}
 		in.Text = cleanText(raw, true)
-		in.ID, in.Created, in.Author = newWSID("note-"), time.Now().UTC(), wsActor(admin)
+		in.ID, in.Created, in.Author = newWSID("note-"), time.Now().UTC(), wsActor(r, token)
 		ws.mu.Lock()
 		defer ws.mu.Unlock()
 		n := 0
@@ -303,7 +300,7 @@ func RegisterAnalystWorkspace(mux *http.ServeMux, token string, store *Store) *W
 		for i, x := range ws.data.Notes {
 			if x.ID == id {
 				ws.data.Notes = append(ws.data.Notes[:i:i], ws.data.Notes[i+1:]...)
-				ws.appendJournalLocked(wsActor(admin), "note.delete", id+" on "+x.FindingID)
+				ws.appendJournalLocked(wsActor(r, token), "note.delete", id+" on "+x.FindingID)
 				if err := ws.saveLocked(); err != nil {
 					http.Error(w, "storage error", 500)
 					return
@@ -348,7 +345,7 @@ func RegisterAnalystWorkspace(mux *http.ServeMux, token string, store *Store) *W
 		}
 		ws.mu.Lock()
 		defer ws.mu.Unlock()
-		ws.appendJournalLocked(wsActor(admin), in.Action, target)
+		ws.appendJournalLocked(wsActor(r, token), in.Action, target)
 		if err := ws.saveLocked(); err != nil {
 			http.Error(w, "storage error", 500)
 			return

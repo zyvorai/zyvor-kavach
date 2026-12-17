@@ -199,8 +199,11 @@ func requestUserToken(r *http.Request) (userTokenPrincipal, bool) {
 	return globalTokens.Authenticate(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 }
 
-// actorOf names who made a change: the user for a user token, otherwise the master token or a console session.
+// actorOf names who made a change: multi-user session username, then user API token, then master token or console session.
 func actorOf(r *http.Request, admin bool) string {
+	if username, _, ok := sessionUser(r, ""); ok && username != "" {
+		return username
+	}
 	if p, ok := requestUserToken(r); ok {
 		return "user:" + p.User
 	}

@@ -26,6 +26,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 - [tutorial.md](tutorial.md): first hour with Kavach, from zero to console, CLI, hunt and eBPF status.
 - [architecture.md](architecture.md): controller, agents, store and how the pieces fit.
+- [auth.md](auth.md): shared token and multi-user login, roles, and audit actor.
 - [use-cases.md](use-cases.md): practical SOC, IR and platform scenarios inside the observation-only contract.
 - [console.md](console.md): the web console login and layout.
 - [console-qa.md](console-qa.md): what was checked in the console in a real browser, how, and what was not.

@@ -478,7 +478,7 @@ func (s *ruleService) routes(mux *http.ServeMux, token string) {
 			customJSON(w, 404, map[string]any{"error": "unknown rule"})
 			return
 		}
-		actor := actorOf(r, admin)
+		actor := tuneActor(r, token)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		old := s.state(id).State

@@ -77,7 +77,22 @@ func rbacEnabled() bool {
 	return v == "1" || v == "true" || v == "yes"
 }
 
-func requestRole(r *http.Request, token string) string {
+// requestActor returns a stable actor label for the audit journal.
+// Preference: real username from a multi-user session, then "admin" for the shared token,
+// then "session" for a legacy token session, otherwise "anonymous".
+func requestActor(r *http.Request, token string) string {
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if secureEqual(got, token) {
+		return "admin"
+	}
+	if username, _, ok := sessionUser(r, token); ok && username != "" {
+		return username
+	}
+	if validSession(r, token) {
+		return "session"
+	}
+	return "anonymous"
+}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if secureEqual(got, token) {
 		return "admin"

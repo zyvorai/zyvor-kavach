@@ -13,7 +13,7 @@ Last updated: 2026-11-27.
 
 ## 1. Multi-user auth / RBAC (or OIDC)
 
-**Status:** Partial (advisory roles exist)
+**Status:** Partial (file-backed users + role-carrying sessions shipped; hard RBAC and OIDC still open)
 
 **Current state**
 - Single shared `KAVACH_TOKEN` (or session cookie derived from it).
@@ -24,13 +24,13 @@ Last updated: 2026-11-27.
 Proper multi-user identity so multiple analysts can work without sharing the admin token. Required for real Enterprise deployments.
 
 **Acceptance criteria**
-- [ ] User store (file-backed first, Postgres later) with hashed passwords or OIDC.
+- [x] User store (file-backed first, Postgres later) with hashed passwords or OIDC.
 - [ ] Roles enforced as a real boundary (not advisory) when `KAVACH_RBAC=1`.
-- [ ] Console login accepts real users; session cookie carries user id + role.
-- [ ] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.).
-- [ ] Backward compatible: empty user store or missing `KAVACH_RBAC` falls back to current single-token behaviour.
+- [x] Console login accepts real users; session cookie carries user id + role.
+- [x] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.).
+- [x] Backward compatible: empty user store or missing `KAVACH_RBAC` falls back to current single-token behaviour.
 - [ ] Optional OIDC (Dex or any OIDC provider) for SSO; offline-capable when IdP is unreachable.
-- [ ] Docs: `docs/auth.md`, update `docs/security-review.md` and `docs/architecture.md`.
+- [x] Docs: `docs/auth.md`, update `docs/security-review.md` and `docs/architecture.md`.
 
 **Next steps**
 1. Add `users.json` (or similar) persistence next to other state files.

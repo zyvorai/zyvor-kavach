@@ -483,7 +483,7 @@ func registerAlertRoutes(mux *http.ServeMux, token string, d *Dispatcher) {
 			http.Error(w, "storage error", 500)
 			return
 		}
-		d.journalRule(actorOf(r, actor), "alert_rule.create", in.ID)
+		d.journalRule(tuneActor(r, token), "alert_rule.create", in.ID)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(in)
@@ -503,7 +503,7 @@ func registerAlertRoutes(mux *http.ServeMux, token string, d *Dispatcher) {
 					http.Error(w, "storage error", 500)
 					return
 				}
-				d.journalRule(actorOf(r, actor), "alert_rule.delete", id)
+				d.journalRule(tuneActor(r, token), "alert_rule.delete", id)
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
