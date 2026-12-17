@@ -342,7 +342,14 @@ import_image() {
 }
 
 if [[ "\$PROFILE" != "quick" ]]; then
-  build_binaries
+  # Only Dockerfile.runtime and the no-Dockerfile fallback consume host-built binaries.
+  # The plain Dockerfile compiles inside its own builder stage, so do not download or
+  # install a Go toolchain on a shared host for nothing.
+  if [[ -f Dockerfile.runtime || ! -f Dockerfile ]]; then
+    build_binaries
+  else
+    log "Dockerfile builds Kavach in its own builder stage — skipping the host Go toolchain"
+  fi
   build_image
   import_image
 fi
