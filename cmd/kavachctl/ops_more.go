@@ -345,11 +345,11 @@ func omTuning(out io.Writer, args []string) error {
 }
 
 func omDigest(out io.Writer, args []string) error {
-	const usage = "usage: kavachctl digest list | set --name N --schedule daily|weekly --hour 0-23 --content shift-report|soc-metrics|top-risks --type webhook|slack --url U | delete ID | send-now ID | deliveries"
+	const usage = "usage: kavachctl digest list | set --name N --schedule daily|weekly --hour 0-23 --content shift-report|soc-metrics|top-risks --type webhook|slack|teams|email --url U (or --to a@x,b@x for email) | delete ID | send-now ID | deliveries"
 	if len(args) < 1 {
 		return fmt.Errorf("%s", usage)
 	}
-	pos, f, b := omParse(args[1:], "name", "schedule", "hour", "content", "type", "url")
+	pos, f, b := omParse(args[1:], "name", "schedule", "hour", "content", "type", "url", "to")
 	j := b["json"]
 	switch args[0] {
 	case "list":
@@ -357,8 +357,12 @@ func omDigest(out io.Writer, args []string) error {
 	case "deliveries":
 		return omDo(out, "GET", "/v1/digests/deliveries", nil, j)
 	case "set", "create":
-		if f["name"] == "" || f["schedule"] == "" || f["content"] == "" || f["type"] == "" || f["url"] == "" {
-			return fmt.Errorf("--name, --schedule, --content, --type and --url are required\n%s", usage)
+		dest := f["url"]
+		if f["type"] == "email" {
+			dest = f["to"]
+		}
+		if f["name"] == "" || f["schedule"] == "" || f["content"] == "" || f["type"] == "" || dest == "" {
+			return fmt.Errorf("--name, --schedule, --content, --type and --url (or --to for email) are required\n%s", usage)
 		}
 		hour := 0
 		if f["hour"] != "" {
@@ -368,8 +372,18 @@ func omDigest(out io.Writer, args []string) error {
 			}
 			hour = n
 		}
-		return omDo(out, "POST", "/v1/digests", map[string]any{"name": f["name"], "schedule": f["schedule"], "hour_utc": hour,
-			"content": f["content"], "type": f["type"], "url": f["url"]}, j)
+		body := map[string]any{"name": f["name"], "schedule": f["schedule"], "hour_utc": hour,
+			"content": f["content"], "type": f["type"], "url": f["url"]}
+		if f["type"] == "email" {
+			var to []string
+			for _, a := range strings.Split(f["to"], ",") {
+				if a = strings.TrimSpace(a); a != "" {
+					to = append(to, a)
+				}
+			}
+			body["to"] = to
+		}
+		return omDo(out, "POST", "/v1/digests", body, j)
 	case "delete":
 		id, err := omNeed(pos, 0, "usage: kavachctl digest delete ID")
 		if err != nil {

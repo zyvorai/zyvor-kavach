@@ -41,8 +41,9 @@ func moreMutateTools() []endpointTool {
 		{name: "tuning_revert", method: "POST", path: "/v1/tuning/revert", description: "Revert an applied tuning by history id.", schema: objSchema(map[string]any{"id": strProp("History id")}, "id"), queryParams: []string{"id"}},
 		{name: "digest_set", method: "POST", path: "/v1/digests", description: "Create a scheduled digest.", schema: objSchema(map[string]any{
 			"name": strProp("Name (max 80)"), "schedule": strProp("daily|weekly"), "hour_utc": moreIntProp("0-23"),
-			"content": strProp("shift-report|soc-metrics|top-risks"), "type": strProp("webhook|slack"), "url": strProp("Destination URL"),
-		}, "name", "schedule", "content", "type", "url"), bodyFields: true},
+			"content": strProp("shift-report|soc-metrics|top-risks"), "type": strProp("webhook|slack|teams|email"), "url": strProp("Destination URL (not for email)"),
+			"to": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Email recipients (type email)"},
+		}, "name", "schedule", "content", "type"), bodyFields: true},
 		{name: "digest_send_now", method: "POST", path: "/v1/digests/send-now", description: "Send a digest immediately.", schema: objSchema(map[string]any{"id": strProp("Digest id")}, "id"), queryParams: []string{"id"}},
 	}
 }

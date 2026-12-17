@@ -244,8 +244,9 @@ type Digest struct {
 	Schedule   string    `json:"schedule"` // daily | weekly (Mondays)
 	Hour       int       `json:"hour_utc"`
 	Content    string    `json:"content"` // shift-report | soc-metrics | top-risks
-	Type       string    `json:"type"`    // webhook | slack
+	Type       string    `json:"type"`    // webhook | slack | teams | email
 	URL        string    `json:"url,omitempty"`
+	To         []string  `json:"to,omitempty"` // email recipients
 	Created    time.Time `json:"created"`
 	LastRun    time.Time `json:"last_run,omitempty"`
 	LastPeriod string    `json:"last_period,omitempty"`
@@ -374,9 +375,11 @@ func tuneRiskRows(findings []Finding, now time.Time, n int) []map[string]any {
 }
 
 func (s *tuneService) payload(d Digest, period string, now time.Time) []byte {
-	if d.Type == "slack" {
-		b, _ := json.Marshal(map[string]string{"text": "[Kavach digest] " + d.Name + " (" + d.Content + ", " + period + ")"})
-		return b
+	switch d.Type {
+	case "slack":
+		return slackDigest(d, period, s.content(d.Content, now))
+	case "teams":
+		return teamsDigest(d, period, s.content(d.Content, now))
 	}
 	b, _ := json.Marshal(map[string]any{"event": "digest", "digest_id": d.ID, "name": d.Name, "content": d.Content,
 		"period": period, "generated_at": now.UTC(), "data": s.content(d.Content, now)})
@@ -386,18 +389,38 @@ func (s *tuneService) payload(d Digest, period string, now time.Time) []byte {
 func (s *tuneService) send(ctx context.Context, d Digest, period, trigger string) DigestDelivery {
 	now := s.now()
 	rec := DigestDelivery{Time: now, DigestID: d.ID, Period: period, Trigger: trigger, Type: d.Type}
-	u, err := validateAlertURL(d.URL)
-	if err != nil {
-		rec.Status, rec.Error = "failed", err.Error()
-		s.record(rec)
-		return rec
+	var u *url.URL
+	var body []byte
+	if d.Type == "email" {
+		cfg := loadSMTPConfig()
+		if cfg.Addr == "" {
+			rec.Status, rec.Error = "failed", "no mail server: KAVACH_SMTP_ADDR is not set"
+			s.record(rec)
+			return rec
+		}
+		rec.Host = emailDestination()
+		body = emailDigest(cfg.From, d.To, d, period, s.content(d.Content, now), now)
+	} else {
+		var err error
+		u, err = validateAlertURL(d.URL)
+		if err != nil {
+			rec.Status, rec.Error = "failed", err.Error()
+			s.record(rec)
+			return rec
+		}
+		rec.Host = u.Host
+		body = s.payload(d, period, now)
 	}
-	rec.Host = u.Host
-	body := s.payload(d, period, now)
 	wait := s.disp.Backoff
 	for i := 1; i <= deliveryTries; i++ {
 		rec.Attempts = i
-		code, err := s.disp.post(ctx, u, d.Type, body)
+		var code int
+		var err error
+		if d.Type == "email" {
+			err = s.disp.mail(loadSMTPConfig(), d.To, body)
+		} else {
+			code, err = s.disp.post(ctx, u, d.Type, body)
+		}
 		rec.Code = code
 		if err == nil {
 			rec.Status, rec.Error = "delivered", ""
@@ -651,11 +674,7 @@ func (s *tuneService) routes(mux *http.ServeMux, token string) {
 			http.Error(w, "content must be shift-report, soc-metrics or top-risks", 400)
 			return
 		}
-		if in.Type != "webhook" && in.Type != "slack" {
-			http.Error(w, "type must be webhook or slack", 400)
-			return
-		}
-		if _, err := validateAlertURL(in.URL); err != nil {
+		if err := prepareDigest(&in); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
