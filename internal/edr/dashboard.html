@@ -729,6 +729,30 @@ main {
 .pt-chip.s-medium { --sev: var(--viz-medium); }
 .pt-chip.s-low { --sev: var(--viz-low); }
 .pt-deny { color: var(--danger-text); font-weight: 600; font-size: 12px; }
+/* Posture and risk gauges */
+.viz.viz--halves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 20px; }
+.gg { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.gg svg { width: 220px; max-width: 100%; flex: none; }
+.gg .g-track { fill: none; stroke: var(--fill-tertiary); stroke-width: 16; stroke-linecap: round; }
+.gg .g-val { fill: none; stroke: var(--sev, var(--apple-blue)); stroke-width: 16; stroke-linecap: round; transition: stroke-dasharray 800ms cubic-bezier(.2,.7,.2,1); }
+.gg .g-num { font-size: 40px; font-weight: 600; fill: var(--text-primary); text-anchor: middle; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.gg .g-sub { font-size: 12px; fill: var(--text-tertiary); text-anchor: middle; }
+.gg .g-end { font-size: 11px; fill: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.gg-note { font-size: 13px; color: var(--text-secondary); max-width: 24ch; line-height: 1.45; }
+.band-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: var(--fill-tertiary); gap: 2px; }
+.band-bar i { display: block; height: 100%; background: var(--sev); min-width: 4px; transition: flex-grow 700ms ease; }
+.band-key { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; font-size: 13px; }
+.band-key li { display: flex; justify-content: space-between; gap: 8px; }
+.band-key i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--sev); margin-right: 8px; }
+.band-key b { font-variant-numeric: tabular-nums; }
+.rk-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rk-top li { display: grid; grid-template-columns: minmax(80px, 160px) 1fr 44px; align-items: center; gap: 12px; font-size: 13px; }
+.rk-top .nm { font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-top .tr { height: 10px; border-radius: 5px; background: var(--fill-tertiary); overflow: hidden; }
+.rk-top .tr i { display: block; height: 100%; border-radius: 5px; background: var(--sev); width: 0; transition: width 700ms cubic-bezier(.2,.7,.2,1); }
+.rk-top .vl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+@media (max-width: 900px) { .viz.viz--halves { grid-template-columns: minmax(0, 1fr); } .rk-top li { grid-template-columns: minmax(60px, 110px) 1fr 36px; } }
+@media (prefers-reduced-motion: reduce) { .gg .g-val, .band-bar i, .rk-top .tr i { transition: none; } }
 .chapter {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -2540,6 +2564,23 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <div><span>Low hosts</span><b id="rk-low">&mdash;</b></div>
       </div>
       <p class="work-msg" id="risk-msg" role="status"></p>
+      <section class="viz viz--halves" aria-label="Risk at a glance">
+        <div class="viz-card">
+          <h3>Fleet risk index</h3>
+          <p id="rk-dial-sub">Zero is quiet, one hundred is the worst the model scores.</p>
+          <div id="rk-dial"></div>
+        </div>
+        <div class="viz-card">
+          <h3>Hosts by band</h3>
+          <p id="rk-bands-sub">How many hosts sit in each risk band.</p>
+          <div id="rk-bands"></div>
+        </div>
+        <div class="viz-card viz-card--full">
+          <h3>Riskiest hosts</h3>
+          <p>The five highest scores. The full ranking is below.</p>
+          <div id="rk-top"></div>
+        </div>
+      </section>
       <div class="table-wrap">
         <h3 style="margin:0 0 12px;font-size:17px">Ranked hosts</h3>
         <table>
@@ -2933,6 +2974,18 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <div><span>Hosts drifting</span><b id="ps-drift">&mdash;</b></div>
       </div>
       <p class="work-msg" id="posture-msg" role="status"></p>
+      <section class="viz viz--halves" aria-label="Posture at a glance">
+        <div class="viz-card">
+          <h3>High-priority vulnerabilities</h3>
+          <p id="pg-vuln-sub">Share of prioritised vulnerabilities scoring 70 or more.</p>
+          <div id="pg-vuln"></div>
+        </div>
+        <div class="viz-card">
+          <h3>Configuration drift</h3>
+          <p id="pg-drift-sub">Share of baselined hosts that have drifted.</p>
+          <div id="pg-drift"></div>
+        </div>
+      </section>
       <div class="table-wrap">
         <h3 class="soc-sub">Vulnerability priority</h3>
         <p class="hint" id="pv-model"></p>
@@ -6839,6 +6892,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       const b = (sum && sum.bands) || {};
       for (const k of ['critical', 'high', 'medium', 'low']) $('rk-' + k).textContent = String(b[k] || 0);
       const list = (hosts && hosts.hosts) || [];
+      renderRiskGauges(sum, list);
       const tbody = $('risk-rows');
       if (!list.length) listEmpty(tbody, 7, 'No hosts scored', 'Hosts appear here once findings are observed.', '', null);
       else {
@@ -7149,6 +7203,88 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   let postureConfirm = '';
   const pvOpen = new Set();
   let pvItems = [];
+  // ── Gauges (Risk and Posture): drawn from the summaries those pages already load ──
+  const BANDS = ['critical', 'high', 'medium', 'low'];
+  function bandOf(b) { const k = String(b || '').toLowerCase(); return BANDS.includes(k) ? k : 'low'; }
+  // A 0-100 gauge: half dial when half is true, full ring otherwise. pathLength makes the dash a percentage.
+  function gaugeSvg(host, value, opts) {
+    const half = !!opts.half, v = Math.max(0, Math.min(100, Number(value) || 0));
+    const svg = svgEl('svg', { viewBox: half ? '0 0 200 124' : '0 0 160 160', role: 'img', 'aria-label': opts.label }, host);
+    const g = svgEl('g', { class: opts.cls || '' }, svg);
+    let d;
+    if (half) d = 'M20 104 A80 80 0 0 1 180 104';
+    else d = 'M80 16 A64 64 0 1 1 79.99 16';
+    svgEl('path', { class: 'g-track', d, pathLength: 100 }, g);
+    const val = svgEl('path', { class: 'g-val', d, pathLength: 100, 'stroke-dasharray': (reduceMotion ? v : 0) + ' 100' }, g);
+    if (!reduceMotion) requestAnimationFrame(() => requestAnimationFrame(() => val.setAttribute('stroke-dasharray', v + ' 100')));
+    const cx = half ? 100 : 80, cy = half ? 98 : 88;
+    const t = svgEl('text', { class: 'g-num', x: cx, y: cy }, svg); t.textContent = opts.text != null ? opts.text : String(Math.round(v));
+    if (opts.sub) { const u = svgEl('text', { class: 'g-sub', x: cx, y: cy + (half ? 18 : 20) }, svg); u.textContent = opts.sub; }
+    if (half) { const a = svgEl('text', { class: 'g-end', x: 20, y: 120, 'text-anchor': 'middle' }, svg); a.textContent = '0'; const b = svgEl('text', { class: 'g-end', x: 180, y: 120, 'text-anchor': 'middle' }, svg); b.textContent = '100'; }
+    return svg;
+  }
+  function renderRiskGauges(sum, hosts) {
+    const dial = $('rk-dial'), bandsEl = $('rk-bands'), top = $('rk-top');
+    if (!dial) return;
+    dial.replaceChildren(); bandsEl.replaceChildren(); top.replaceChildren();
+    const idx = sum && sum.fleet_risk_index != null ? Number(sum.fleet_risk_index) : null;
+    const band = bandOf(sum && sum.band);
+    const w = el('div', '', 'gg');
+    if (idx == null) {
+      gaugeSvg(w, 0, { half: true, label: 'No risk index yet', text: '—' });
+      w.appendChild(el('p', 'No hosts are scored yet. The dial fills as findings are observed.', 'gg-note'));
+    } else {
+      const cls = 's-' + band;
+      const wrap = el('div', '', cls);
+      gaugeSvg(wrap, idx, { half: true, cls: '', label: 'Fleet risk index ' + idx + ' of 100, ' + band, sub: band });
+      w.appendChild(wrap);
+      w.appendChild(el('p', 'Band: ' + band + '. The index summarises every scored host.', 'gg-note'));
+    }
+    dial.appendChild(w);
+    // band distribution
+    const counts = (sum && sum.bands) || {};
+    const total = BANDS.reduce((a, k) => a + (Number(counts[k]) || 0), 0);
+    if (!total) { bandsEl.appendChild(el('p', 'No hosts scored yet.', 'hint')); }
+    else {
+      const bar = el('div', '', 'band-bar'); bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', BANDS.map((k) => (counts[k] || 0) + ' ' + k).join(', '));
+      BANDS.forEach((k) => { const n = Number(counts[k]) || 0; if (!n) return; const i = document.createElement('i'); i.className = 's-' + k; i.style.flexGrow = String(n); i.title = k + ': ' + n; bar.appendChild(i); });
+      bandsEl.appendChild(bar);
+      const key = document.createElement('ul'); key.className = 'band-key';
+      BANDS.forEach((k) => { const li = document.createElement('li'); li.className = 's-' + k; const l = document.createElement('span'); l.appendChild(document.createElement('i')); l.appendChild(document.createTextNode(k[0].toUpperCase() + k.slice(1))); const b = document.createElement('b'); b.textContent = String(counts[k] || 0); li.appendChild(l); li.appendChild(b); key.appendChild(li); });
+      bandsEl.appendChild(key);
+    }
+    // top hosts
+    const list = (hosts || []).slice(0, 5);
+    if (!list.length) { top.appendChild(el('p', 'Hosts appear here once findings are observed.', 'hint')); return; }
+    const ul = document.createElement('ul'); ul.className = 'rk-top';
+    list.forEach((h) => {
+      const li = document.createElement('li'); li.className = 's-' + bandOf(h.band);
+      li.appendChild(el('span', h.host || '—', 'nm'));
+      const tr = el('span', '', 'tr'); tr.setAttribute('role', 'img'); tr.setAttribute('aria-label', (h.host || 'host') + ' risk ' + h.risk + ' of 100, ' + h.band);
+      const f = document.createElement('i'); tr.appendChild(f);
+      li.appendChild(tr); li.appendChild(el('span', String(h.risk), 'vl')); ul.appendChild(li);
+      const pct = Math.max(0, Math.min(100, Number(h.risk) || 0));
+      if (reduceMotion) f.style.width = pct + '%'; else requestAnimationFrame(() => requestAnimationFrame(() => { f.style.width = pct + '%'; }));
+    });
+    top.appendChild(ul);
+  }
+  function renderPostureGauges(s) {
+    const v = (s && s.vulnerabilities) || {}, d = (s && s.drift) || {};
+    const one = (hostId, subId, n, of, color, zero, nonzeroNote) => {
+      const host = $(hostId); if (!host) return;
+      host.replaceChildren();
+      const w = el('div', '', 'gg');
+      const pct = of > 0 ? Math.round((n / of) * 100) : 0;
+      const wrap = el('div', '', ''); wrap.style.setProperty('--sev', 'var(' + color + ')');
+      gaugeSvg(wrap, pct, { half: false, label: of > 0 ? n + ' of ' + of + ' (' + pct + ' percent)' : 'Nothing to measure yet', text: of > 0 ? pct + '%' : '—', sub: of > 0 ? n + ' of ' + of : '' });
+      w.appendChild(wrap);
+      w.appendChild(el('p', of > 0 ? (n === 0 ? zero : nonzeroNote) : 'Nothing to measure yet.', 'gg-note'));
+      host.appendChild(w);
+    };
+    one('pg-vuln', 'pg-vuln-sub', Number(v.score_70_plus) || 0, Number(v.total) || 0, '--viz-high', 'None of the prioritised vulnerabilities score 70 or more.', 'These score 70 or more and are worth reading first.');
+    one('pg-drift', 'pg-drift-sub', (d.hosts_with_drift || []).length, Number(d.baselined_hosts) || 0, '--viz-medium', 'No baselined host has drifted.', 'Baselined hosts whose configuration no longer matches the baseline.');
+  }
   function renderPosture(s) {
     const a = (s && s.assets) || {}, v = (s && s.vulnerabilities) || {}, d = (s && s.drift) || {};
     $('ps-assets').textContent = String(a.registered || 0);
@@ -7156,6 +7292,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     $('ps-high').textContent = String(v.score_70_plus || 0);
     $('ps-base').textContent = String(d.baselined_hosts || 0);
     $('ps-drift').textContent = String((d.hosts_with_drift || []).length);
+    renderPostureGauges(s);
   }
   function renderVulns() {
     const tb = $('pv-rows');
