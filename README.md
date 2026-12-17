@@ -1,16 +1,28 @@
 <p align="center"><img src="internal/edr/static/kavach-mark.svg" alt="Kavach" width="72" height="72"></p>
 
-# Kavach.
+<h1 align="center">Kavach.</h1>
 
-[Client overview (PDF)](docs/Kavach-Client-Overview.pdf)
+<p align="center"><b>Security without compromise.</b><br>
+Observation-first endpoint, cloud, and AI security by <a href="https://zyvor.dev">ZYVOR</a>, sister to <a href="https://github.com/zyvorai/zyvor-netra">Netra</a>.</p>
 
-**Security without compromise.**
+<p align="center">
+  <a href="https://github.com/zyvorai/zyvor-kavach/actions/workflows/ci.yml"><img src="https://github.com/zyvorai/zyvor-kavach/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://zyvorai.github.io/zyvor-kavach/"><img src="https://img.shields.io/badge/Docs-zyvorai.github.io-0071e3" alt="Docs"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Zyvor%20Production%20v2.0-6e6e73" alt="License"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white" alt="Go"></a>
+  <img src="https://img.shields.io/badge/Mode-observation%20only-34c759" alt="Observation only">
+</p>
 
-Observation-first endpoint, cloud, and AI security by [ZYVOR](https://zyvor.dev) — sister to [Netra](https://github.com/zyvorai/netra).
-
-[![Docs](https://img.shields.io/badge/Docs-zyvorai.github.io-0071e3)](https://zyvorai.github.io/zyvor-kavach/)
-[![License](https://img.shields.io/badge/License-Zyvor%20Production%20v2.0-6e6e73)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="https://zyvorai.github.io/zyvor-kavach/">Docs</a> ·
+  <a href="docs/tutorial.md">Tutorial</a> ·
+  <a href="docs/screenshots.md">Screenshots</a> ·
+  <a href="#operator-surfaces">Surfaces</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#pricing">Pricing</a> ·
+  <a href="docs/Kavach-Client-Overview.pdf">Client overview (PDF)</a>
+</p>
 
 <p align="center">
   <img src="docs/social/kavach-hero-dark.jpg" alt="Kavach — Security without compromise" width="100%">
@@ -25,12 +37,14 @@ Observation-first endpoint, cloud, and AI security by [ZYVOR](https://zyvor.dev)
 
 <sub>The console, on synthetic data. [More screenshots](docs/screenshots.md), including the light theme.</sub>
 
-**Detect and report. Never contain.**
+<h3 align="center">Detect and report. Never contain.</h3>
 
-- **Observation only** — findings, fleet, hunt, AI assist. Containment stays a request ledger.
-- **Quiet console + CLI** — Apple-style investigate UI, `kavachctl`, MCP for agents.
-- **Finance & sectors** — banks, insurance, public fleets, industry, space, eBPF. Observe only.
-- **Cloud, exposure, e-mail** — you send audit logs, SBOMs and messages; Kavach reads them offline and reports. It never calls a cloud API, scans a host or fetches a link.
+| | |
+|---|---|
+| **Observation only** | Findings, fleet, hunt and AI assist. Containment stays a request ledger: nothing is blocked, killed or isolated. |
+| **One console, a CLI and agents** | A quiet investigate console, `kavachctl`, and an MCP server for agents. Sign in with the shared token, or give each person their own login and role ([auth](docs/auth.md)). |
+| **Finance and sectors** | Banks, insurance, public fleets, industry, space and eBPF. Observe only. |
+| **Cloud, exposure, e-mail** | You send audit logs, SBOMs and messages; Kavach reads them offline and reports. It never calls a cloud API, scans a host or fetches a link. |
 
 → **[Product docs & story](https://zyvorai.github.io/zyvor-kavach/)**
 
@@ -67,7 +81,7 @@ export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go run ./cmd/kavach -mode agent -url http://127.0.0.1:8099
 go build -o bin/kavachctl ./cmd/kavachctl
 KAVACH_URL=http://127.0.0.1:8099 ./bin/kavachctl status
-open http://127.0.0.1:8099/   # sign in: username admin, password = the token
+open http://127.0.0.1:8099/   # sign in: username admin, password = the token (or a console user, see docs/auth.md)
 cat ~/.kavach/api-key         # prints the token
 ```
 
@@ -94,6 +108,8 @@ Sign in as `admin`. The password is the console token; there is no fixed default
 | Quick start above (from source) | `cat ~/.kavach/api-key` |
 | Helm (random on the first install unless `auth.token` is set) | `kubectl -n kavach-system get secret kavach-auth -o jsonpath='{.data.token}' \| base64 -d; echo` |
 | `scripts/deploy-remote.sh` (on the deployed host) | `cat ~/.kavach/admin-token` |
+
+To give people their own sign-ins instead of sharing the token, create console users with `POST /v1/users` ([auth.md](docs/auth.md)).
 
 Check it end to end:
 
@@ -132,7 +148,7 @@ KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh user@host --k8
 
 | Surface | |
 |---------|--|
-| **Console** | Sign in as `admin` with the controller token as password ([read it](#console-password)) — [console.md](docs/console.md) |
+| **Console** | Sign in as `admin` with the controller token as password ([read it](#console-password)), or as a console user with their own password and an analyst or viewer role; every person has an Account page for their password and sign-ins — [console.md](docs/console.md), [auth.md](docs/auth.md) |
 | **kavachctl** | `status` · `doctor` · `watch` · `findings` · `export` · `exposure` · `fleet slo` · `finance` · `sectors` · `ebpf` — [kavachctl.md](docs/kavachctl.md), [cli-reference.md](docs/cli-reference.md) |
 | **Finance** | Banks, UPI, insurance, IRDAI — never freezes money — [finance.md](docs/finance.md) |
 | **Sectors** | Rail, fleets, industry, space — never immobilizes — [sectors.md](docs/sectors.md) |
@@ -188,7 +204,8 @@ KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh user@host --k8
 | [Site](https://zyvorai.github.io/zyvor-kavach/) | Story + full guides |
 | [Tutorial](docs/tutorial.md) | First hour |
 | [Use cases](docs/use-cases.md) | SOC, hunt, XDR |
-| [Roadmap](docs/ROADMAP.md) | Planned features (multi-user auth, Postgres, Netra XDR, GuestKit, K8s, India finance, AI/hunt) |
+| [Auth](docs/auth.md) | The shared token, console users and roles, personal API tokens |
+| [Roadmap](docs/ROADMAP.md) | Planned features (OIDC and full RBAC, Postgres, Netra XDR, GuestKit, K8s, India finance, AI/hunt) |
 | [Testing](docs/testing.md) | Unit, race, smoke, lab |
 | [Security review](docs/security-review.md) | What was reviewed, accepted risks, gaps |
 | [OpenAPI](docs/openapi.yaml) | HTTP contract |
@@ -207,7 +224,7 @@ go test ./...                      # full corpora, no race detector
 - Detection and similarity numbers come from **synthetic corpora** and heuristics; they are not a guarantee against real attacks.
 - Reporting-regime clocks, compliance scores and framework catalogs are informational evidence, not legal advice or a certification; some items remain unverified ([verification-log.md](docs/verification-log.md)).
 - The embedded advisory set used for exposure is a small SAMPLE. SIEM mappings, syslog parsers and the eBPF programs were tested with fixtures, not live vendor systems or kernels.
-- Single controller replica with file-backed state; no multi-user auth (one shared token). See [ROADMAP](docs/ROADMAP.md) for planned improvements.
+- Single controller replica with file-backed state. Console users have two roles (analyst, viewer); single sign-on and the other built-in roles are not done. See [ROADMAP](docs/ROADMAP.md) for planned improvements.
 
 ---
 
