@@ -9,12 +9,21 @@
 Observation-first endpoint, cloud, and AI security by [ZYVOR](https://zyvor.dev) — sister to [Netra](https://github.com/zyvorai/netra).
 
 [![Docs](https://img.shields.io/badge/Docs-zyvorai.github.io-0071e3)](https://zyvorai.github.io/zyvor-kavach/)
-[![License](https://img.shields.io/badge/License-Zyvor%20Production%20v1.0-6e6e73)](LICENSE)
+[![License](https://img.shields.io/badge/License-Zyvor%20Production%20v2.0-6e6e73)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 
 <p align="center">
   <img src="docs/social/kavach-hero-dark.jpg" alt="Kavach — Security without compromise" width="100%">
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/overview-dark.jpg" alt="Kavach console overview: findings, fleet, detections per hour and severity split" width="49%">
+  <img src="docs/screenshots/risk-dark.jpg" alt="Kavach console risk page: fleet risk dial, hosts by band and riskiest hosts" width="49%">
+  <img src="docs/screenshots/attack-matrix-dark.jpg" alt="Kavach console ATT&amp;CK matrix with observed techniques highlighted" width="49%">
+  <img src="docs/screenshots/process-tree-dark.jpg" alt="Kavach finding drawer showing the process tree behind a flagged process" width="49%">
+</p>
+
+<sub>The console, on synthetic data. [More screenshots](docs/screenshots.md), including the light theme.</sub>
 
 **Detect and report. Never contain.**
 
