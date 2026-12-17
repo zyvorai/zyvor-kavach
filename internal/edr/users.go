@@ -216,6 +216,14 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 		if body.Role == "" {
 			body.Role = "analyst"
 		}
+		if !validConsoleUsername(body.Username) {
+			http.Error(w, "username must be 1 to 64 letters, digits or . _ @ + -", 400)
+			return
+		}
+		if body.Role != "analyst" && body.Role != "viewer" {
+			http.Error(w, "role must be analyst or viewer", 400)
+			return
+		}
 		if err := us.Add(body.Username, body.Password, body.Role); err != nil {
 			http.Error(w, "store error", 500)
 			return
@@ -237,4 +245,20 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(list)
 	})
+}
+
+// validConsoleUsername keeps names to what can be typed, logged and shown without surprises. (The session cookie
+// carries the name in hex, so no character could break it; this is for the people reading the journal.)
+func validConsoleUsername(n string) bool {
+	if n == "" || len(n) > maxConsoleUserLen {
+		return false
+	}
+	for _, c := range n {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '.', c == '_', c == '@', c == '+', c == '-':
+		default:
+			return false
+		}
+	}
+	return true
 }

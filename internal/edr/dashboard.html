@@ -1734,7 +1734,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </label>
     </div>
     <p id="error" class="login-error" role="alert" aria-live="assertive"></p>
-    <p class="login-hint">The username is <code>admin</code>. The password is the console token (<code>KAVACH_TOKEN</code>).</p>
+    <p class="login-hint">Sign in as a console user with your own password. The shared console token signs in as <code>admin</code>: the password is the token (<code>KAVACH_TOKEN</code>).</p>
     <details class="login-help">
       <summary>Don&rsquo;t have the token?</summary>
       <p>Run the command for your install, then paste the output as the password.</p>
@@ -6735,24 +6735,27 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     const btn = $('login-btn');
     const user = ($('username').value || '').trim();
     const pass = $('password').value || '';
-    const tokens = bearerCandidates(user, pass);
+    // "admin" with the console token as the password is the shared-token sign-in, as it has always been. Any other
+    // name, or "admin" when that did not work, is a console user signing in with their own password.
+    const attempts = bearerCandidates(user, pass).map((token) => ({ token }));
+    if (user && pass) attempts.push({ username: user, password: pass });
     btn.disabled = true;
-    if (!tokens.length) {
+    if (!attempts.length) {
       $('error').textContent = 'Wrong username or password.';
       btn.disabled = false;
       return;
     }
     let ok = false;
-    for (const token of tokens) {
+    for (const body of attempts) {
       try {
         await request('/v1/session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify(body),
         });
         ok = true;
         break;
-      } catch (_) { /* try next candidate */ }
+      } catch (_) { /* try the next way of signing in */ }
     }
     if (ok) {
       $('password').value = '';

@@ -155,9 +155,10 @@ paths:
         "401": { description: Unauthorized }
         "403": { description: Not the shared token }
     post:
-      summary: "Create or replace a console user; the shared token only"
+      summary: "Create or replace a console user (role analyst or viewer; name of up to 64 letters, digits or . _ @ + -); the shared token only"
       responses:
         "200": { description: OK }
+        "400": { description: Bad name or role }
         "401": { description: Unauthorized }
         "403": { description: Not the shared token (a session or personal token cannot manage users) }
   /v1/xdr/storyline:
@@ -193,7 +194,7 @@ paths:
           description: ok
   /v1/session:
     post:
-      summary: Create console session cookie
+      summary: Create console session cookie, with the shared token or as a console user (username and password). A console user's role is read from the user store on every request.
       security: []
       requestBody:
         required: true
@@ -202,10 +203,16 @@ paths:
             schema:
               type: object
               properties:
-                token: { type: string }
+                token: { type: string, description: The shared token; ignored when username is given }
+                username: { type: string }
+                password: { type: string }
       responses:
         "200":
           description: Session cookie set
+        "401":
+          description: Wrong token, user or password
+        "429":
+          description: Too many sign-in attempts from this address
   /v1/summary:
     get:
       summary: Finding counts by severity / host
