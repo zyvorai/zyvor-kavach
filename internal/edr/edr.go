@@ -20,16 +20,22 @@ import (
 )
 
 type Event struct {
-	ID           string    `json:"id,omitempty"`
-	ProcessStart string    `json:"process_start,omitempty"`
-	Time         time.Time `json:"time"`
-	Host         string    `json:"host"`
-	PID          int       `json:"pid"`
-	PPID         int       `json:"ppid"`
-	UID          int       `json:"uid"`
-	Executable   string    `json:"executable"`
-	ParentExe    string    `json:"parent_exe,omitempty"`
-	Command      string    `json:"command"`
+	ID           string `json:"id,omitempty"`
+	ProcessStart string `json:"process_start,omitempty"`
+	// GUID names one process for its whole life: a hash of host, pid and start time, unique within a boot. Unlike
+	// a pid it is not reused, so events and findings about the same process can be joined.
+	GUID string `json:"guid,omitempty"`
+	// ExeSHA256 is the SHA-256 of the executable file; empty when it could not be read or is over the size cap.
+	// Threat-intel hash indicators are matched against it.
+	ExeSHA256  string    `json:"exe_sha256,omitempty"`
+	Time       time.Time `json:"time"`
+	Host       string    `json:"host"`
+	PID        int       `json:"pid"`
+	PPID       int       `json:"ppid"`
+	UID        int       `json:"uid"`
+	Executable string    `json:"executable"`
+	ParentExe  string    `json:"parent_exe,omitempty"`
+	Command    string    `json:"command"`
 }
 type Finding struct {
 	ID          string    `json:"id"`
@@ -52,10 +58,20 @@ type Scanner struct {
 	Host string
 	mu   sync.Mutex
 	seen map[string]struct{}
+	exe  exeHashes
 }
 
 func NewScanner(root, host string) *Scanner {
 	return &Scanner{Root: root, Host: host, seen: map[string]struct{}{}}
+}
+
+// processEvent builds the event for a newly seen process, with its GUID and executable hash.
+func (s *Scanner) processEvent(pid int, p Process, now time.Time) Event {
+	return Event{
+		Time: now.UTC(), Host: s.Host, PID: pid, PPID: p.PPID, UID: p.UID, Executable: p.Exe, ParentExe: p.PExe,
+		Command: p.Cmd, ProcessStart: p.Start, GUID: ProcessGUID(s.Host, pid, p.Start),
+		ExeSHA256: s.exe.hash(filepath.Join(s.Root, strconv.Itoa(pid), "exe"), p.Exe),
+	}
 }
 
 // Scan reports newly observed processes. Polling is a fallback, not kernel-level EDR.
@@ -82,7 +98,7 @@ func (s *Scanner) Scan(now time.Time) []Event {
 		if _, ok := s.seen[key]; ok {
 			continue
 		}
-		events = append(events, Event{Time: now.UTC(), Host: s.Host, PID: pid, PPID: p.PPID, UID: p.UID, Executable: p.Exe, ParentExe: p.PExe, Command: p.Cmd, ProcessStart: p.Start})
+		events = append(events, s.processEvent(pid, p, now))
 	}
 	s.seen = current
 	return events
@@ -105,7 +121,7 @@ func (s *Scanner) ScanPID(pid int, now time.Time) (Event, bool) {
 	if already {
 		return Event{}, false
 	}
-	return Event{Time: now.UTC(), Host: s.Host, PID: pid, PPID: p.PPID, UID: p.UID, Executable: p.Exe, ParentExe: p.PExe, Command: p.Cmd, ProcessStart: p.Start}, true
+	return s.processEvent(pid, p, now), true
 }
 func readProcess(root string, pid int) (Process, error) {
 	dir := filepath.Join(root, strconv.Itoa(pid))
@@ -202,7 +218,7 @@ func Detect(e Event) []Finding {
 		add("root-history-clear", "medium", "Root shell clearing history")
 	}
 
-	haystack := strings.Join([]string{e.Command, e.Executable, e.ParentExe, e.Host}, " ")
+	haystack := strings.Join([]string{e.Command, e.Executable, e.ParentExe, e.Host, e.ExeSHA256}, " ")
 	for _, ioc := range MatchIOCs(haystack) {
 		sev := ioc.Severity
 		if sev == "" {
