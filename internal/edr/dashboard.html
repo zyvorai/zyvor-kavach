@@ -550,6 +550,22 @@ main {
 .obs-tactic.covered { border-color: var(--accent-green); }
 .obs-tactic.hit { border-color: var(--accent-amber); box-shadow:0 0 0 1px var(--accent-amber) inset; }
 .obs-tech { display:block; font-size:12px; color:var(--text-secondary, #6e6e73); margin:2px 0; }
+/* ATT&CK heatmap: a tile per technique, deeper colour = more observed hits. */
+.obs-grid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); }
+.obs-tactic h4 { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.obs-tactic h4 em { font-style:normal; font-weight:500; font-size:12px; color:var(--text-tertiary); font-variant-numeric:tabular-nums; }
+.heat-wrap { display:flex; flex-wrap:wrap; gap:5px; }
+.heat-tile { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border-radius:8px; font-size:12px; line-height:1.3; font-variant-numeric:tabular-nums; color:var(--text-primary); cursor:pointer; border:1px solid var(--hairline-1); background:var(--fill-tertiary); transition:transform 140ms ease, box-shadow 140ms ease; }
+.heat-tile:hover { transform:translateY(-1px); box-shadow:var(--shadow-2); }
+.heat-tile:focus-visible { box-shadow:var(--focus-ring); }
+.heat-tile.covered { border-color:color-mix(in srgb, var(--accent-green) 55%, transparent); background:color-mix(in srgb, var(--accent-green) 14%, transparent); }
+.heat-tile.hit { --heat:0.2; border-color:var(--viz-high); background:color-mix(in srgb, var(--viz-critical) calc(var(--heat) * 70%), color-mix(in srgb, var(--viz-high) 22%, transparent)); font-weight:600; }
+.heat-tile b { font-weight:700; }
+.heat-tile.gap { cursor:default; border-style:dashed; background:transparent; color:var(--text-tertiary); pointer-events:none; }
+.heat-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-top:12px; font-size:12px; color:var(--text-secondary); }
+.heat-legend .heat-tile { cursor:default; pointer-events:none; padding:2px 8px; }
+.heat-ramp { display:inline-block; width:64px; height:10px; border-radius:5px; vertical-align:middle; background:linear-gradient(90deg, color-mix(in srgb, var(--viz-high) 22%, transparent), var(--viz-critical)); border:1px solid var(--hairline-1); }
+@media (prefers-reduced-motion: reduce) { .heat-tile { transition:none; } }
 .obs-gauges { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin-top:16px; }
 .obs-gauge { border:1px solid var(--border); border-radius:14px; padding:14px; background:var(--surface-1); }
 .obs-gauge b { display:block; font-size:28px; letter-spacing:-.02em; }
@@ -5914,17 +5930,37 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     const grid = $('obs-matrix');
     if (grid) {
       grid.replaceChildren();
+      let maxHits = 1;
+      for (const t of (m.tactics || [])) for (const x of (t.techniques || [])) if (x.hits > maxHits) maxHits = x.hits;
+      let legend = $('obs-heat-legend');
+      if (!legend) {
+        legend = el('div', '', 'heat-legend');
+        legend.id = 'obs-heat-legend';
+        const mk = (cls, txt) => { const sp = document.createElement('span'); const t = el('span', 'T1059', 'heat-tile ' + cls); sp.appendChild(t); sp.appendChild(document.createTextNode(' ' + txt)); return sp; };
+        legend.appendChild(mk('gap', 'No rule yet'));
+        legend.appendChild(mk('covered', 'Covered, none observed'));
+        const ramp = document.createElement('span'); ramp.appendChild(el('i', '', 'heat-ramp')); ramp.appendChild(document.createTextNode(' Observed: deeper means more hits'));
+        legend.appendChild(ramp);
+        grid.before(legend);
+      }
       for (const t of (m.tactics || [])) {
         const card = el('div', '', 'obs-tactic' + (t.covered ? ' covered' : '') + (t.hits ? ' hit' : ''));
-        card.appendChild(el('h4', t.tactic + (t.hits ? ' · ' + t.hits : '')));
+        const h = el('h4', t.tactic);
+        if (t.hits) h.appendChild(el('em', t.hits + (t.hits === 1 ? ' hit' : ' hits')));
+        card.appendChild(h);
+        const wrap = el('div', '', 'heat-wrap');
         for (const x of (t.techniques || [])) {
-          const label = x.id + ' ' + x.name + (x.hits ? ' (' + x.hits + ')' : '');
-          const b = el('button', label, 'obs-tech is-link');
+          const b = el('button', '', 'heat-tile' + (x.covered ? ' covered' : '') + (x.hits ? ' hit' : ''));
           b.type = 'button';
-          b.setAttribute('aria-label', 'Filter detections by ' + x.id + ' ' + x.name);
+          b.appendChild(document.createTextNode(x.id));
+          if (x.hits) { b.appendChild(el('b', String(x.hits))); b.style.setProperty('--heat', String(Math.max(0.15, Math.sqrt(x.hits / maxHits)))); }
+          const desc = x.id + ' ' + x.name + (x.hits ? ', ' + x.hits + (x.hits === 1 ? ' observed hit' : ' observed hits') : (x.covered ? ', covered, none observed' : ', no rule yet'));
+          b.title = desc;
+          b.setAttribute('aria-label', desc + '. Filter detections.');
           b.addEventListener('click', () => { $('detections-filter').value = x.id; renderDetections(cache.detections); showPage('detections'); $('detections-filter').focus(); });
-          card.appendChild(b);
+          wrap.appendChild(b);
         }
+        if ((t.techniques || []).length) card.appendChild(wrap);
         if (!(t.techniques || []).length) card.appendChild(el('span', 'No rule yet', 'obs-tech'));
         grid.appendChild(card);
       }
