@@ -29,13 +29,14 @@ var publicRoutes = map[string]string{
 // AFTER decoding the body, so a body-less probe sees 400. They are covered by
 // TestIngestRoutesRejectUnauthenticated with a well-formed payload instead.
 var ingestRoutes = map[string]string{
-	"POST /v1/events":           "agent process events; host credential or admin",
-	"POST /v1/file-events":      "agent file metadata; host credential or admin",
-	"POST /v1/events/registry":  "agent telemetry; host credential or admin",
-	"POST /v1/events/dns":       "agent telemetry; host credential or admin",
-	"POST /v1/events/auth":      "agent telemetry; host credential or admin",
-	"POST /v1/events/module":    "agent telemetry; host credential or admin",
-	"POST /v1/agents/heartbeat": "agent liveness; host credential only",
+	"POST /v1/events":              "agent process events; host credential or admin",
+	"POST /v1/file-events":         "agent file metadata; host credential or admin",
+	"POST /v1/events/registry":     "agent telemetry; host credential or admin",
+	"POST /v1/events/dns":          "agent telemetry; host credential or admin",
+	"POST /v1/events/auth":         "agent telemetry; host credential or admin",
+	"POST /v1/events/module":       "agent telemetry; host credential or admin",
+	"POST /v1/events/process_exit": "agent telemetry; host credential or admin",
+	"POST /v1/agents/heartbeat":    "agent liveness; host credential only",
 }
 
 var swapAddr uint32 // test-only, single goroutine
@@ -109,13 +110,14 @@ func TestIngestRoutesRejectUnauthenticated(t *testing.T) {
 	h := secTestHandler(t, token)
 	now := time.Now().UTC().Format(time.RFC3339)
 	bodies := map[string]string{
-		"POST /v1/events":           `{"host":"h1","pid":5,"time":"` + now + `","command":"ls"}`,
-		"POST /v1/file-events":      `{"host":"h1","time":"` + now + `","path":"/tmp/a","operation":"write"}`,
-		"POST /v1/events/registry":  `{"host":"h1","time":"` + now + `","key":"HKLM\\x","operation":"set"}`,
-		"POST /v1/events/dns":       `{"host":"h1","time":"` + now + `","query":"a.example"}`,
-		"POST /v1/events/auth":      `{"host":"h1","time":"` + now + `","method":"ssh","outcome":"failure","user":"u"}`,
-		"POST /v1/events/module":    `{"host":"h1","time":"` + now + `","module_path":"/lib/x.so","kind":"so"}`,
-		"POST /v1/agents/heartbeat": `{"host":"h1","sensor":"s","queued":0}`,
+		"POST /v1/events":              `{"host":"h1","pid":5,"time":"` + now + `","command":"ls"}`,
+		"POST /v1/file-events":         `{"host":"h1","time":"` + now + `","path":"/tmp/a","operation":"write"}`,
+		"POST /v1/events/registry":     `{"host":"h1","time":"` + now + `","key":"HKLM\\x","operation":"set"}`,
+		"POST /v1/events/dns":          `{"host":"h1","time":"` + now + `","query":"a.example"}`,
+		"POST /v1/events/auth":         `{"host":"h1","time":"` + now + `","method":"ssh","outcome":"failure","user":"u"}`,
+		"POST /v1/events/module":       `{"host":"h1","time":"` + now + `","module_path":"/lib/x.so","kind":"so"}`,
+		"POST /v1/events/process_exit": `{"host":"h1","time":"` + now + `","pid":5}`,
+		"POST /v1/agents/heartbeat":    `{"host":"h1","sensor":"s","queued":0}`,
 	}
 	for r := range ingestRoutes {
 		body, ok := bodies[r]

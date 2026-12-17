@@ -30,7 +30,7 @@ const (
 var (
 	valIDRe       = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	valPlatforms  = map[string]bool{"linux": true, "macos": true, "windows": true}
-	valStepTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true}
+	valStepTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true}
 	valKinds      = map[string]bool{"single": true, "chain": true, "benign": true}
 	valStepFields = map[string][]string{} // filled in init: allowed fields per step type
 	valSevRank    = map[string]int{"low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -145,6 +145,7 @@ func init() {
 	valStepFields["dns"] = []string{"query", "qtype", "answers", "resolver", "user"}
 	valStepFields["auth"] = []string{"user", "source_ip", "method", "outcome"}
 	valStepFields["module"] = []string{"module_path", "hash", "signed", "signer", "module_kind", "user"}
+	valStepFields["process_exit"] = []string{"guid", "executable", "command", "observed_ms", "user"}
 }
 
 func valTechOrRule(x string) bool { return labTechRe.MatchString(x) }

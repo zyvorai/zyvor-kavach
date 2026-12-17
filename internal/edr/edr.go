@@ -59,6 +59,16 @@ type Scanner struct {
 	mu   sync.Mutex
 	seen map[string]struct{}
 	exe  exeHashes
+
+	// What the opt-in signals (agent_signals.go) remember between scans.
+	live         map[string]liveProc
+	pendingExits []TelemetryEvent
+	mods         map[string]map[string]struct{}
+	conns        map[string]struct{}
+	signals      SignalOptions
+	// Not yet delivered (see agent_signals_send.go).
+	pendingModules []TelemetryEvent
+	pendingConns   []NetworkEvent
 }
 
 func NewScanner(root, host string) *Scanner {
@@ -95,10 +105,17 @@ func (s *Scanner) Scan(now time.Time) []Event {
 		}
 		key := fmt.Sprintf("%d:%s", pid, p.Start)
 		current[key] = struct{}{}
+		s.noteLive(key, pid, p, now)
 		if _, ok := s.seen[key]; ok {
 			continue
 		}
 		events = append(events, s.processEvent(pid, p, now))
+	}
+	if exits := s.reapLive(current, now); len(exits) > 0 {
+		s.pendingExits = append(s.pendingExits, exits...)
+		if len(s.pendingExits) > maxPendingExits {
+			s.pendingExits = s.pendingExits[len(s.pendingExits)-maxPendingExits:]
+		}
 	}
 	s.seen = current
 	return events
@@ -116,6 +133,7 @@ func (s *Scanner) ScanPID(pid int, now time.Time) (Event, bool) {
 	_, already := s.seen[key]
 	if !already {
 		s.seen[key] = struct{}{}
+		s.noteLive(key, pid, p, now)
 	}
 	s.mu.Unlock()
 	if already {
@@ -492,7 +510,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 		defer r.Body.Close()
 		var n NetworkEvent
-		if err := json.NewDecoder(r.Body).Decode(&n); err != nil || n.Host == "" || n.Time.IsZero() || n.PID <= 0 {
+		if err := json.NewDecoder(r.Body).Decode(&n); err != nil || n.Host == "" || n.Time.IsZero() || n.PID <= 0 || !n.validTuple() {
 			http.Error(w, "invalid network event", 400)
 			return
 		}

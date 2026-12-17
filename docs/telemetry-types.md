@@ -1,6 +1,6 @@
 # Telemetry types
 
-Observation-only event types: registry, dns, auth, module. Ingest with
+Observation-only event types: registry, dns, auth, module, process_exit. Ingest with
 `POST /v1/events/{type}` (object or array, max 500, body max 1 MiB; admin token
 or per-host credential). Read with `GET /v1/events/{type}?host=&limit=` (limit
 1-1000) and `GET /v1/events/summary`. Ring buffer: 5000 events per type,
@@ -19,9 +19,10 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | dns | query, qtype, answers, resolver |
 | auth | user, source_ip, method (ssh\|sudo\|rdp\|console\|kerberos\|ntlm\|oauth), outcome (success\|failure) |
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
+| process_exit | guid, executable, command, observed_ms (how long the process was seen running) |
 
 Required: registry key+operation; dns query; auth user+method+outcome; module
-module_path+kind; all need host and time. Unknown JSON fields are rejected.
+module_path+kind; process_exit pid; all need host and time. Unknown JSON fields are rejected.
 
 ## Detection
 
@@ -98,3 +99,24 @@ install are listed by `GET /v1/coverage/telemetry` (`kavachctl coverage telemetr
 | `findings: 0` for a suspicious event | No loaded content rule targets that `event_type`, or the rule did not match; check `GET /v1/content/rules` and use the validation lab |
 | `not_evaluated` above 0 | The 150 ms evaluation budget ran out; the events are stored but not evaluated (`kavach_telemetry_eval_skipped_total` in `/metrics`) |
 | Counts lower than expected | The ring keeps 5000 events per type; older events are dropped |
+
+## Linux agent signals: exits, unusual libraries, connections
+
+Three opt-in flags make the host agent report more from `/proc`. Each reads other processes' files, so run the
+agent as root to see all of them; each is off by default.
+
+| flag | sends | what it is |
+|------|-------|-----------|
+| `-report-exits` | `process_exit` | A process the agent had seen is gone (a reused pid counts as the old process ending). |
+| `-report-modules` | `module` (kind `so`) | A library mapped executable from outside `/lib`, `/usr/lib` and the other system library directories, such as from `/tmp`, a home directory or a deleted file; its SHA-256 when readable. Each (process, path) once, at most 20 per process. |
+| `-report-connections` | `POST /v1/network-events` | TCP established or opening (SYN sent) and connected UDP sockets, with `proto`, `src_ip`, `src_port`, `dst_ip`, `dst_port`, `state` (established\|syn_sent\|connected), `direction` (inbound when the local port is one a process is listening on) and the process `guid`. Each connection once, again if it goes away and returns. |
+
+What polling cannot see: the **exit code**, how many bytes moved, a process or connection that opened and closed
+between two polls (`-interval`, 3 s by default), and which library a process loaded and then unmapped. `observed_ms`
+is a lower bound on a process's life. Connections are matched to processes through socket inodes in
+`/proc/<pid>/fd`, one network namespace read once through one of its processes. A kernel (eBPF) source would
+know more; see `ebpf.md`.
+
+Events not accepted by the server are kept in memory (at most 2000 of each kind, oldest dropped) and tried again
+on the next tick; a restart of the agent loses what is held. A server older than this agent answers
+`process_exit` with an error, which the agent logs once and keeps retrying.

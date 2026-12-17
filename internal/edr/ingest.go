@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,39 @@ type NetworkEvent struct {
 	Destination  string    `json:"destination"`
 	Verdict      string    `json:"verdict,omitempty"`
 	Source       string    `json:"source,omitempty"`
+	// The connection's five-tuple, when the reporter knows it (the host agent reads it from /proc/net). Destination
+	// stays "ip:port" for everything that already reads it. Direction is "outbound" unless the local port is one the
+	// process is listening on. State is the socket state at the time it was seen: established or syn_sent.
+	GUID      string `json:"guid,omitempty"`
+	Proto     string `json:"proto,omitempty"`
+	SrcIP     string `json:"src_ip,omitempty"`
+	SrcPort   int    `json:"src_port,omitempty"`
+	DstIP     string `json:"dst_ip,omitempty"`
+	DstPort   int    `json:"dst_port,omitempty"`
+	State     string `json:"state,omitempty"`
+	Direction string `json:"direction,omitempty"`
+}
+
+// validTuple checks the optional five-tuple fields of a network event.
+func (n NetworkEvent) validTuple() bool {
+	if n.Proto != "" && n.Proto != "tcp" && n.Proto != "udp" {
+		return false
+	}
+	if n.State != "" && n.State != "established" && n.State != "syn_sent" && n.State != "connected" {
+		return false
+	}
+	if n.Direction != "" && n.Direction != "inbound" && n.Direction != "outbound" {
+		return false
+	}
+	for _, ip := range []string{n.SrcIP, n.DstIP} {
+		if ip != "" && net.ParseIP(ip) == nil {
+			return false
+		}
+	}
+	if n.SrcPort < 0 || n.SrcPort > 65535 || n.DstPort < 0 || n.DstPort > 65535 || len(n.GUID) > 64 {
+		return false
+	}
+	return true
 }
 
 type ledgerEntry struct {

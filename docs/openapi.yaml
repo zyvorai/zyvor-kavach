@@ -483,6 +483,15 @@ paths:
       summary: Ingest module event(s); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/process_exit:
+    get:
+      summary: Recent process-exit events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest process-exit event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

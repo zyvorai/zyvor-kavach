@@ -29,7 +29,7 @@ const (
 )
 
 // TelemetryTypes lists the supported event types.
-var TelemetryTypes = []string{"registry", "dns", "auth", "module"}
+var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit"}
 
 // TelemetryEvent is the union wire shape; per-type validation decides which fields apply.
 type TelemetryEvent struct {
@@ -53,6 +53,13 @@ type TelemetryEvent struct {
 	Signed     bool      `json:"signed,omitempty"`
 	Signer     string    `json:"signer,omitempty"`
 	Kind       string    `json:"kind,omitempty"`
+	// process_exit: a process that was seen running and is no longer there. The exit code is not known (a poll
+	// sees that a process is gone, not how it ended); ObservedMS is how long it was seen for, which is a lower
+	// bound on its life, not its life.
+	GUID       string `json:"guid,omitempty"`
+	Executable string `json:"executable,omitempty"`
+	Command    string `json:"command,omitempty"`
+	ObservedMS int64  `json:"observed_ms,omitempty"`
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -63,6 +70,8 @@ var telemetryEnums = map[string]map[string][]string{
 		"outcome": {"success", "failure"},
 	},
 	"module": {"kind": {"dll", "so", "kext", "driver"}},
+	// process_exit has no enumerated field.
+	"process_exit": {},
 }
 
 func inList(v string, l []string) bool {
@@ -93,7 +102,7 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	if e.PID < 0 {
 		return fmt.Errorf("invalid pid")
 	}
-	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation} {
+	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command} {
 		if badStr(s, 4096) {
 			return fmt.Errorf("field too long")
 		}
@@ -147,6 +156,13 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	case "module":
 		if e.ModulePath == "" {
 			return fmt.Errorf("module_path required")
+		}
+	case "process_exit":
+		if e.PID <= 0 {
+			return fmt.Errorf("pid required")
+		}
+		if e.ObservedMS < 0 {
+			return fmt.Errorf("invalid observed_ms")
 		}
 	}
 	e.Time = e.Time.UTC()
@@ -316,6 +332,13 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		m["signed"] = strconv.FormatBool(e.Signed)
 		put("signer", e.Signer)
 		put("kind", e.Kind)
+	case "process_exit":
+		put("guid", e.GUID)
+		put("executable", e.Executable)
+		put("command", e.Command)
+		if e.ObservedMS > 0 {
+			m["observed_ms"] = strconv.FormatInt(e.ObservedMS, 10)
+		}
 	}
 	return m
 }

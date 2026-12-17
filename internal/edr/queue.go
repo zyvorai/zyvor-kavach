@@ -208,7 +208,16 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 	fileTicker := time.NewTicker(3 * time.Second)
 	defer fileTicker.Stop()
 	defer retry.Stop()
-	collect := func() error { return enqueueAll(ctx, q, scanner.Scan(time.Now())) }
+	var sigLog signalLogger
+	collect := func() error {
+		if err := enqueueAll(ctx, q, scanner.Scan(time.Now())); err != nil {
+			return err
+		}
+		if _, err := scanner.CollectSignals(ctx, endpoint, token, client, time.Now()); ctx.Err() == nil {
+			sigLog.report(err) // best effort: a failure here never stops the agent
+		}
+		return nil
+	}
 	if err := collect(); err != nil {
 		return err
 	}

@@ -41,8 +41,8 @@ var (
 	// Evaluated on the live path: process, network, file, plus the telemetry types (registry, dns,
 	// auth, module), which are evaluated after their POST /v1/events/{type} handler accepts them.
 	// pending_telemetry stays in the schema for compatibility and is false for every known type.
-	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true}
-	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true}
+	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true}
+	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true}
 	contentOps       = map[string]string{"equals": "equals", "contains": "contains", "regex": "regex", "prefix": "startswith", "suffix": "endswith", "in": "in"}
 )
 
@@ -115,10 +115,11 @@ func (r *ContentRule) Matches(ev LabEvent) bool {
 // kind in the lab event). They live in LabEvent.Attrs. Convenience aliases are also filled:
 // registry path = key, module path = module_path, dns destination = query.
 var contentTelemetryRuleFields = map[string][]string{
-	"registry": {"user", "pid", "key", "value_name", "value_data"},
-	"dns":      {"user", "pid", "query", "qtype", "answers", "resolver"},
-	"auth":     {"user", "pid", "source_ip", "method", "outcome"},
-	"module":   {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
+	"registry":     {"user", "pid", "key", "value_name", "value_data"},
+	"dns":          {"user", "pid", "query", "qtype", "answers", "resolver"},
+	"auth":         {"user", "pid", "source_ip", "method", "outcome"},
+	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
+	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms"},
 }
 
 func contentFieldsFor(eventType string) map[string]bool {
@@ -498,6 +499,8 @@ func contentTelemetryEvent(typ string, e TelemetryEvent) LabEvent {
 		ev.Path = e.Key
 	case "module":
 		ev.Path = e.ModulePath
+	case "process_exit":
+		ev.Path = e.Executable
 	case "dns":
 		ev.Destination = e.Query
 	}
@@ -521,6 +524,8 @@ func telemetrySummary(typ string, e TelemetryEvent) string {
 		s = fmt.Sprintf("auth %s %s user=%s src=%s", e.Method, e.Outcome, e.User, e.SourceIP)
 	case "module":
 		s = fmt.Sprintf("load %s %s signed=%t", e.Kind, e.ModulePath, e.Signed)
+	case "process_exit":
+		s = fmt.Sprintf("exit pid=%d %s", e.PID, e.Executable)
 	}
 	return labTruncate(s, 512)
 }

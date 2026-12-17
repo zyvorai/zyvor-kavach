@@ -179,9 +179,15 @@ func networkSeqEvent(n NetworkEvent) seqEvent {
 	} else {
 		id = "n:" + id
 	}
-	return seqEvent{Cat: "network", ID: id, Time: n.Time, F: map[string]any{
+	f := map[string]any{
 		"host": n.Host, "pid": int64(n.PID), "destination": n.Destination, "verdict": n.Verdict,
-		"source": n.Source, "process_start": n.ProcessStart}}
+		"source": n.Source, "process_start": n.ProcessStart}
+	// The five-tuple is present only when the reporter (the host agent) supplied it.
+	if n.Proto != "" {
+		f["guid"], f["proto"], f["state"], f["direction"] = n.GUID, n.Proto, n.State, n.Direction
+		f["src_ip"], f["src_port"], f["dst_ip"], f["dst_port"] = n.SrcIP, int64(n.SrcPort), n.DstIP, int64(n.DstPort)
+	}
+	return seqEvent{Cat: "network", ID: id, Time: n.Time, F: f}
 }
 
 func fileSeqEvent(e FileEvent) seqEvent {
@@ -206,6 +212,8 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 		f["source_ip"], f["method"], f["outcome"] = e.SourceIP, e.Method, e.Outcome
 	case "module":
 		f["module_path"], f["hash"], f["signed"], f["signer"], f["kind"] = e.ModulePath, e.Hash, e.Signed, e.Signer, e.Kind
+	case "process_exit":
+		f["guid"], f["executable"], f["command"], f["observed_ms"] = e.GUID, e.Executable, e.Command, e.ObservedMS
 	}
 	return seqEvent{Cat: typ, ID: hashID("t"+typ[:1]+":", e), Time: e.Time, F: f}
 }
