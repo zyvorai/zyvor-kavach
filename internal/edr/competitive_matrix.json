@@ -191,7 +191,7 @@
    "kavach": {
     "status": "Partial",
     "verified": true,
-    "note": "Process exec (internal/edr/edr.go Event: pid, ppid, uid, executable, parent_exe, command; no hashes/user name/cwd), network (ingest.go NetworkEvent: pid + destination only), file (file_events.go: path, operation, size; writer not attributable), registry/dns/auth/module via POST /v1/events/{type} (docs/telemetry-types.md), eBPF /v1/ebpf/events. Plus opt-in syslog listener (docs/syslog-listener.md, /v1/syslog/*) for agentless devices.",
+    "note": "Process exec (internal/edr/edr.go Event: pid, ppid, uid, executable, parent_exe, command, guid, exe_sha256; no user name/cwd), network (ingest.go NetworkEvent: pid + destination only), file (file_events.go: path, operation, size; writer not attributable), registry/dns/auth/module via POST /v1/events/{type} (docs/telemetry-types.md), eBPF /v1/ebpf/events. Plus opt-in syslog listener (docs/syslog-listener.md, /v1/syslog/*) for agentless devices.",
     "sources": []
    }
   },
@@ -1198,11 +1198,11 @@
    "competitors": "Sysmon (S17)",
    "why": "Hash pivots enable IOC matching and prevalence without relying on paths.",
    "data_needed": "Agent-side hashing of image and file content",
-   "telemetry_sufficient": "Insufficient: exec has path only, file has path/op/size only",
+   "telemetry_sufficient": "Partial: process events carry exe_sha256; file events still have path/op/size only",
    "effort": "M",
    "risk": "Hash cost on busy hosts; privacy of file reads",
    "conflicts_with_observation_only": "No",
-   "status": "open"
+   "status": "partial"
   },
   {
    "id": 2,
@@ -1211,11 +1211,11 @@
    "competitors": "Sysmon (S17)",
    "why": "Pid reuse breaks storylines and joins.",
    "data_needed": "Process start time on every event; network has optional process_start",
-   "telemetry_sufficient": "Partial: process_start exists but is optional",
+   "telemetry_sufficient": "Partial: process events carry a guid (host, pid, start time); network and file events still have only the optional process_start",
    "effort": "S",
    "risk": "Low",
    "conflicts_with_observation_only": "No",
-   "status": "open"
+   "status": "partial"
   },
   {
    "id": 3,
