@@ -22,7 +22,10 @@ needed, and installs the Helm chart. Default lab access is **HTTPS NodePort
 | `--quick` | Sync + Helm only (image already on the host) |
 | `--verify-only` | curl healthz on the remote NodePort |
 
-Opt-in: `--cilium-gateway` notes Gateway API enablement (NodePort remains the
+Image builds run at low CPU and IO priority (`nice -n 15 ionice -c2 -n7`) so they do not starve other workloads on the host.
+
+Opt-in: `--setura-gateway` puts Kavach behind the Setura Gateway: private ClusterIP Service,
+only port 8443 added to the shared gateway Service. `--cilium-gateway` notes Gateway API enablement (NodePort remains the
 default path).
 
 ## Auth
@@ -38,7 +41,7 @@ export KAVACH_TOKEN="$(ssh USER@HOST cat .kavach/admin-token)"
 curl -k -H "Authorization: Bearer $KAVACH_TOKEN" https://HOST:30899/v1/summary
 
 # Setura Gateway (if --setura-gateway):
-# https://kavach.HOST.sslip.io:30943/
+# https://kavach.HOST.sslip.io:8443/  (the NodePort is then not exposed)
 ```
 
 ### Console

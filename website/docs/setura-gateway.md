@@ -15,7 +15,8 @@ Bearer tokens and agent mTLS are unchanged. Setura adds TLS termination,
 hostname routing, and edge policy. Node agents keep talking to the in-cluster
 Service; only the API/UI goes through Setura.
 
-NodePort `:30899` remains available for direct lab access.
+With `deploy-remote.sh --setura-gateway` the Kavach Service becomes ClusterIP, so
+the gateway is the only way in. Without Setura, NodePort `:30899` is the direct lab path.
 
 ## Install the controller
 
@@ -48,14 +49,15 @@ helm upgrade --install kavach ./helm/kavach -n kavach-system \
   --set agent.enabled=false
 ```
 
-Or via remote deploy (this also patches the `setura-gateway` Service in
-`setura-system` to type NodePort with `30943` and `30980`):
+Or via remote deploy. It sets the Kavach Service to ClusterIP and adds one port
+(`gw-8443`) to the shared `setura-gateway` Service in `setura-system`. The patch is
+additive: the Service type and its existing ports (80/443) are left alone:
 
 ```bash
 ./scripts/deploy-remote.sh user@host --k8s --setura-gateway
 ```
 
-Then open `https://kavach.<node-ip>.sslip.io:30943/` (self-signed; `curl -sk`).
+Then open `https://kavach.<node-ip>.sslip.io:8443/` (certificate signed by Kavach's own CA, so the browser warns; `curl -sk`).
 
 ## Option B: Attach HTTPRoute to an existing Gateway
 
@@ -94,7 +96,7 @@ Prefer `seturaGateway.*` unless you explicitly want Cilium’s GatewayClass.
 | `hostname` | empty | HTTPS listener hostname. When empty the chart builds `kavach.<addressHint with dots replaced by dashes>.sslip.io`. `deploy-remote.sh` passes `kavach.<node-ip>.sslip.io` explicitly |
 | `addressHint` | empty | Only used to build a default hostname and certificate SAN; set it to your node IP |
 | `httpsPort` / `httpPort` | `8443` / `8080` | Gateway listener ports |
-| `httpsNodePort` / `httpNodePort` | `30943` / `30980` | NodePorts applied by `deploy-remote.sh` to the shared `setura-gateway` Service (the chart itself does not own that Service) |
+| `httpsNodePort` / `httpNodePort` | `30943` / `30980` | Not used by `deploy-remote.sh`, which adds only port `8443` to the shared `setura-gateway` Service (the chart itself does not own that Service) |
 | `httpRedirect` | `true` | Adds an HTTP to HTTPS redirect `HTTPRoute` |
 | `requestTimeout` | `0s` | Route timeout; `0s` keeps `/v1/stream` (Server-Sent Events) from being cut |
 | `tlsSecretName` / `caConfigMapName` | `kavach-tls` / `kavach-ca` | Stable edge TLS Secret and the CA ConfigMap the gateway uses to verify the pod |
@@ -108,10 +110,10 @@ app `HTTPRoute`, the redirect `HTTPRoute` and `BackendTLSPolicy` (SNI
 ```bash
 kubectl get gatewayclass setura
 kubectl -n kavach-system get gateway,httproute,backendtlspolicy
-curl -sk https://kavach.192.0.2.10.sslip.io:30943/healthz
-curl -sk -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:30943/v1/summary
+curl -sk https://kavach.192.0.2.10.sslip.io:8443/healthz
+curl -sk -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:8443/v1/summary
 # live stream through the gateway (should stay open):
-curl -skN -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:30943/v1/stream
+curl -skN -H "Authorization: Bearer $KAVACH_TOKEN" https://kavach.192.0.2.10.sslip.io:8443/v1/stream
 kavachctl doctor     # with KAVACH_URL pointing at the Setura URL
 ```
 
@@ -123,7 +125,7 @@ kavachctl doctor     # with KAVACH_URL pointing at the Setura URL
 | `503` or upstream TLS errors from the gateway | `BackendTLSPolicy` must trust the pod certificate: confirm `kavach-ca` holds the CA of the Secret the pod serves (`tls.existingSecret=kavach-tls`, set by the deploy script) |
 | `/v1/stream` closes after a minute | Route timeout: keep `requestTimeout: "0s"` |
 | Hostname not accepted by the Gateway | The listeners and routes match `seturaGateway.hostname` exactly; open the same name (the default form is `kavach.<ip>.sslip.io`) |
-| NodePort `30943` does not answer | The controller adds `gw-8443` only with `--expose-gateway-ports`; check `kubectl -n setura-system get svc setura-gateway` |
+| Port `8443` does not answer | The controller adds `gw-8443` only with `--expose-gateway-ports`; check `kubectl -n setura-system get svc setura-gateway` |
 | Rate limits or throttling look shared | Kavach limits per `RemoteAddr`; behind a proxy every client shares the gateway's address and `X-Forwarded-For` is deliberately not trusted (see [security-review.md](security-review.md)) |
 | Agent mTLS with `required` and Setura in front | Setura terminates edge TLS, so client certificates are not forwarded to the pod; node agents should keep using the in-cluster Service (see [agent-mtls.md](agent-mtls.md)) |
 

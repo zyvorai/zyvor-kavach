@@ -51,7 +51,6 @@ IMAGE_REF="ghcr.io/zyvorai/kavach:0.1.1"
 IMAGE_REPO="ghcr.io/zyvorai/kavach"
 IMAGE_TAG="0.1.1"
 NODE_PORT="${KAVACH_NODE_PORT:-30899}"
-SETURA_HTTPS_NODE_PORT="${KAVACH_SETURA_HTTPS_NODE_PORT:-30943}"
 
 usage() {
   sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
@@ -172,10 +171,15 @@ IMAGE_REF="${IMAGE_REF}"
 IMAGE_REPO="${IMAGE_REPO}"
 IMAGE_TAG="${IMAGE_TAG}"
 NODE_PORT="${NODE_PORT}"
-SETURA_HTTPS_NODE_PORT="${SETURA_HTTPS_NODE_PORT}"
 HOST_IP_HINT="\$(hostname -I | awk '{print \$1}')"
 
 log() { printf '[kavach-deploy] %s\n' "\$*"; }
+
+# Builds share the host with other workloads: run them at low CPU and IO priority
+# (never ionice class 3, which can starve behind busy neighbours).
+LOW=""
+if command -v nice >/dev/null 2>&1; then LOW="nice -n 15"; fi
+if command -v ionice >/dev/null 2>&1; then LOW="\$LOW ionice -c2 -n7"; fi
 
 mkdir -p "\$HOME/.kube"
 # Prefer the user's working kubeconfig (lab installs often already have Setura Gateway here).
@@ -262,13 +266,13 @@ build_binaries() {
   fi
 
   log "GOOS=linux go build → bin/kavach (\${main_pkg})"
-  CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' -o bin/kavach "\${main_pkg}"
+  CGO_ENABLED=0 GOOS=linux \$LOW go build -trimpath -ldflags='-s -w' -o bin/kavach "\${main_pkg}"
   if [[ -n "\${bridge_pkg}" ]]; then
     log "GOOS=linux go build → bin/netra-bridge"
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' -o bin/netra-bridge "\${bridge_pkg}"
+    CGO_ENABLED=0 GOOS=linux \$LOW go build -trimpath -ldflags='-s -w' -o bin/netra-bridge "\${bridge_pkg}"
   fi
   log "GOOS=linux go build → bin/kavach-agent (\${agent_pkg})"
-  CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' -o bin/kavach-agent "\${agent_pkg}"
+  CGO_ENABLED=0 GOOS=linux \$LOW go build -trimpath -ldflags='-s -w' -o bin/kavach-agent "\${agent_pkg}"
 }
 
 pick_runtime() {
@@ -291,13 +295,13 @@ build_image() {
 
   if [[ -f Dockerfile.runtime ]]; then
     log "building \${IMAGE_REF} from Dockerfile.runtime (prebuilt binaries)"
-    \$runtime build -f Dockerfile.runtime -t "\$IMAGE_REF" .
+    \$LOW \$runtime build -f Dockerfile.runtime -t "\$IMAGE_REF" .
     return 0
   fi
 
   if [[ -f Dockerfile ]]; then
     log "building \${IMAGE_REF} from Dockerfile"
-    \$runtime build -t "\$IMAGE_REF" .
+    \$LOW \$runtime build -t "\$IMAGE_REF" .
     # Retag if Dockerfile used a different name (zyvor-edr:dev etc.)
     \$runtime tag "\$IMAGE_REF" "\$IMAGE_REF" 2>/dev/null || true
     return 0
@@ -318,7 +322,7 @@ CMD ["-mode", "server", "-listen", "0.0.0.0:8099", "-state", "/app/data/findings
 DF
   mkdir -p "\$tmp/bin"
   cp bin/kavach "\$tmp/bin/kavach"
-  \$runtime build -f "\$tmp/Dockerfile" -t "\$IMAGE_REF" "\$tmp"
+  \$LOW \$runtime build -f "\$tmp/Dockerfile" -t "\$IMAGE_REF" "\$tmp"
   rm -rf "\$tmp"
 }
 
@@ -396,13 +400,16 @@ HELM_SET=(
   --set image.repository="\${IMAGE_REPO}"
   --set image.tag="\${IMAGE_TAG}"
   --set image.pullPolicy=IfNotPresent
-  --set service.type=NodePort
   --set service.port="\${NODE_PORT}"
   --set service.nodePort="\${NODE_PORT}"
 )
 
 if [[ "\$SETURA_GATEWAY" != "1" ]]; then
-  HELM_SET+=(--set "tls.existingSecret=\$TLS_STATIC_SECRET")
+  HELM_SET+=(--set "tls.existingSecret=\$TLS_STATIC_SECRET" --set service.type=NodePort)
+else
+  # Behind Setura the pod is reached only through the Gateway: keep the Service private
+  # (ClusterIP, no public NodePort) and serve the chart-minted cert the BackendTLSPolicy trusts.
+  HELM_SET+=(--set service.type=ClusterIP --set service.nodePort=null --set tls.existingSecret=kavach-tls)
 fi
 
 if [[ "\$SETURA_GATEWAY" == "1" ]]; then
@@ -415,9 +422,7 @@ if [[ "\$SETURA_GATEWAY" == "1" ]]; then
     --set seturaGateway.gatewayClassName=setura
     --set-string "seturaGateway.addressHint=\${HOST_IP_HINT}"
     --set-string "seturaGateway.hostname=kavach.\${HOST_IP_HINT}.sslip.io"
-    --set seturaGateway.httpsNodePort="\${SETURA_HTTPS_NODE_PORT}"
   )
-  kubectl -n setura-system patch svc setura-gateway -p "{\"spec\":{\"type\":\"NodePort\",\"ports\":[{\"port\":8443,\"nodePort\":\${SETURA_HTTPS_NODE_PORT}},{\"port\":8080,\"nodePort\":30980}]}}" || log "could not patch the setura-gateway Service to NodePort (continuing)"
 else
   HELM_SET+=(--set seturaGateway.enabled=false)
 fi
@@ -441,13 +446,19 @@ helm upgrade --install kavach ./helm/kavach \
   --wait --timeout 300s
 
 if [[ "\$SETURA_GATEWAY" == "1" ]]; then
-  # Setura serves all Gateways through one Service; the controller adds gw-8443/gw-8080
-  # (--expose-gateway-ports). Give those ports their NodePorts once they exist.
-  for _ in \$(seq 1 30); do
+  # Setura serves every Gateway through one shared Service in setura-system. Add only
+  # the Kavach listener port, additively: never change the Service type or touch its
+  # existing ports (other workloads rely on 80/443).
+  for _ in \$(seq 1 15); do
     kubectl -n setura-system get svc setura-gateway -o jsonpath="{.spec.ports[*].port}" 2>/dev/null | grep -qw 8443 && break
     sleep 2
   done
-  kubectl -n setura-system patch svc setura-gateway -p "{\"spec\":{\"type\":\"NodePort\",\"ports\":[{\"port\":8443,\"nodePort\":\${SETURA_HTTPS_NODE_PORT}},{\"port\":8080,\"nodePort\":30980}]}}" || log "could not patch the setura-gateway Service to NodePort (continuing)"
+  if ! kubectl -n setura-system get svc setura-gateway -o jsonpath="{.spec.ports[*].port}" 2>/dev/null | grep -qw 8443; then
+    log "adding port 8443 to the shared setura-gateway Service (additive; existing ports untouched)"
+    kubectl -n setura-system patch svc setura-gateway --type=json \\
+      -p '[{"op":"add","path":"/spec/ports/-","value":{"name":"gw-8443","port":8443,"targetPort":8443,"protocol":"TCP"}}]' \\
+      || log "could not add port 8443 to the setura-gateway Service (continuing)"
+  fi
 fi
 
 # Fixed tag: force restart so freshly imported content is what runs.
@@ -462,19 +473,22 @@ fi
 
 # Never print the token value (deploy logs get pasted into tickets).
 log "console sign-in: user admin, password = the admin token. Value not logged; read it on this host: cat \$HOME/.kavach/admin-token"
-log "KAVACH_URL=https://\${HOST_IP}:\${NODE_PORT}"
-curl -skf "https://127.0.0.1:\${NODE_PORT}/healthz" \\
-  || curl -skf "https://\${HOST_IP}:\${NODE_PORT}/healthz" \\
-  || log "healthz not ready yet — retry with --verify-only"
-echo
 if [[ "\$SETURA_GATEWAY" == "1" ]]; then
-  log "Setura Gateway URL=https://kavach.\${HOST_IP}.sslip.io:\${SETURA_HTTPS_NODE_PORT}/"
-  curl -skf -H "Host: kavach.\${HOST_IP}.sslip.io" "https://127.0.0.1:\${SETURA_HTTPS_NODE_PORT}/healthz" \\
-    || curl -skf "https://kavach.\${HOST_IP}.sslip.io:\${SETURA_HTTPS_NODE_PORT}/healthz" \\
-    || log "Setura healthz not ready yet — check HTTPRoute/Gateway status"
+  SHOST="kavach.\${HOST_IP}.sslip.io"
+  log "Setura Gateway URL=https://\${SHOST}:8443/ (self-signed by Kavach's own CA; the NodePort is not exposed)"
+  for _ in \$(seq 1 15); do
+    curl -skf --resolve "\${SHOST}:8443:127.0.0.1" "https://\${SHOST}:8443/healthz" && break
+    sleep 2
+  done || log "Setura healthz not ready yet — check HTTPRoute/Gateway status"
+  echo
+else
+  log "KAVACH_URL=https://\${HOST_IP}:\${NODE_PORT}"
+  curl -skf "https://127.0.0.1:\${NODE_PORT}/healthz" \\
+    || curl -skf "https://\${HOST_IP}:\${NODE_PORT}/healthz" \\
+    || log "healthz not ready yet — retry with --verify-only"
   echo
 fi
-log "Kavach ready (HTTPS NodePort :\${NODE_PORT})"
+if [[ "\$SETURA_GATEWAY" == "1" ]]; then log "Kavach ready (behind Setura Gateway)"; else log "Kavach ready (HTTPS NodePort :\${NODE_PORT})"; fi
 EOF
 )
 

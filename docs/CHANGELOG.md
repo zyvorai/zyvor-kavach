@@ -8,6 +8,7 @@ There was no changelog file before this one, and no version string in the source
 
 ## Unreleased
 
+- **`deploy-remote.sh --setura-gateway` keeps Kavach private and no longer rewrites the shared gateway Service.** The Kavach Service becomes ClusterIP and serves the certificate the gateway verifies (`tls.existingSecret=kavach-tls`); the script adds only port 8443 to the `setura-gateway` Service, additively, instead of switching it to NodePort and replacing its ports (which dropped 80/443). The health check and printed URL use the gateway (`https://kavach.<ip>.sslip.io:8443/`). Image and binary builds now run under `nice -n 15 ionice -c2 -n7`.
 - **Kavach has its own mark.** A shield with an eye in it (observation, not containment) replaces the Zyvor logo in the console, the favicon, the docs site and the README. The console draws it inline so it follows the light and dark theme; `/kavach-mark.svg` (app icon) and `/kavach-logomark.svg` (glyph) replace `/zyvor-mark.svg` and `/zyvor-logomark.svg`.
 - **A new sign-in screen, in the apple.com style.** One centred composition: the mark, a large headline, one line, and a single rounded username and password group with floating labels and a round arrow button. The username, token, session and "Don't have the token?" help are unchanged. Light and dark, and no sideways scroll at phone width.
 - **The Overview has no toolbar above it.** The saved-views bar is not shown on the Overview, which is a one-composition page; every other page keeps it.
