@@ -174,7 +174,9 @@ has a role and an expiry, and is revoked on its own:
 - Only the master token creates, lists and revokes tokens. No user token is ever the master, and a token cannot
   mint another.
 - Send it as `Authorization: Bearer kvt_...`. An **analyst** token has the access a console session has. A
-  **viewer** token reads, and is refused (403) by the endpoints that need a session or the master token to write.
+  **viewer** token reads and may run the read-only POST endpoints (hunt and KQL queries, AI chat and what-if,
+  previews, exports, file inspection); every other write is refused (403) in front of the whole server, so a new
+  endpoint is closed to viewers by default.
   With `KAVACH_RBAC=1` the role is applied by the endpoints that check roles, and a caller cannot raise it with
   an `X-Kavach-Role` header.
 - Changes made with a token are attributed to the person (`user:ana`) in the alert-rule, rule-lifecycle and tuning
