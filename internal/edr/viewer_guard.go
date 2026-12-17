@@ -20,6 +20,8 @@ var viewerPostPaths = []string{
 	"POST /v1/governance/redact/preview", "POST /v1/governance/retention/preview",
 	"POST /v1/content/export", "POST /v1/content/export/sigma", "POST /v1/feedback/export",
 	"POST /v1/content/custom/{id}/dryrun", "POST /v1/inspect/", "POST /v1/logout",
+	// A person's own account: these change only the caller's password or the caller's own sign-ins.
+	"POST /v1/account/password", "DELETE /v1/account/sessions",
 }
 
 var (

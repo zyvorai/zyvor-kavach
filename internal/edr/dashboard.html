@@ -1793,6 +1793,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <button type="button" data-page="ebpf" role="menuitem">eBPF</button>
         <button type="button" data-page="alerts" role="menuitem">Alerts</button>
         <button type="button" data-page="tokens" role="menuitem">API tokens</button>
+        <button type="button" data-page="account" role="menuitem">Account</button>
         <button type="button" data-page="risk" role="menuitem">Risk</button>
         <button type="button" data-page="soc" role="menuitem">SOC</button>
         <button type="button" data-page="posture" role="menuitem">Posture</button>
@@ -2753,6 +2754,52 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <table>
           <thead><tr><th>Person</th><th>Role</th><th>Label</th><th>Created</th><th>Expires</th><th>Last used</th><th>ID</th><th></th></tr></thead>
           <tbody id="tok-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="page-account" class="page" hidden>
+      <header class="page-hero">
+        <p class="apple-eyebrow">Access</p>
+        <h1>Your account.</h1>
+        <p class="lede">Change your password and see where you are signed in. You can end any sign-in you do not recognise.</p>
+      </header>
+      <div class="work-panel" id="acct-shared" hidden>
+        <h3>Signed in with the shared token</h3>
+        <p class="hint">This session belongs to nobody, so there is no password to change and no list of sign-ins. Account settings are for console users, who sign in with their own name and password.</p>
+      </div>
+      <div class="work-panel" id="acct-work">
+        <h3>Change password</h3>
+        <p class="hint">At least 12 characters. Changing it signs you out everywhere else.</p>
+        <form id="acct-form" novalidate>
+          <div class="work-grid">
+            <div class="field">
+              <label for="acct-cur">Current password</label>
+              <input class="input-field" id="acct-cur" type="password" autocomplete="current-password" maxlength="128">
+            </div>
+            <div class="field">
+              <label for="acct-new">New password</label>
+              <input class="input-field" id="acct-new" type="password" autocomplete="new-password" maxlength="128">
+            </div>
+            <div class="field">
+              <label for="acct-new2">New password again</label>
+              <input class="input-field" id="acct-new2" type="password" autocomplete="new-password" maxlength="128">
+            </div>
+          </div>
+          <div class="work-actions">
+            <button type="submit" class="primary" id="acct-save">Change password</button>
+          </div>
+          <p class="work-msg" id="acct-msg" role="status"></p>
+        </form>
+      </div>
+      <div class="table-wrap" id="acct-sessions-wrap">
+        <h3 style="margin:0 0 12px;font-size:17px">Where you are signed in <small class="hint" id="acct-count"></small></h3>
+        <div class="work-actions" style="margin:0 0 12px">
+          <button type="button" class="secondary" id="acct-others">Sign out everywhere else</button>
+        </div>
+        <table>
+          <thead><tr><th>Signed in</th><th>Expires</th><th>From</th><th>Browser</th><th></th></tr></thead>
+          <tbody id="acct-rows"></tbody>
         </table>
       </div>
     </section>
@@ -4575,8 +4622,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const pages = ['overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
-  const pageLabels = { overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
+  const pages = ['overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
+  const pageLabels = { overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
   let current = 'overview';
   // Theme choice is auto (follow the OS), light or dark; stored with try/catch.
   let themeChoice = 'auto';
@@ -5169,7 +5216,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return res.json();
   }
 
-  const browsePages = new Set(['timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
+  const browsePages = new Set(['timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
 
   function closeBrowse() {
     const browse = $('nav-browse');
@@ -5203,6 +5250,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
     if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
+    if (current === 'account' && typeof loadAccount === 'function') loadAccount();
+    if (current !== 'account' && typeof acctClear === 'function') acctClear();
     if (current === 'detections' && typeof loadSaved === 'function') loadSaved();
     if (current === 'risk' && typeof loadRisk === 'function') loadRisk();
     if (current === 'soc' && typeof loadSoc === 'function') loadSoc();
@@ -7006,6 +7055,111 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     catch (_) { v.focus(); v.select(); tokMsg('Press the copy shortcut to copy the selected token.', false); }
   });
   $('tok-done').addEventListener('click', () => { tokHide(); tokMsg('', false); });
+
+  // --- Account: change the password, see and end your own sign-ins ---
+  let acctEndId = '';
+  let acctList = [];
+  function acctMsg(text, bad) {
+    const m = $('acct-msg');
+    m.textContent = text || '';
+    m.classList.toggle('is-error', !!bad); m.classList.toggle('is-ok', !bad && !!text);
+  }
+  function acctClear() {
+    for (const id of ['acct-cur', 'acct-new', 'acct-new2']) { const f = $(id); if (f) f.value = ''; }
+  }
+  function acctBrowser(ua) {
+    if (!ua) return '\u2014';
+    const m = ua.match(/(Edg|Firefox|Chrome|Safari|curl)\/[\d.]+/);
+    const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+    return (m ? m[1].replace('Edg', 'Edge') : 'Unknown') + (os ? ' on ' + os : '');
+  }
+  function renderAccount() {
+    const tbody = $('acct-rows');
+    $('acct-count').textContent = acctList.length ? acctList.length + (acctList.length === 1 ? ' sign-in' : ' sign-ins') : '';
+    $('acct-others').disabled = acctList.length < 2;
+    tbody.replaceChildren();
+    for (const s of acctList) {
+      const act = document.createElement('div');
+      act.className = 'alert-confirm';
+      if (acctEndId === s.id) {
+        const yes = el('button', s.current ? 'Sign out' : 'End it', 'danger');
+        yes.type = 'button';
+        yes.addEventListener('click', async () => {
+          yes.disabled = true;
+          try {
+            await wsFetch('/v1/account/sessions?id=' + encodeURIComponent(s.id), { method: 'DELETE' });
+            acctEndId = '';
+            if (s.current) { location.reload(); return; }
+            acctMsg('Sign-in ended. It stops working immediately.', false);
+          } catch (e) { acctMsg('Could not end it: ' + e.message, true); }
+          loadAccount();
+        });
+        const no = el('button', 'Cancel', 'secondary');
+        no.type = 'button';
+        no.addEventListener('click', () => { acctEndId = ''; renderAccount(); });
+        act.append(el('span', s.current ? 'Sign out of this browser?' : 'End this sign-in?'), yes, no);
+      } else {
+        const b = el('button', s.current ? 'Sign out' : 'End', 'secondary');
+        b.type = 'button';
+        b.setAttribute('aria-label', (s.current ? 'Sign out of this browser' : 'End the sign-in from ' + (s.addr || 'an unknown address')));
+        b.addEventListener('click', () => { acctEndId = s.id; renderAccount(); });
+        act.appendChild(b);
+      }
+      const here = s.current ? el('span', 'this browser', 'tag low') : '';
+      tableRow(tbody, [fmtTime(s.created), fmtTime(s.expires), s.addr || '\u2014', acctBrowser(s.agent), (function () {
+        const box = document.createElement('div');
+        box.className = 'alert-confirm';
+        if (here) box.appendChild(here);
+        box.appendChild(act);
+        return box;
+      })()]);
+    }
+  }
+  async function loadAccount() {
+    $('acct-shared').hidden = true;
+    try {
+      const r = await wsFetch('/v1/account/sessions');
+      $('acct-work').hidden = false; $('acct-sessions-wrap').hidden = false;
+      acctList = (r && r.sessions) || [];
+      renderAccount();
+    } catch (e) {
+      if (/HTTP 403|forbidden/i.test(e.message)) {
+        $('acct-shared').hidden = false; $('acct-work').hidden = true; $('acct-sessions-wrap').hidden = true;
+      } else {
+        acctMsg('Could not load your sign-ins: ' + e.message, true);
+      }
+    }
+  }
+  $('acct-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cur = $('acct-cur').value, nw = $('acct-new').value;
+    if (!cur) { acctMsg('Enter your current password.', true); $('acct-cur').focus(); return; }
+    if (nw.length < 12) { acctMsg('The new password must be at least 12 characters.', true); $('acct-new').focus(); return; }
+    if (nw !== $('acct-new2').value) { acctMsg('The two new passwords are not the same.', true); $('acct-new2').focus(); return; }
+    const btn = $('acct-save');
+    btn.disabled = true;
+    try {
+      const r = await wsFetch('/v1/account/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current_password: cur, new_password: nw }),
+      });
+      acctClear();
+      const n = (r && r.signed_out_elsewhere) || 0;
+      acctMsg('Password changed.' + (n ? ' Signed out of ' + n + (n === 1 ? ' other session.' : ' other sessions.') : ''), false);
+      loadAccount();
+    } catch (err) {
+      acctMsg(err.message, true);
+    }
+    btn.disabled = false;
+  });
+  $('acct-others').addEventListener('click', async () => {
+    try {
+      const r = await wsFetch('/v1/account/sessions?others=1', { method: 'DELETE' });
+      acctMsg('Signed out of ' + ((r && r.revoked) || 0) + ' other sessions.', false);
+    } catch (e) { acctMsg('Could not sign out the others: ' + e.message, true); }
+    loadAccount();
+  });
 
   // --- Risk, trends, export, notes, saved searches ---
   async function wsFetch(path, opts) {

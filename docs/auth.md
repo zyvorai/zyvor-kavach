@@ -33,13 +33,26 @@ Sign in on the console with the user's own name and password, or send `{"usernam
 
 ### What a signed-in console user can do
 
-The cookie names the user and nothing else. It does not carry a role, so there is no role to edit. On every request the server looks the user up in the user store:
+The cookie names the user and the sign-in (an id the server also keeps a record of), and nothing else. It does not carry a role, so there is no role to edit. On every request the server checks the signature, that the sign-in is still on record and not expired, and then looks the user up in the user store:
 
 - **Analyst:** may do what a shared-token console session may.
 - **Viewer:** may read and run queries, hunts and previews. Every other write is refused with `403`, by a default-deny check in front of all routes, so a write endpoint added later is closed to viewers without anyone remembering to do it. That includes creating an API token, which would otherwise be a way to mint more access.
 - **Changed or removed:** a role change applies to a session that is already open. A removed user's session stops working at once.
+- **Ended:** a sign-in ended by its owner, by signing out, by a password change or by the shared token stops working at once, and a copy of its cookie is worthless. The record is kept in `<state>.sessions.json` (or `KAVACH_SESSIONS_FILE`), so a restart does not sign anyone out and does not bring an ended session back. A user has at most 25 open sign-ins; the oldest is dropped past that.
 
 No session, whatever the role, can manage console users. That stays with the shared token.
+
+### Your own account
+
+A console user, whatever the role, can look after their own account (the **Account** page in the console):
+
+- `POST /v1/account/password` with `{"current_password", "new_password"}` changes the password. The new one must be 12 to 128 bytes and different. A wrong current password is answered `403`, and five wrong ones lock further attempts for that user for fifteen minutes, from any address. On success every other sign-in of that user ends and the one that changed it carries on.
+- `GET /v1/account/sessions` lists the user's sign-ins (when, from which address, which browser, and which is this one).
+- `DELETE /v1/account/sessions?id=<id>` ends one (the current one signs you out); `?others=1` ends all but this one.
+
+These need a console-user session: the shared token, a personal token and a shared-token console session are not a person with a password and are refused. A viewer may use them: they change only the caller's own password and sign-ins.
+
+The shared token can list a user's sign-ins (`GET /v1/users/sessions?user=`) and end all of them (`DELETE /v1/users/sessions?user=`), which is what to do when someone leaves. Replacing a user with `POST /v1/users` (a password reset, or a role change) also ends their sign-ins.
 
 Sign-in attempts are limited per address (a burst of ten, then about one every two seconds), whichever way you sign in, and a sign-in for a user that does not exist takes as long as one for a user that does, so the response does not reveal which names exist.
 
@@ -61,6 +74,8 @@ Other mutating actions record the actor as they did before; moving them all to t
 
 - Hard enforcement of all four built-in roles when `KAVACH_RBAC=1` (today only analyst and viewer are enforced for console users, by the checks above).
 - Single sign-on (OIDC).
-- Changing your own password from the console, and listing or revoking a user's open sessions (a session ends when the user is removed or after an hour).
+- Removing a console user through the API. Today a user is removed by editing the users file and restarting the server; their sign-ins stop working at the restart (the user is gone), and `DELETE /v1/users/sessions` ends them straight away without waiting.
+- Password rules beyond length, and a minimum length when the shared token creates a user.
+- A record in the analyst journal of password changes and ended sign-ins (they are only logged by the server today).
 
 See also [security-review.md](security-review.md) and [architecture.md](architecture.md).

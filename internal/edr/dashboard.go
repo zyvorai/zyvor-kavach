@@ -56,7 +56,7 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
-		user := ""
+		user, sid := "", ""
 		if credentials.Username != "" {
 			// A console user signs in with their own password. When a user name is given the shared token is not
 			// tried as well, so one request is one kind of attempt.
@@ -69,17 +69,29 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 				http.Error(w, "unauthorized", 401)
 				return
 			}
+			if globalSessions == nil {
+				http.Error(w, "unauthorized", 401)
+				return
+			}
+			var err error
+			if sid, err = globalSessions.Create(u.Username, clientAddr(r), r.UserAgent()); err != nil {
+				http.Error(w, "server error", 500)
+				return
+			}
 			user = u.Username
 		} else if !secureEqual(credentials.Token, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
-		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: sessionCookieValue(token, ts, user), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second)})
+		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: sessionCookieValue(token, ts, user, sid), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second)})
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"ok":true}`)
 	})
 	mux.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
+		if user, sid, ok := parseSession(r, token); ok && user != "" && globalSessions != nil {
+			globalSessions.Revoke(user, sid) // signing out ends the server-side sign-in too, not only the browser's copy
+		}
 		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: "", Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: -1})
 		w.WriteHeader(204)
 	})

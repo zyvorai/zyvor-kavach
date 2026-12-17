@@ -121,17 +121,21 @@ func TestConsoleUserSessionCannotBeForged(t *testing.T) {
 		t.Fatalf("the cookie carries a role: %q", vic)
 	}
 	vp, ap := strings.Split(vic, "."), strings.Split(ana, ".")
-	if len(vp) != 3 || len(ap) != 3 {
+	if len(vp) != 4 || len(ap) != 4 {
 		t.Fatalf("cookie shape: %q %q", vic, ana)
 	}
+	ts := strconvI(time.Now().Unix())
 	for name, forged := range map[string]string{
-		"viewer's cookie with the analyst's name":           vp[0] + "." + ap[1] + "." + vp[2],
-		"viewer's cookie with the signature cut":            vp[0] + "." + vp[1] + ".",
-		"viewer's cookie with a signature from the analyst": vp[0] + "." + vp[1] + "." + ap[2],
-		"a user cookie with no signature part":              vp[0] + "." + vp[1],
-		"a role added by hand":                              vp[0] + "." + vp[1] + ".analyst." + vp[2],
-		"a name that is not hex":                            vp[0] + ".vic." + vp[2],
-		"an old timestamp":                                  "1000." + vp[1] + "." + vp[2],
+		"viewer's cookie with the analyst's name":            vp[0] + "." + ap[1] + "." + vp[2] + "." + vp[3],
+		"viewer's cookie with the analyst's sign-in id":      vp[0] + "." + vp[1] + "." + ap[2] + "." + vp[3],
+		"viewer's cookie with a signature from the analyst":  vp[0] + "." + vp[1] + "." + vp[2] + "." + ap[3],
+		"viewer's cookie with the signature cut":             vp[0] + "." + vp[1] + "." + vp[2] + ".",
+		"the old three-part form":                            vp[0] + "." + vp[1] + "." + vp[3],
+		"a role added by hand":                               vp[0] + "." + vp[1] + ".analyst." + vp[2] + "." + vp[3],
+		"a name that is not hex":                             vp[0] + ".vic." + vp[2] + "." + vp[3],
+		"an old timestamp":                                   "1000." + vp[1] + "." + vp[2] + "." + vp[3],
+		"correctly signed, but no such sign-in was recorded": sessionCookieValue(h.master, ts, "vic", strings.Repeat("ab", 16)),
+		"correctly signed, for a user that does not exist":   sessionCookieValue(h.master, ts, "ghost", vp[2]),
 	} {
 		if c := h.as(forged, "GET", "/v1/summary", ""); c != 401 {
 			t.Errorf("%s: GET /v1/summary %d, want 401", name, c)
