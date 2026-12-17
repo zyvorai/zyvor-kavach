@@ -19,10 +19,10 @@ import (
 // entry needs a reason; stale entries (route gone, or now covered) fail the
 // test. Documented in docs/cli-reference.md.
 var parityExempt = map[string]string{
-	"/":                   "console HTML shell, not an API",
-	"/c/{}":               "console deep-link redirect, not an API",
-	"/zyvor-logomark.svg": "static console asset",
-	"/zyvor-mark.svg":     "static console asset",
+	"/":                    "console HTML shell, not an API",
+	"/c/{}":                "console deep-link redirect, not an API",
+	"/kavach-logomark.svg": "static console asset",
+	"/kavach-mark.svg":     "static console asset",
 }
 
 var (

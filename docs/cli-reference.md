@@ -152,7 +152,7 @@ Current exemptions (all non-API):
 |---|---|
 | `/` | Console HTML shell |
 | `/c/{}` | Console deep-link redirect |
-| `/zyvor-logomark.svg`, `/zyvor-mark.svg` | Static console assets |
+| `/kavach-logomark.svg`, `/kavach-mark.svg` | Static console assets |
 
 Limits of the check: it is a source scan, so a command that builds its path
 dynamically with a prefix counts as covering every route under that prefix, and

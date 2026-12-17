@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Kavach">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2a2a2d"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#tile)"/>
+  <path d="M32 11.5 46 16.5v12.2c0 9.2-6 16-14 20-8-4-14-10.8-14-20V16.5z"
+        fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="32" cy="28.6" r="6.2" fill="none" stroke="#ffffff" stroke-width="2.6"/>
+  <circle cx="32" cy="28.6" r="2.6" fill="#0071e3"/>
+</svg>

@@ -46,11 +46,11 @@ func validSession(r *http.Request, secret string) bool {
 	return subtle.ConstantTimeCompare([]byte(parts[1]), []byte(expected)) == 1
 }
 func registerDashboard(mux *http.ServeMux, token string, store *Store) {
-	mux.HandleFunc("GET /zyvor-mark.svg", func(w http.ResponseWriter, r *http.Request) {
-		serveEmbeddedSVG(w, "static/zyvor-mark.svg")
+	mux.HandleFunc("GET /kavach-mark.svg", func(w http.ResponseWriter, r *http.Request) {
+		serveEmbeddedSVG(w, "static/kavach-mark.svg")
 	})
-	mux.HandleFunc("GET /zyvor-logomark.svg", func(w http.ResponseWriter, r *http.Request) {
-		serveEmbeddedSVG(w, "static/zyvor-logomark.svg")
+	mux.HandleFunc("GET /kavach-logomark.svg", func(w http.ResponseWriter, r *http.Request) {
+		serveEmbeddedSVG(w, "static/kavach-logomark.svg")
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
