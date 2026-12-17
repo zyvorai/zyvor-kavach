@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Kavach">
+  <style>
+    .s { fill: none; stroke: #1d1d1f; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { .s { stroke: #f5f5f7; } }
+  </style>
+  <path class="s" stroke-width="4" d="M32 5.5 52.5 12.8v17.6c0 13.2-8.6 23-20.5 28.6C20.1 53.4 11.5 43.6 11.5 30.4V12.8z"/>
+  <circle class="s" stroke-width="3.2" cx="32" cy="31" r="9"/>
+  <circle cx="32" cy="31" r="3.6" fill="#0071e3"/>
+</svg>

@@ -2330,14 +2330,14 @@ paths:
       summary: v1 zero-trust
       security: [{bearerAuth: []}]
       responses: {'200': {description: OK}}
-  /zyvor-logomark.svg:
+  /kavach-logomark.svg:
     get:
-      summary: zyvor-logomark.svg
+      summary: kavach-logomark.svg
       security: [{bearerAuth: []}]
       responses: {'200': {description: OK}}
-  /zyvor-mark.svg:
+  /kavach-mark.svg:
     get:
-      summary: zyvor-mark.svg
+      summary: kavach-mark.svg
       security: [{bearerAuth: []}]
       responses: {'200': {description: OK}}
   /v1/soc/metrics:

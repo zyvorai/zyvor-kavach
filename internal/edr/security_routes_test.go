@@ -13,16 +13,16 @@ import (
 
 // publicRoutes are intentionally reachable without credentials.
 var publicRoutes = map[string]string{
-	"GET /healthz":            "liveness probe, static body",
-	"GET /":                   "static dashboard shell; no data, data calls need auth",
-	"GET /zyvor-mark.svg":     "embedded static brand asset",
-	"GET /zyvor-logomark.svg": "embedded static brand asset",
-	"POST /v1/session":        "login: exchanges the token for a cookie (rate limited)",
-	"POST /v1/logout":         "clears the cookie, no state",
-	"GET /livez":              "liveness probe, static body",
-	"GET /readyz":             "readiness probe, status only",
-	"GET /c/{}":               "deception canary beacon: must be reachable by an intruder; rate limited, never reflects input",
-	"POST /c/{}":              "deception canary beacon (see GET)",
+	"GET /healthz":             "liveness probe, static body",
+	"GET /":                    "static dashboard shell; no data, data calls need auth",
+	"GET /kavach-mark.svg":     "embedded static brand asset",
+	"GET /kavach-logomark.svg": "embedded static brand asset",
+	"POST /v1/session":         "login: exchanges the token for a cookie (rate limited)",
+	"POST /v1/logout":          "clears the cookie, no state",
+	"GET /livez":               "liveness probe, static body",
+	"GET /readyz":              "readiness probe, status only",
+	"GET /c/{}":                "deception canary beacon: must be reachable by an intruder; rate limited, never reflects input",
+	"POST /c/{}":               "deception canary beacon (see GET)",
 }
 
 // ingestRoutes authenticate per-host agent credentials (or the admin token)

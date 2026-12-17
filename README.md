@@ -1,3 +1,5 @@
+<p align="center"><img src="internal/edr/static/kavach-mark.svg" alt="Kavach" width="72" height="72"></p>
+
 # Kavach.
 
 [Client overview (PDF)](docs/Kavach-Client-Overview.pdf)
