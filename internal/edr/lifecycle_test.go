@@ -116,6 +116,18 @@ func TestGracefulShutdownIntegration(t *testing.T) {
 		t.Fatalf("services did not start goroutines (%d <= %d)", n, baseline)
 	}
 
+	// The regression service replays every scenario on startup and its stopper waits for a run
+	// in flight, so the 2 s stopper budget would otherwise measure how busy the host is. Let the
+	// startup run finish first; the budget and every assertion below stay strict.
+	for until := time.Now().Add(2 * time.Minute); ; time.Sleep(20 * time.Millisecond) {
+		if s := regressActive.Load(); s != nil && !s.running.Load() && len(s.snapshots()) > 0 {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("regression startup run never completed")
+		}
+	}
+
 	start := time.Now()
 	BeginShutdown()
 	if c := statusOf(t, srv.URL+"/readyz"); c != 503 {
