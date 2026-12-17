@@ -1,0 +1,293 @@
+{
+ "pack": "signals",
+ "rules": [
+  {
+   "id": "sig-module-memfd-library",
+   "name": "Library mapped from an anonymous memory file",
+   "description": "A running process has a shared library mapped executable from a memfd (an in-memory file with no path on disk), a way to load code without writing it to the filesystem.",
+   "tactic": "Defense Evasion",
+   "technique": "T1620",
+   "technique_name": "Reflective Code Loading",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "module",
+   "match": {
+    "field": "module_path",
+    "op": "prefix",
+    "pattern": "/memfd:"
+   },
+   "tags": [
+    "signals",
+    "fileless",
+    "memfd"
+   ],
+   "batch": "signals-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "module_path": "/memfd:payload (deleted)",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     },
+     {
+      "attrs": {
+       "module_path": "/memfd:libx.so",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "module_path": "/usr/lib/libx.so",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     },
+     {
+      "attrs": {
+       "module_path": "/tmp/memfd-notes.so",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sig-module-deleted-library",
+   "name": "Library mapped from a file that has been deleted",
+   "description": "A running process has a shared library mapped executable whose file was deleted after loading, which hides the library from the filesystem while it stays in use.",
+   "tactic": "Defense Evasion",
+   "technique": "T1070.004",
+   "technique_name": "Indicator Removal: File Deletion",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "module",
+   "match": {
+    "all": [
+     {
+      "field": "module_path",
+      "op": "suffix",
+      "pattern": " (deleted)"
+     },
+     {
+      "not": {
+       "field": "module_path",
+       "op": "prefix",
+       "pattern": "/memfd:"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "signals",
+    "deleted"
+   ],
+   "batch": "signals-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "module_path": "/opt/app/libhook.so (deleted)",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "module_path": "/opt/app/libhook.so",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     },
+     {
+      "attrs": {
+       "module_path": "/memfd:payload (deleted)",
+       "module_kind": "so",
+       "signed": "false"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sig-exit-deleted-executable",
+   "name": "Process ran from an executable that was deleted while it ran",
+   "description": "A process the agent had seen has ended and its program file had been deleted while it was running, the pattern of a binary that removes itself after starting. Package upgrades also produce it for one interval, so the rule is limited to executables outside the package directories.",
+   "tactic": "Defense Evasion",
+   "technique": "T1070.004",
+   "technique_name": "Indicator Removal: File Deletion",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "process_exit",
+   "match": {
+    "all": [
+     {
+      "field": "executable",
+      "op": "suffix",
+      "pattern": " (deleted)"
+     },
+     {
+      "not": {
+       "field": "executable",
+       "op": "regex",
+       "pattern": "^/(usr|bin|sbin|lib|lib64|opt|snap|var/lib)/"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "signals",
+    "self-delete"
+   ],
+   "batch": "signals-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "executable": "/tmp/.x/agent (deleted)",
+       "pid": "4242",
+       "observed_ms": "3000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/home/ann/dl/payload (deleted)",
+       "pid": "4242",
+       "observed_ms": "3000"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "executable": "/tmp/.x/agent",
+       "pid": "4242",
+       "observed_ms": "3000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/usr/bin/sshd (deleted)",
+       "pid": "4242",
+       "observed_ms": "3000"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "sig-net-inbound-on-implant-port",
+   "name": "Inbound connection accepted on a port implants listen on",
+   "description": "A process on the host holds an established inbound TCP connection on a local port that backdoors and exploitation frameworks use for their listeners (4444, 1337, 31337). The existing port rules look at the remote end of a connection; this one looks at the local port, so it sees a listener being used from outside.",
+   "tactic": "Command and Control",
+   "technique": "T1571",
+   "technique_name": "Non-Standard Port",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "network",
+   "match": {
+    "all": [
+     {
+      "field": "direction",
+      "op": "equals",
+      "pattern": "inbound"
+     },
+     {
+      "field": "proto",
+      "op": "equals",
+      "pattern": "tcp"
+     },
+     {
+      "field": "src_port",
+      "op": "in",
+      "patterns": [
+       "4444",
+       "1337",
+       "31337"
+      ]
+     }
+    ]
+   },
+   "tags": [
+    "signals",
+    "c2",
+    "connection",
+    "listener"
+   ],
+   "batch": "signals-v1",
+   "tests": {
+    "positive": [
+     {
+      "destination": "198.51.100.20:51234",
+      "attrs": {
+       "proto": "tcp",
+       "state": "established",
+       "direction": "inbound",
+       "src_ip": "10.0.0.5",
+       "src_port": "4444",
+       "dst_ip": "198.51.100.20",
+       "dst_port": "51234"
+      }
+     },
+     {
+      "destination": "198.51.100.20:51234",
+      "attrs": {
+       "proto": "tcp",
+       "state": "established",
+       "direction": "inbound",
+       "src_ip": "10.0.0.5",
+       "src_port": "31337",
+       "dst_ip": "198.51.100.20",
+       "dst_port": "51234"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "destination": "198.51.100.20:51234",
+      "attrs": {
+       "proto": "tcp",
+       "state": "established",
+       "direction": "inbound",
+       "src_ip": "10.0.0.5",
+       "src_port": "443",
+       "dst_ip": "198.51.100.20",
+       "dst_port": "51234"
+      }
+     },
+     {
+      "destination": "198.51.100.20:51234",
+      "attrs": {
+       "proto": "tcp",
+       "state": "established",
+       "direction": "outbound",
+       "src_ip": "10.0.0.5",
+       "src_port": "4444",
+       "dst_ip": "198.51.100.20",
+       "dst_port": "51234"
+      }
+     },
+     {
+      "destination": "198.51.100.20:51234",
+      "attrs": {
+       "proto": "tcp",
+       "state": "established",
+       "direction": "inbound",
+       "src_ip": "10.0.0.5",
+       "src_port": "14444",
+       "dst_ip": "198.51.100.20",
+       "dst_port": "51234"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

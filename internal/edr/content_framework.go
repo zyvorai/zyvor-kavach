@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -120,6 +121,8 @@ var contentTelemetryRuleFields = map[string][]string{
 	"auth":         {"user", "pid", "source_ip", "method", "outcome"},
 	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
 	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms"},
+	// network: only events from the host agent carry these (see networkRuleAttrs).
+	"network": {"pid", "proto", "state", "direction", "src_ip", "src_port", "dst_ip", "dst_port", "guid"},
 }
 
 func contentFieldsFor(eventType string) map[string]bool {
@@ -467,8 +470,24 @@ func contentProcessFindings(e Event) []Finding {
 		Finding{Time: e.Time, Host: e.Host, PID: e.PID, Evidence: e})
 }
 
+// networkRuleAttrs are the five-tuple fields a content rule can match on a network event. They are present only on
+// events from the host agent (Proto set); events from other reporters keep matching on destination and verdict.
+func networkRuleAttrs(n NetworkEvent) map[string]string {
+	if n.Proto == "" {
+		return nil
+	}
+	a := map[string]string{"pid": strconv.Itoa(n.PID), "proto": n.Proto, "state": n.State, "direction": n.Direction,
+		"src_ip": n.SrcIP, "dst_ip": n.DstIP, "src_port": strconv.Itoa(n.SrcPort), "dst_port": strconv.Itoa(n.DstPort), "guid": n.GUID}
+	for k, v := range a {
+		if v == "" {
+			delete(a, k)
+		}
+	}
+	return a
+}
+
 func contentNetworkFindings(n NetworkEvent) []Finding {
-	return FilterExcluded(contentEvaluate("network", LabEvent{Time: n.Time, Host: n.Host, Destination: n.Destination},
+	return FilterExcluded(contentEvaluate("network", LabEvent{Time: n.Time, Host: n.Host, Destination: n.Destination, Attrs: networkRuleAttrs(n)},
 		Finding{Time: n.Time, Host: n.Host, PID: n.PID, Destination: n.Destination,
 			Evidence: Event{Time: n.Time, Host: n.Host, PID: n.PID}}))
 }

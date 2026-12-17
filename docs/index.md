@@ -9,8 +9,8 @@ Every document in `docs/`, grouped by area. Kavach is observation-only: it recor
 |------|------:|
 | HTTP operations documented in `docs/openapi.yaml` | 648 |
 | Distinct API paths | 560 |
-| Detection rule packs (`internal/edr/content/*.json`) | 14 |
-| Detection rules | 1537 |
+| Detection rule packs (`internal/edr/content/*.json`) | 15 |
+| Detection rules | 1541 |
 | Byte-pattern (inspector) packs / rules | 12 / 151 |
 | Configuration assessment policies | 186 |
 | Adversary profile files / profiles | 3 / 101 |
