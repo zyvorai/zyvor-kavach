@@ -44,7 +44,7 @@ func WorldModules() []WorldModule {
 		{ID: "sensor-health", Name: "Sensor Coverage Gaps", Vendors: []string{"S1 Ranger gaps", "Sensor health"}, Status: "active", APIs: []string{"/v1/sensor-health"}, Note: "Coverage / stale / missing agents"},
 		{ID: "sandbox", Name: "Sandbox Detonation", Vendors: []string{"Joe Sandbox", "Any.Run"}, Status: "active", APIs: []string{"/v1/sandbox"}, Note: "External detonation reports via inventory ingest"},
 		{ID: "itsm", Name: "ITSM Ticketing", Vendors: []string{"ServiceNow", "Jira", "PagerDuty"}, Status: "active", APIs: []string{"/v1/itsm/tickets"}, Note: "Ticket ledger / connectors"},
-		{ID: "notify", Name: "Notification Channels", Vendors: []string{"Slack", "Teams", "PagerDuty", "Email"}, Status: "active", APIs: []string{"/v1/notify/channels"}, Note: "Alert channel registry"},
+		{ID: "notify", Name: "Notification Channels", Vendors: []string{"Slack", "Teams", "PagerDuty", "Email"}, Status: "active", APIs: []string{"/v1/notify/channels"}, Note: "Channels alert rules can deliver to: webhook, Slack, Teams, PagerDuty and email (POST /v1/alerts/rules)"},
 		{ID: "rbac", Name: "RBAC Roles", Vendors: []string{"All enterprise platforms"}, Status: "active", APIs: []string{"/v1/rbac/roles"}, Note: "Catalog + optional enforcement via KAVACH_RBAC=1"},
 		{ID: "tenants", Name: "Multi-site / Tenants", Vendors: []string{"MSSP multi-tenant consoles"}, Status: "active", APIs: []string{"/v1/tenants"}, Note: "Logical site inventory"},
 		{ID: "retention", Name: "Data Retention", Vendors: []string{"Threat Graph retention", "Data Lake"}, Status: "active", APIs: []string{"/v1/retention"}, Note: "Retention policy"},

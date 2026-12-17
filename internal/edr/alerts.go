@@ -22,7 +22,7 @@ import (
 )
 
 // Alert rules and notifications. Observation only: matching findings are
-// reported to a webhook or Slack; nothing is ever blocked or killed.
+// reported to a webhook, Slack, Teams, PagerDuty or email; nothing is ever blocked or killed.
 
 const (
 	maxAlertRules   = 50
@@ -37,8 +37,10 @@ type AlertRule struct {
 	MinSeverity  string    `json:"min_severity"`
 	RuleContains string    `json:"rule_contains,omitempty"`
 	HostContains string    `json:"host_contains,omitempty"`
-	Type         string    `json:"type"` // webhook | slack
-	URL          string    `json:"url"`
+	Type         string    `json:"type"` // webhook | slack | teams | pagerduty | email
+	URL          string    `json:"url,omitempty"`
+	To           []string  `json:"to,omitempty"`         // email recipients
+	SecretEnv    string    `json:"secret_env,omitempty"` // name of the environment variable holding the PagerDuty routing key
 	Created      time.Time `json:"created"`
 }
 
@@ -158,6 +160,7 @@ type Dispatcher struct {
 	seen       map[string]struct{}
 
 	client   *http.Client
+	mail     func(cfg smtpConfig, to []string, msg []byte) error
 	secret   func() string
 	Interval time.Duration
 	Backoff  time.Duration
@@ -184,6 +187,7 @@ func NewDispatcher(store *Store) *Dispatcher {
 		store: store, path: store.path + ".alerts.json",
 		sent: map[string]struct{}{}, seen: map[string]struct{}{},
 		Interval: time.Second, Backoff: time.Second,
+		mail:   sendEmail,
 		secret: func() string { return os.Getenv("KAVACH_WEBHOOK_SECRET") },
 		client: &http.Client{
 			Timeout:       10 * time.Second,
@@ -278,6 +282,12 @@ func ruleMatches(r AlertRule, f Finding) bool {
 }
 
 func alertPayload(r AlertRule, f Finding) []byte {
+	switch r.Type {
+	case "teams":
+		return teamsPayload(f)
+	case "pagerduty":
+		return pagerDutyPayload(pagerDutyKey(r), f)
+	}
 	if r.Type == "slack" {
 		b, _ := json.Marshal(map[string]string{"text": fmt.Sprintf("[Kavach %s] %s on %s: %s",
 			strings.ToUpper(f.Severity), f.Rule, f.Host, f.Description)})
@@ -295,18 +305,36 @@ func alertPayload(r AlertRule, f Finding) []byte {
 
 func (d *Dispatcher) deliver(ctx context.Context, r AlertRule, f Finding) {
 	rec := AlertDelivery{Time: time.Now().UTC(), RuleID: r.ID, FindingID: f.ID, Type: r.Type}
-	u, err := validateAlertURL(r.URL)
-	if err != nil {
-		rec.Status, rec.Error = "failed", err.Error()
-		d.record(rec)
-		return
+	var u *url.URL
+	var body []byte
+	if r.Type == "email" {
+		rec.Host = emailDestination()
+	} else {
+		var err error
+		u, err = validateAlertURL(r.URL)
+		if err != nil {
+			rec.Status, rec.Error = "failed", err.Error()
+			d.record(rec)
+			return
+		}
+		rec.Host = u.Host
+		if r.Type == "pagerduty" && pagerDutyKey(r) == "" {
+			rec.Status, rec.Error = "failed", "the PagerDuty routing key is not set on the server"
+			d.record(rec)
+			return
+		}
+		body = alertPayload(r, f)
 	}
-	rec.Host = u.Host
-	body := alertPayload(r, f)
 	wait := d.Backoff
 	for i := 1; i <= deliveryTries; i++ {
 		rec.Attempts = i
-		code, err := d.post(ctx, u, r.Type, body)
+		var code int
+		var err error
+		if r.Type == "email" {
+			err = d.mail(loadSMTPConfig(), r.To, emailMessage(loadSMTPConfig().From, r.To, f))
+		} else {
+			code, err = d.post(ctx, u, r.Type, body)
+		}
 		rec.Code = code
 		if err == nil {
 			rec.Status, rec.Error = "delivered", ""
@@ -426,11 +454,11 @@ func registerAlertRoutes(mux *http.ServeMux, token string, d *Dispatcher) {
 		if in.Type == "" {
 			in.Type = "webhook"
 		}
-		if in.Type != "webhook" && in.Type != "slack" {
-			http.Error(w, "type must be webhook or slack", 400)
+		if !validAlertType(in.Type) {
+			http.Error(w, "type must be webhook, slack, teams, pagerduty or email", 400)
 			return
 		}
-		if _, err := validateAlertURL(in.URL); err != nil {
+		if err := prepareAlertRule(&in); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}

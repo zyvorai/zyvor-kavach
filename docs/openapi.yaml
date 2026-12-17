@@ -1785,7 +1785,7 @@ paths:
       security: [{bearerAuth: []}]
       responses: {'200': {description: OK}}
     post:
-      summary: Create an alert rule (webhook or slack destination; https only, private IPs rejected)
+      summary: Create an alert rule (webhook, slack, teams, pagerduty or email destination; https only, private IPs rejected)
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -1793,12 +1793,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [url]
+              required: []
               properties:
                 min_severity: {type: string, enum: [low, medium, high, critical], default: high}
                 rule_contains: {type: string}
                 host_contains: {type: string}
-                type: {type: string, enum: [webhook, slack], default: webhook}
+                type: {type: string, enum: [webhook, slack, teams, pagerduty, email], default: webhook}
+                to: {type: array, items: {type: string}, maxItems: 10, description: Email recipients (type email only)}
+                secret_env: {type: string, description: Name of the environment variable holding the PagerDuty routing key (default KAVACH_PAGERDUTY_ROUTING_KEY)}
                 url: {type: string}
       responses: {'201': {description: Created}, '400': {description: Invalid rule}}
     delete:

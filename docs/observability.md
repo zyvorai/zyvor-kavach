@@ -128,7 +128,15 @@ Limits key on the TCP peer address; behind a proxy all clients share one bucket
 Observation-only notifications: Kavach reports matching findings; it never blocks or kills anything.
 
 - `GET/POST/DELETE /v1/alerts/rules` manage rules (`min_severity`, optional `rule_contains` / `host_contains`
-  substrings, `type` of `webhook` or `slack`, and `url`). Rules persist in `<findings file>.alerts.json`.
+  substrings, `type` of `webhook`, `slack`, `teams`, `pagerduty` or `email`, and `url`). Rules persist in
+  `<findings file>.alerts.json`. Teams takes the URL of a Teams Workflows webhook and gets an Adaptive Card.
+  PagerDuty sends an Events API v2 trigger (the finding id is the dedup key, so a retry does not page twice); its
+  `url` is optional (default `https://events.pagerduty.com/v2/enqueue`, or the EU host) and the routing key is
+  read from `KAVACH_PAGERDUTY_ROUTING_KEY`, or from the variable named in the rule's `secret_env`; it is never
+  accepted or returned by the API. Email takes `to` (1 to 10 plain addresses) and sends through the server in
+  `KAVACH_SMTP_ADDR` (`host:port`; with `KAVACH_SMTP_USER`, `KAVACH_SMTP_PASSWORD` and `KAVACH_SMTP_FROM`); TLS is
+  required (implicit on port 465, STARTTLS otherwise) except to a loopback server. Creating a rule fails if the
+  routing key or mail server is not configured. All of them only report a finding.
 - Threat-intel feeds: `GET/POST/DELETE /v1/intel/feeds` (name, https `url`, `format` of `csv`, `plain` or
   `stix-lite-json`, `interval` minutes (min 15), `tlp`, `ttl_days` (default 30), `enabled`) persist in
   `<findings file>.intel.json`. A background fetcher polls each feed (15s timeout, 1 MiB cap, ETag

@@ -2643,6 +2643,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
               <select class="select-field" id="alert-type">
                 <option value="webhook">webhook</option>
                 <option value="slack">slack</option>
+                <option value="teams">teams</option>
+                <option value="pagerduty">pagerduty</option>
+                <option value="email">email</option>
               </select>
             </div>
             <div class="field">
@@ -2653,9 +2656,15 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
               <label for="alert-host">Host contains</label>
               <input class="input-field" id="alert-host" type="text" maxlength="128" placeholder="Optional" autocomplete="off">
             </div>
-            <div class="field field--wide">
+            <div class="field field--wide" id="alert-url-field">
               <label for="alert-url">Destination URL</label>
               <input class="input-field" id="alert-url" type="url" placeholder="https://hooks.example.com/..." autocomplete="off" spellcheck="false">
+              <p class="hint" id="alert-url-hint"></p>
+            </div>
+            <div class="field field--wide" id="alert-to-field" hidden>
+              <label for="alert-to">Recipients</label>
+              <input class="input-field" id="alert-to" type="text" placeholder="soc@example.com, oncall@example.com" autocomplete="off" spellcheck="false">
+              <p class="hint">Up to 10 addresses, separated by commas. The mail server is set on the Kavach server (KAVACH_SMTP_ADDR).</p>
             </div>
           </div>
           <div class="work-actions">
@@ -6783,7 +6792,11 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     const url = $('alert-url').value.trim();
     const rc = $('alert-rule').value.trim();
     const hc = $('alert-host').value.trim();
-    if (!url) { alertMsg('Destination URL is required.', true); $('alert-url').focus(); return; }
+    const kind = $('alert-type').value;
+    const to = $('alert-to').value.split(',').map((x) => x.trim()).filter(Boolean);
+    if (kind === 'email') {
+      if (!to.length) { alertMsg('At least one recipient is required.', true); $('alert-to').focus(); return; }
+    } else if (!url && kind !== 'pagerduty') { alertMsg('Destination URL is required.', true); $('alert-url').focus(); return; }
     if (rc.length > 128 || hc.length > 128) { alertMsg('filter too long', true); return; }
     const btn = $('alert-add');
     btn.disabled = true;
@@ -6791,9 +6804,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       await alertFetch('/v1/alerts/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ min_severity: $('alert-sev').value, type: $('alert-type').value, rule_contains: rc, host_contains: hc, url }),
+        body: JSON.stringify({ min_severity: $('alert-sev').value, type: kind, rule_contains: rc, host_contains: hc, url, to }),
       });
       $('alert-url').value = '';
+      $('alert-to').value = '';
       $('alert-rule').value = '';
       $('alert-host').value = '';
       alertMsg('Rule added.', false);
@@ -6803,6 +6817,19 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
     btn.disabled = false;
   });
+  // The destination fields depend on the kind: email takes recipients, PagerDuty needs no URL (the routing key is
+  // set on the server), the rest take a URL.
+  function alertKindFields() {
+    const kind = $('alert-type').value;
+    $('alert-url-field').hidden = kind === 'email';
+    $('alert-to-field').hidden = kind !== 'email';
+    $('alert-url').placeholder = kind === 'pagerduty' ? 'Optional: the PagerDuty Events API URL' : 'https://hooks.example.com/...';
+    $('alert-url-hint').textContent = kind === 'pagerduty'
+      ? 'Leave empty for the default. The routing key is read from KAVACH_PAGERDUTY_ROUTING_KEY on the Kavach server and is never entered here.'
+      : '';
+  }
+  $('alert-type').addEventListener('change', alertKindFields);
+  alertKindFields();
   setInterval(() => { if (current === 'alerts' && !document.hidden && appVisible()) loadAlerts(); }, 10000);
 
   // --- Risk, trends, export, notes, saved searches ---
