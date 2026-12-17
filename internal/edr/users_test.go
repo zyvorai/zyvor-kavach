@@ -6,10 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestUserPasswordIsSaltedAndVerifies(t *testing.T) {
@@ -113,5 +116,59 @@ func TestLowerIterationHashIsAcceptedAndMarkedForUpgrade(t *testing.T) {
 	h, _ := hashPassword("pw")
 	if ok, up := verifyPassword("pw", h); !ok || up {
 		t.Fatalf("current hash: ok=%v upgrade=%v, want true false", ok, up)
+	}
+}
+
+func TestOnlyTheSharedTokenManagesConsoleUsers(t *testing.T) {
+	master := "0123456789abcdef"
+	mux := http.NewServeMux()
+	s, _ := testStore(t, filepath.Join(t.TempDir(), "f.jsonl"), 10)
+	RegisterUsers(mux, master, s)
+	RegisterUserTokens(mux, master, s)
+	srv2 := httptest.NewServer(mux)
+	t.Cleanup(srv2.Close)
+	ts := time.Now().Unix()
+	cookie := "zyvor_session=" + strconvI(ts) + "." + sessionSignature(master, strconvI(ts))
+	_, analyst, _ := mint(t, srv2, master, `{"user":"ana","role":"analyst"}`)
+	_, viewer, _ := mint(t, srv2, master, `{"user":"vic","role":"viewer"}`)
+	body := `{"username":"eve","password":"correct horse battery","role":"admin"}`
+	do := func(method, auth, cookie string) int {
+		req, _ := http.NewRequest(method, srv2.URL+"/v1/users", strings.NewReader(body))
+		if auth != "" {
+			req.Header.Set("Authorization", "Bearer "+auth)
+		}
+		if cookie != "" {
+			req.Header.Set("Cookie", cookie)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for _, method := range []string{"POST", "GET"} {
+		if c := do(method, "", ""); c != 401 {
+			t.Errorf("%s with no credentials: %d, want 401", method, c)
+		}
+		if c := do(method, "wrong", ""); c != 401 {
+			t.Errorf("%s with a wrong token: %d, want 401", method, c)
+		}
+		for name, c := range map[string]int{"analyst token": do(method, analyst, ""), "viewer token": do(method, viewer, ""), "console session": do(method, "", cookie)} {
+			if c != 403 {
+				t.Errorf("%s with a %s: %d, want 403", method, name, c)
+			}
+		}
+	}
+	if us := globalUsers; us != nil {
+		if _, ok := us.Authenticate("eve", "correct horse battery"); ok {
+			t.Fatal("a refused request still created the user")
+		}
+	}
+	if c := do("POST", master, ""); c != 200 {
+		t.Fatalf("the shared token creating a user: %d", c)
+	}
+	if c := do("GET", master, ""); c != 200 {
+		t.Fatalf("the shared token listing users: %d", c)
 	}
 }

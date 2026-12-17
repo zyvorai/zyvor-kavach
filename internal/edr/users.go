@@ -185,8 +185,22 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 	}
 	globalUsers = us
 
-	mux.HandleFunc("POST /v1/users", func(w http.ResponseWriter, r *http.Request) {
+	// Console users carry a role, and creating one is a grant of access, so only the shared token may do it: not a
+	// console session, a personal token, or a viewer. (The shared token is what a session is minted from, but a
+	// session left open on a laptop should not be able to add an administrator.)
+	masterOnly := func(w http.ResponseWriter, r *http.Request) bool {
 		if !requireAuth(w, r, token) {
+			return false
+		}
+		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
+			http.Error(w, "forbidden: the shared token is required to manage console users", http.StatusForbidden)
+			return false
+		}
+		return true
+	}
+
+	mux.HandleFunc("POST /v1/users", func(w http.ResponseWriter, r *http.Request) {
+		if !masterOnly(w, r) {
 			return
 		}
 		var body struct {
@@ -211,7 +225,7 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 	})
 
 	mux.HandleFunc("GET /v1/users", func(w http.ResponseWriter, r *http.Request) {
-		if !requireAuth(w, r, token) {
+		if !masterOnly(w, r) {
 			return
 		}
 		us.mu.Lock()
