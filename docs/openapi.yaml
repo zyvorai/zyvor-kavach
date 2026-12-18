@@ -492,6 +492,15 @@ paths:
       summary: Ingest process-exit event(s); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/ai_agent:
+    get:
+      summary: Recent AI-agent events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest AI-agent event(s) (a process classified as a coding agent, MCP server or model server); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

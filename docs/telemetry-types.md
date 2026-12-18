@@ -1,6 +1,6 @@
 # Telemetry types
 
-Observation-only event types: registry, dns, auth, module, process_exit. Ingest with
+Observation-only event types: registry, dns, auth, module, process_exit, ai_agent. Ingest with
 `POST /v1/events/{type}` (object or array, max 500, body max 1 MiB; admin token
 or per-host credential). Read with `GET /v1/events/{type}?host=&limit=` (limit
 1-1000) and `GET /v1/events/summary`. Ring buffer: 5000 events per type,
@@ -20,9 +20,10 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | auth | user, source_ip, method (ssh\|sudo\|rdp\|console\|kerberos\|ntlm\|oauth), outcome (success\|failure) |
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
 | process_exit | guid, executable, command, observed_ms (how long the process was seen running) |
+| ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
 
 Required: registry key+operation; dns query; auth user+method+outcome; module
-module_path+kind; process_exit pid; all need host and time. Unknown JSON fields are rejected.
+module_path+kind; process_exit pid; ai_agent pid+key; all need host and time. Unknown JSON fields are rejected.
 
 ## Detection
 
@@ -100,9 +101,9 @@ install are listed by `GET /v1/coverage/telemetry` (`kavachctl coverage telemetr
 | `not_evaluated` above 0 | The 150 ms evaluation budget ran out; the events are stored but not evaluated (`kavach_telemetry_eval_skipped_total` in `/metrics`) |
 | Counts lower than expected | The ring keeps 5000 events per type; older events are dropped |
 
-## Linux agent signals: exits, unusual libraries, connections
+## Linux agent signals: exits, unusual libraries, connections, AI agents
 
-Three opt-in flags make the host agent report more from `/proc`. Each reads other processes' files, so run the
+Four opt-in flags make the host agent report more from `/proc`. Each reads other processes' files, so run the
 agent as root to see all of them; each is off by default.
 
 | flag | sends | what it is |
@@ -110,6 +111,19 @@ agent as root to see all of them; each is off by default.
 | `-report-exits` | `process_exit` | A process the agent had seen is gone (a reused pid counts as the old process ending). |
 | `-report-modules` | `module` (kind `so`) | A library mapped executable from outside `/lib`, `/usr/lib` and the other system library directories, such as from `/tmp`, a home directory or a deleted file; its SHA-256 when readable. Each (process, path) once, at most 20 per process. |
 | `-report-connections` | `POST /v1/network-events` | TCP established or opening (SYN sent) and connected UDP sockets, with `proto`, `src_ip`, `src_port`, `dst_ip`, `dst_port`, `state` (established\|syn_sent\|connected), `direction` (inbound when the local port is one a process is listening on) and the process `guid`. Each connection once, again if it goes away and returns. |
+| `-report-ai-agents` | `ai_agent` | A running process that looks like an AI coding agent, an MCP server or a local model server, once per process. |
+
+What the `ai_agent` signal is, and is not: the agent already reads every process's executable and command line, and
+classifies it by **name shape** (the executable's name and the first few words of the command line, for example
+`claude`, `@openai/codex`, `mcp-server-fetch`, `@modelcontextprotocol/...`, `ollama`). It finds the common products
+and anything named for the Model Context Protocol; it misses an agent that is renamed or wrapped, and it can name a
+process that only mentions a tool in a path (the match is against program words, not every argument, but it is a
+guess). It reads no agent configuration file, no environment, and no tool list, and it never talks to the process,
+so what an MCP server offers or which model a process uses is not known. A coding agent started as an MCP server
+is reported as the agent. The `ai-agents` rule pack (see `content-framework.md`) alerts on one of these running
+from `/tmp`, `/var/tmp` or `/dev/shm`, on one whose program file was deleted, and on an MCP server launched
+straight from a git or archive URL; an agent running a shell is deliberately not a rule, because coding agents do
+that all day.
 
 What polling cannot see: the **exit code**, how many bytes moved, a process or connection that opened and closed
 between two polls (`-interval`, 3 s by default), and which library a process loaded and then unmapped. `observed_ms`

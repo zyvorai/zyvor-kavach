@@ -214,6 +214,8 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 		f["module_path"], f["hash"], f["signed"], f["signer"], f["kind"] = e.ModulePath, e.Hash, e.Signed, e.Signer, e.Kind
 	case "process_exit":
 		f["guid"], f["executable"], f["command"], f["observed_ms"] = e.GUID, e.Executable, e.Command, e.ObservedMS
+	case "ai_agent":
+		f["guid"], f["executable"], f["command"], f["key"], f["kind"] = e.GUID, e.Executable, e.Command, e.Key, e.Kind
 	}
 	return seqEvent{Cat: typ, ID: hashID("t"+typ[:1]+":", e), Time: e.Time, F: f}
 }

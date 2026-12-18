@@ -1,0 +1,215 @@
+{
+ "pack": "ai-agents",
+ "rules": [
+  {
+   "id": "aia-agent-from-writable-dir",
+   "name": "AI agent or MCP server running from a world-writable directory",
+   "description": "A process that looks like an AI coding agent, an MCP server or a model server is running a program file under /tmp, /var/tmp or /dev/shm. Real installs live in a package, home or opt directory; a copy in a world-writable one is how a look-alike is dropped. Classification is by name shape, so a legitimate unpacked build in /tmp will also match.",
+   "tactic": "Defense Evasion",
+   "technique": "T1036.005",
+   "technique_name": "Masquerading: Match Legitimate Name or Location",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "ai_agent",
+   "match": {
+    "field": "executable",
+    "op": "regex",
+    "pattern": "^/(tmp|var/tmp|dev/shm)/"
+   },
+   "tags": [
+    "ai-agents",
+    "writable-dir"
+   ],
+   "batch": "ai-agents-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "executable": "/tmp/claude",
+       "command": "claude",
+       "agent_kind": "coding_agent",
+       "key": "claude-code",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/dev/shm/kavach-mcp",
+       "command": "kavach-mcp",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "executable": "/usr/local/bin/claude",
+       "command": "claude",
+       "agent_kind": "coding_agent",
+       "key": "claude-code",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/home/ann/tmp/claude",
+       "command": "claude",
+       "agent_kind": "coding_agent",
+       "key": "claude-code",
+       "user": "1000"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "aia-agent-deleted-executable",
+   "name": "AI agent or MCP server whose program file was deleted while it runs",
+   "description": "A process that looks like an AI coding agent, an MCP server or a model server is running from a program file that no longer exists. Package upgrades produce this for a while, so executables under the package directories are excluded.",
+   "tactic": "Defense Evasion",
+   "technique": "T1070.004",
+   "technique_name": "Indicator Removal: File Deletion",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "ai_agent",
+   "match": {
+    "all": [
+     {
+      "field": "executable",
+      "op": "suffix",
+      "pattern": " (deleted)"
+     },
+     {
+      "not": {
+       "field": "executable",
+       "op": "regex",
+       "pattern": "^/(usr|bin|sbin|lib|lib64|opt|snap|var/lib)/"
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ai-agents",
+    "self-delete"
+   ],
+   "batch": "ai-agents-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "executable": "/home/ann/dl/agent (deleted)",
+       "command": "agent mcp-server",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/srv/x/ollama (deleted)",
+       "command": "ollama serve",
+       "agent_kind": "model_server",
+       "key": "ollama",
+       "user": "1000"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "executable": "/usr/local/bin/ollama (deleted)",
+       "command": "ollama serve",
+       "agent_kind": "model_server",
+       "key": "ollama",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/home/ann/bin/ollama",
+       "command": "ollama serve",
+       "agent_kind": "model_server",
+       "key": "ollama",
+       "user": "1000"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "aia-mcp-launched-from-url",
+   "name": "MCP server started straight from a git or archive URL",
+   "description": "An MCP server was launched with a package spec that points at a git repository or an archive URL instead of a published, versioned package. The code that runs is whatever the URL serves at that moment, and nothing pins or reviews it.",
+   "tactic": "Initial Access",
+   "technique": "T1195.002",
+   "technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "ai_agent",
+   "match": {
+    "all": [
+     {
+      "field": "agent_kind",
+      "op": "equals",
+      "pattern": "mcp_server"
+     },
+     {
+      "field": "command",
+      "op": "regex",
+      "pattern": "(github:|git\\+(https?|ssh)://|git@github\\.com|https?://\\S+\\.(tgz|tar\\.gz|zip)\\b)"
+     }
+    ]
+   },
+   "tags": [
+    "ai-agents",
+    "supply-chain",
+    "unpinned"
+   ],
+   "batch": "ai-agents-v1",
+   "tests": {
+    "positive": [
+     {
+      "attrs": {
+       "executable": "/usr/bin/npx",
+       "command": "npx -y github:someone/mcp-server-notes",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/usr/bin/uvx",
+       "command": "uvx --from git+https://example.com/x/mcp-server-y.git mcp-server-y",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "attrs": {
+       "executable": "/usr/bin/npx",
+       "command": "npx -y @modelcontextprotocol/server-filesystem /srv",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     },
+     {
+      "attrs": {
+       "executable": "/usr/bin/npx",
+       "command": "npx mcp-remote https://mcp.example.com/sse",
+       "agent_kind": "mcp_server",
+       "key": "mcp",
+       "user": "1000"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

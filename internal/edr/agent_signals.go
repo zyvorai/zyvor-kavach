@@ -25,6 +25,7 @@ import (
 // SignalOptions selects which of the three the agent collects.
 type SignalOptions struct {
 	Exits, Modules, Connections bool
+	AIAgents                    bool
 }
 
 // liveProc is what is remembered about a process that has been seen, so its end can be reported with something to
@@ -93,6 +94,7 @@ func (s *Scanner) reapLive(current map[string]struct{}, now time.Time) []Telemet
 		if s.mods != nil {
 			delete(s.mods, lp.GUID)
 		}
+		delete(s.agents, lp.GUID)
 		out = append(out, TelemetryEvent{
 			Time: now.UTC(), Host: s.Host, PID: lp.PID, User: strconv.Itoa(lp.UID), GUID: lp.GUID, Executable: lp.Exe,
 			Command: lp.Cmd, ObservedMS: now.Sub(lp.First).Milliseconds(),
