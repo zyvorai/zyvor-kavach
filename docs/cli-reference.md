@@ -11,8 +11,8 @@ state.
 
 ## Surface size
 
-Measured at this commit by building `kavach-mcp` and calling `tools/list` over stdio: **425 tools in the default
-read-only mode and 499 with `KAVACH_MCP_ALLOW_MUTATIONS=true`** (74 additional tools: POST/PUT/DELETE-backed ones such as
+Measured at this commit by building `kavach-mcp` and calling `tools/list` over stdio: **432 tools in the default
+read-only mode and 506 with `KAVACH_MCP_ALLOW_MUTATIONS=true`** (74 additional tools: POST/PUT/DELETE-backed ones such as
 ledger writes, case and exception changes, sandbox lab runs and enroll/revoke; containment is only ever a request ledger). The registered `GET` routes are all covered by a `kavachctl` command or a listed
 exemption. These numbers move with every release; re-measure with the command below rather than trusting this page.
 

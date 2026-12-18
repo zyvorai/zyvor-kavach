@@ -28,6 +28,7 @@ func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) erro
 		Name:        t.name,
 		Description: t.description,
 		InputSchema: t.schema,
+		Annotations: methodAnnotations(t.method),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, bool, error) {
 			args := map[string]any{}
 			if len(raw) > 0 {
@@ -69,6 +70,23 @@ func registerEndpointTool(srv *mcpserver.Server, c *client, t endpointTool) erro
 			return httpResultToToolResult(out, status)
 		},
 	})
+}
+
+// methodAnnotations turns an HTTP method into MCP tool hints. They say what the call does to the controller: a GET
+// reads, a PUT or DELETE is idempotent, a DELETE removes a record. No tool reaches outside the controller.
+func methodAnnotations(method string) map[string]any {
+	a := map[string]any{"openWorldHint": false}
+	switch strings.ToUpper(method) {
+	case "GET", "HEAD":
+		a["readOnlyHint"] = true
+	case "DELETE":
+		a["readOnlyHint"], a["destructiveHint"], a["idempotentHint"] = false, true, true
+	case "PUT":
+		a["readOnlyHint"], a["destructiveHint"], a["idempotentHint"] = false, false, true
+	default:
+		a["readOnlyHint"], a["destructiveHint"] = false, false
+	}
+	return a
 }
 
 func strProp(desc string) map[string]any {

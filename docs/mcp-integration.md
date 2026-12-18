@@ -26,6 +26,7 @@ Stdout is JSON-RPC only; diagnostics go to stderr (a start line `kavach-mcp 0.1.
 | `KAVACH_URL` (alias `KAVACH_MCP_URL`) | Controller base URL; default `https://127.0.0.1:30899` |
 | `KAVACH_TOKEN` (aliases `KAVACH_MCP_TOKEN`, `ZYVOR_EDR_TOKEN`) | Bearer token. Without it every tool call returns `set KAVACH_TOKEN (or KAVACH_MCP_TOKEN)` |
 | `KAVACH_MCP_TLS_INSECURE` or `KAVACH_TLS_INSECURE` | `true` skips certificate verification. Unlike `kavachctl`, there is no automatic skip on loopback |
+| `KAVACH_MCP_TOOLSETS` | Which toolsets `tools/list` advertises: `all` (default, everything), `core`, or a comma list such as `triage,hunt`. See [Toolsets](#toolsets-and-tool-search) |
 | `KAVACH_MCP_ALLOW_MUTATIONS` | `true` registers the mutating tools (below); anything else keeps the server read-only |
 | `KAVACH_MCP_ACTOR` | Read into the client (default `kavach-mcp`); no code path that sends it as a header was found, so do not rely on it for attribution |
 
@@ -50,11 +51,40 @@ HTTP calls have a 30 second timeout. The server speaks MCP over stdio only; ther
 
 ## How many tools
 
-Measured at this commit with `tools/list`: **425 tools in the default read-only mode, 499 with
+Measured at this commit with `tools/list`: **432 tools in the default read-only mode, 506 with
 `KAVACH_MCP_ALLOW_MUTATIONS=true`**. Names are mostly `kavach_<area>_<thing>`, but several families use a bare prefix
 (`fleet_*`, `ml_*`, `vulns_*`, `inspect_*`, `syslog_*`, `detections_scheduled_*`, `exceptions_*`, `reports_scheduled_*`,
 `tuning_*`, `digest_*`, `global_search`, `export_*`). Use your client's tool list rather than guessing names. The counts
 change as tools are added; [cli-reference.md](cli-reference.md) shows how to re-measure.
+
+## Toolsets and tool search
+
+A client that is handed 432 tool definitions spends most of its context on them. `KAVACH_MCP_TOOLSETS` limits what
+`tools/list` advertises; the default `all` keeps today's behaviour. Every tool belongs to one toolset, chosen from the
+first word of its name (`toolsetFor` in `cmd/kavach-mcp/toolsets.go`; a test fails if a new tool fits none):
+
+| Toolset | What it covers |
+|---|---|
+| `triage` | summary, findings, detections, incidents, timeline, risk, trends, notes, SOC metrics, shift report |
+| `investigate` | provenance (`prov_*`, including `prov_process`), TTP similarity, ransomware, chains, prevalence, blast radius, forensics, fusion |
+| `hunt` | hunts, saved queries, global search |
+| `cases` | cases, incidents, ITSM, containment and RTR request ledgers |
+| `intel` | IOC/IOA, threat feeds, adversaries, watchlists, advisories |
+| `detection` | content and rules, Sigma/YARA, the lab, tuning, exceptions, coverage, ATT&CK, ML, canaries |
+| `fleet` | fleet, hosts, agents, eBPF, syslog, discovery, inventory, network and device telemetry |
+| `posture` | posture, compliance, governance, regulatory, vulnerabilities, SBOM, exposure, cloud, reports, digests |
+| `identity`, `ai`, `export`, `inspect`, `sectors`, `finance` | as named |
+
+`core` is shorthand for `triage,investigate,hunt,cases` (85 tools in read-only mode, plus the search tool). An unknown
+name is reported on stderr and ignored.
+
+`kavach_tools_search` is always advertised. It takes words (`process story`, `posture drift`) and returns matching tools
+from every toolset with their schema, toolset and whether they are advertised. A toolset only controls what is listed:
+a tool outside it can still be called by name, subject to the same mutation flag and controller auth as before.
+
+Every tool carries MCP annotations in `tools/list`: `readOnlyHint` is true for GET-backed tools; PUT and DELETE tools are
+marked idempotent, DELETE ones destructive (a record in Kavach's own ledger, never a host), and `openWorldHint` is false
+for all because no tool reaches outside the controller. They are hints for the client, not enforcement.
 
 ## Tools
 

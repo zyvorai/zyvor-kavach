@@ -20,8 +20,8 @@ func TestObsToolsReadOnlyHonest(t *testing.T) {
 	c, _ := recorder(t)
 	ro := listToolsJSON(t, c, false)
 	want := map[string]string{"prov_": "heuristic story ranking", "ransom_": "slow-and-low", "ttp_": "NOT attribution", "inspect_similar": "never proves"}
-	if len(obsAll()) != 11 {
-		t.Fatalf("expected 11 tools, got %d", len(obsAll()))
+	if len(obsAll()) != 12 {
+		t.Fatalf("expected 12 tools, got %d", len(obsAll()))
 	}
 	for _, tl := range obsAll() {
 		if ro[tl.name] == nil {
@@ -45,6 +45,7 @@ func TestObsToolsRequests(t *testing.T) {
 		{"prov_stories", `{"host":"h1","min_score":"2"}`, "/v1/prov/stories?host=h1&min_score=2"},
 		{"prov_trace", `{"finding_id":"f1","dir":"both","hops":"4"}`, "/v1/prov/trace?dir=both&finding_id=f1&hops=4"},
 		{"prov_status", `{}`, "/v1/prov/status"},
+		{"prov_process", `{"host":"h1","pid":4242,"instance":"g1"}`, "/v1/prov/process?host=h1&instance=g1&pid=4242"},
 		{"ransom_status", `{}`, "/v1/ransom/status"},
 		{"ransom_hosts", `{}`, "/v1/ransom/hosts"},
 		{"ransom_host", `{"host":"h1","limit":"20"}`, "/v1/ransom/host?host=h1&limit=20"},

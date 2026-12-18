@@ -18,7 +18,8 @@ const inspectConfigMaxBytes = 4 << 20
 
 func inspectConfigB64Tool(c *client) mcpserver.Tool {
 	return mcpserver.Tool{
-		Name: "inspect_config_b64",
+		Name:        "inspect_config_b64",
+		Annotations: methodAnnotations("GET"), // parse only; stores nothing
 		Description: "Assess a configuration file supplied inline as base64 (max 4 MiB decoded) against Kavach's embedded hardening policies and return pass/fail/unknown results with advisory remediation text." +
 			" This tool takes content, never a local file path, by design." +
 			" Parse-only: nothing is executed, included, fetched or applied. The compliance percentage covers only the submitted file and only policies for its detected format; it is not an audit of the host (includes, drop-ins and runtime overrides are not seen), and the inspector's malware-style score/level is not meaningful for this kind." +

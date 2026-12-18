@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/zyvorai/zyvor-kavach/internal/mcpserver"
@@ -123,5 +124,24 @@ func buildServer(c *client, allowMutations bool) (*mcpserver.Server, error) {
 			return nil, err
 		}
 	}
+	srv.AssignToolsets(toolsetFor)
+	if err := registerToolSearch(srv); err != nil {
+		return nil, err
+	}
+	total, _ := srv.ToolsetCounts()
+	sets, unknown := parseToolsets(os.Getenv("KAVACH_MCP_TOOLSETS"), total)
+	if len(unknown) > 0 {
+		fmt.Fprintf(os.Stderr, "kavach-mcp: ignoring unknown toolsets %v (known: %v)\n", unknown, toolsetNames(total))
+	}
+	srv.EnableToolsets(sets)
 	return srv, nil
+}
+
+func toolsetNames(total map[string]int) []string {
+	var n []string
+	for k := range total {
+		n = append(n, k)
+	}
+	sort.Strings(n)
+	return n
 }
