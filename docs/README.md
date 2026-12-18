@@ -44,6 +44,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | Doc | Audience |
 |-----|----------|
 | [ebpf.md](ebpf.md) | Sensor / kernel observe |
+| [suite-guide.md](suite-guide.md) | Which Zyvor product to use, install order, and which links work today |
 | [suite-ports.md](suite-ports.md) | Default ports and secrets across Kavach, Netra and Shukra |
 | [host-identity.md](host-identity.md) | Host naming rule for joining Netra flows to Kavach processes |
 | [telemetry-types.md](telemetry-types.md) | Registry, DNS, auth and module telemetry |
