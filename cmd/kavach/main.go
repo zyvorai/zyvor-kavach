@@ -7,7 +7,9 @@ import (
 	"github.com/zyvorai/zyvor-kavach/internal/edr"
 	"github.com/zyvorai/zyvor-kavach/internal/licence"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -109,7 +111,7 @@ func main() {
 		if host == "" {
 			host = "unknown"
 		}
-		if *url != "http://127.0.0.1:8099" && *url != "http://localhost:8099" && len(*url) >= 7 && (*url)[:7] == "http://" {
+		if strings.HasPrefix(*url, "http://") && !loopbackURL(*url) {
 			log.Fatal("remote server requires HTTPS")
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -171,4 +173,18 @@ func shutdownServer(srv *http.Server) {
 		}
 	}
 	log.Print("shutdown: complete")
+}
+
+// loopbackURL reports whether a plain-HTTP URL points at this machine (any port), the only case where HTTPS is not required.
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
