@@ -61,6 +61,8 @@ type PromptArg struct {
 	Name        string
 	Description string
 	Required    bool
+	// Default is substituted for {{Name}} when prompts/get omits the argument. Empty means "(not specified)".
+	Default string
 }
 
 // PromptMessage is one chat message returned by prompts/get.
@@ -144,6 +146,16 @@ func (s *Server) AssignToolsets(classify func(name string) string) {
 			t.Toolset = classify(name)
 			s.tools[name] = t
 		}
+	}
+}
+
+// AnnotateTools replaces the annotations of every registered tool with what f returns for it.
+func (s *Server) AnnotateTools(f func(Tool) map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, t := range s.tools {
+		t.Annotations = f(t)
+		s.tools[name] = t
 	}
 }
 
@@ -463,10 +475,7 @@ func (s *Server) handlePromptsGet(w io.Writer, writeMu *sync.Mutex, msg rpcMessa
 	}
 	messages := make([]map[string]any, 0, len(p.Messages))
 	for _, m := range p.Messages {
-		text := m.Text
-		for k, v := range params.Arguments {
-			text = strings.ReplaceAll(text, "{{"+k+"}}", v)
-		}
+		text := renderPrompt(m.Text, p.Arguments, params.Arguments)
 		messages = append(messages, map[string]any{
 			"role":    m.Role,
 			"content": map[string]any{"type": "text", "text": text},
@@ -630,4 +639,22 @@ func writeResponse(w io.Writer, writeMu *sync.Mutex, resp rpcResponse) {
 	defer writeMu.Unlock()
 	w.Write(b) //nolint:errcheck // best-effort; a broken stdout pipe leaves nothing further to do
 	w.Write([]byte("\n"))
+}
+
+// renderPrompt fills {{name}} placeholders in one pass: each declared argument takes the supplied value, or its
+// default when omitted, so no placeholder survives into the text. A single pass means a value that itself contains
+// "{{other}}" is not expanded again.
+func renderPrompt(text string, declared []PromptArg, supplied map[string]string) string {
+	pairs := make([]string, 0, 2*len(declared))
+	for _, a := range declared {
+		v, ok := supplied[a.Name]
+		if !ok || strings.TrimSpace(v) == "" {
+			v = a.Default
+			if v == "" {
+				v = "(not specified)"
+			}
+		}
+		pairs = append(pairs, "{{"+a.Name+"}}", v)
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
 }
