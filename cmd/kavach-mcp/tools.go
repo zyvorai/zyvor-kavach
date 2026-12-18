@@ -89,6 +89,22 @@ func methodAnnotations(method string) map[string]any {
 	return a
 }
 
+// readOnlyAnnotations is the hint set of a tool that exists in the read-only build.
+func readOnlyAnnotations() map[string]any {
+	return map[string]any{"readOnlyHint": true, "openWorldHint": false}
+}
+
+// mutatingAnnotations keeps the method-derived write hints of a mutation-only tool and guarantees it is never
+// marked read-only (a mutation-only tool registered with a GET method would otherwise claim to be).
+func mutatingAnnotations(in map[string]any) map[string]any {
+	out := map[string]any{"openWorldHint": false, "readOnlyHint": false, "destructiveHint": false}
+	for k, v := range in {
+		out[k] = v
+	}
+	out["readOnlyHint"] = false
+	return out
+}
+
 func strProp(desc string) map[string]any {
 	return map[string]any{"type": "string", "description": desc}
 }

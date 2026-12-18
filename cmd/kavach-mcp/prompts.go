@@ -14,7 +14,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_triage",
 			Description: "Triage the highest-risk Kavach findings with AI assist.",
-			Arguments:   []mcpserver.PromptArg{{Name: "focus", Description: "Optional focus (ransomware, identity, xdr)", Required: false}},
+			Arguments:   []mcpserver.PromptArg{{Name: "focus", Description: "Optional focus (ransomware, identity, xdr)", Required: false, Default: "none; cover all areas"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "You are a Kavach SOC analyst. Use kavach_ai_briefing, kavach_ai_cluster, kavach_ai_forecast, and kavach_detections. Focus: {{focus}}. Observation-only — never claim containment was enforced.",
@@ -23,7 +23,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_hunt",
 			Description: "Natural-language hunt workflow.",
-			Arguments:   []mcpserver.PromptArg{{Name: "hypothesis", Description: "Hunt hypothesis in English", Required: true}},
+			Arguments:   []mcpserver.PromptArg{{Name: "hypothesis", Description: "Hunt hypothesis in English", Required: true, Default: "(none given; ask the analyst for a hypothesis)"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "Run kavach_ai_nl_hunt with text={{hypothesis}}, then enrich hits with kavach_ai_classify and kavach_ai_attack_path.",
@@ -32,7 +32,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_incident_report",
 			Description: "Draft an incident report for a finding.",
-			Arguments:   []mcpserver.PromptArg{{Name: "finding_id", Description: "Finding ID", Required: true}},
+			Arguments:   []mcpserver.PromptArg{{Name: "finding_id", Description: "Finding ID", Required: true, Default: "(none given; ask the analyst for a finding id)"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "Generate a report with kavach_ai_report id={{finding_id}}, plus narrative and remediation. Keep guidance observation-only.",
@@ -41,7 +41,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_host_risk_briefing",
 			Description: "Host risk briefing: riskiest hosts, fleet index and trend.",
-			Arguments:   []mcpserver.PromptArg{{Name: "days", Description: "Trend window: 7, 14 or 30", Required: false}},
+			Arguments:   []mcpserver.PromptArg{{Name: "days", Description: "Trend window: 7, 14 or 30", Required: false, Default: "7"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "Use kavach_risk_summary, kavach_risk_hosts and kavach_trends days={{days}} to brief on the riskiest hosts and direction of change. Observation-only — never claim containment was enforced.",
@@ -50,7 +50,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_shift_handoff",
 			Description: "SOC shift handoff summary.",
-			Arguments:   []mcpserver.PromptArg{{Name: "hours", Description: "Shift length in hours (default 12)", Required: false}},
+			Arguments:   []mcpserver.PromptArg{{Name: "hours", Description: "Shift length in hours (default 12)", Required: false, Default: "12"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "Use kavach_shift_report hours={{hours}} and kavach_soc_metrics, then kavach_host_storyline for the top risk hosts, to write a shift handoff: open work, unresolved criticals, riskiest hosts, questions for the next shift. Observation-only — never claim containment was enforced.",
@@ -59,7 +59,7 @@ func registerPrompts(srv *mcpserver.Server) error {
 		{
 			Name:        "kavach_compliance_gap_review",
 			Description: "Review compliance control gaps for a framework.",
-			Arguments:   []mcpserver.PromptArg{{Name: "framework", Description: "cis-v8|nist-csf-2|soc2|iso27001|rbi|cert-in|dpdp", Required: true}},
+			Arguments:   []mcpserver.PromptArg{{Name: "framework", Description: "cis-v8|nist-csf-2|soc2|iso27001|rbi|cert-in|dpdp", Required: true, Default: "(none given; ask the analyst which framework)"}},
 			Messages: []mcpserver.PromptMessage{{
 				Role: "user",
 				Text: "Use kavach_compliance_controls framework={{framework}} and kavach_compliance_evidence framework={{framework}} format=json to list controls lacking observable evidence and suggest how to close each gap. Results are observation evidence, not certification; for cert-in also check kavach_cert_in_clock (Kavach files no reports).",
