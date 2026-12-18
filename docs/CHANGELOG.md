@@ -2,11 +2,13 @@
 
 Kavach is an observation-only security platform: every change below detects, reports or stores records. Nothing here contains, kills or blocks.
 
-This file was written from `git log` and the docs on 2026-11-16, grouped by area. It is a summary, not a release process: the repository has tags `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `v0.2.3`, `v0.2.4` and `v0.2.5`; each section describes the commits since the previous tag. Changes after `v0.2.5` are under Unreleased. Counts such as rule totals come from the commit messages and the linked docs and were not recounted.
-
-There was no changelog file before this one, and no version string in the source tree, so the tag is the only version marker.
+This file was written from `git log` and the docs on 2026-11-16 and has been kept up to date since. It is a summary, not a release process. Sections `v0.1.0` to `v0.2.5` describe the work of 2026-11-12 to 2026-11-17 as it was grouped then; of those only the git tag `v0.1.0` exists (it points at a later commit, 2026-12-05). `v0.3.0` is the first release cut from this changelog and covers everything merged after `v0.2.5`. Counts such as rule totals come from the commit messages and the linked docs and were not recounted.
 
 ## Unreleased
+
+Nothing yet.
+
+## v0.3.0 (2026-12-18)
 
 - **All five eBPF programs build.** `kavach_exec`, `kavach_file` and `kavach_priv` did not compile (types used without a definition and no `vmlinux.h`); the kernel types they read are now declared in `bpf/kavach_common.h`, and `scripts/build-bpf.sh` builds all five with clang 21. `kavach_exec` read the executable path from the address of the `filename` pointer rather than the string; fixed. All five were loaded through the verifier of a real kernel (7.0.0-48-generic, x86-64) and passed, and the exit sensor test still passes; for `exec`, `file`, `priv` and `net` attaching and reading are not checked, and only process exits have a Go loader. See `ebpf.md`.
 - **The kernel exit sensor is checked on a real kernel, and the process program now builds.** `bpf/kavach_process.bpf.c` did not compile (it used `struct task_struct` with no definition); it now declares the few kernel fields it reads (CO-RE) and builds with clang 21 without a `vmlinux.h`. Run once in a privileged, network-less container on Ubuntu 7.0.0-48-generic (x86-64): it verified, attached and read the ring buffer; exit 3, `kill -9`, exit 0 and a five-thread process were reported as code 3, signal 9, code 0 and code 5, with one `last` record for the multi-threaded process, which confirms the `signal->live` assumption. `scripts/build-bpf.sh` now builds every program, names the ones that fail and exits non-zero instead of stopping at the first. `kavach_exec`, `kavach_file` and `kavach_priv` do not compile today (no `vmlinux.h`); that is documented, not fixed here. New test `TestKernelExitSensorOnALiveKernel` (root, `-tags kavachbpf`, `KAVACH_BPF_TEST_OBJ`) is skipped everywhere else.

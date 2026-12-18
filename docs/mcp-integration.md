@@ -19,7 +19,7 @@ export KAVACH_MCP_TLS_INSECURE=true   # self-signed lab certs
 ./bin/kavach-mcp
 ```
 
-Stdout is JSON-RPC only; diagnostics go to stderr (a start line `kavach-mcp 0.1.0 → <url> (mutations=false)`).
+Stdout is JSON-RPC only; diagnostics go to stderr (a start line `kavach-mcp 0.3.0 → <url> (mutations=false)`).
 
 | Variable | Meaning |
 |---|---|
