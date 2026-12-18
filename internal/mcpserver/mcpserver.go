@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -78,6 +79,17 @@ type Resource struct {
 	Read        func(ctx context.Context) (string, error)
 }
 
+// ResourceTemplate is a family of resources whose URI is Prefix followed by one value, for example
+// kavach://host/{host}. Read gets the value with URL escapes removed; it is never empty and never holds a slash.
+type ResourceTemplate struct {
+	Prefix      string
+	URITemplate string
+	Name        string
+	Description string
+	MimeType    string
+	Read        func(ctx context.Context, value string) (string, error)
+}
+
 // Server holds a registered set of tools and serves them over the MCP
 // stdio transport.
 type Server struct {
@@ -87,6 +99,7 @@ type Server struct {
 	tools     map[string]Tool
 	prompts   map[string]Prompt
 	resources map[string]Resource
+	templates []ResourceTemplate
 
 	enabled map[string]bool // toolsets tools/list advertises; nil means all
 }
@@ -242,6 +255,22 @@ func (s *Server) RegisterPrompt(p Prompt) error {
 	return nil
 }
 
+// RegisterResourceTemplate adds a family of resources (see ResourceTemplate).
+func (s *Server) RegisterResourceTemplate(t ResourceTemplate) error {
+	if t.Prefix == "" || t.URITemplate == "" || t.Read == nil {
+		return fmt.Errorf("resource template needs a prefix, a uri template and a reader")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, x := range s.templates {
+		if x.Prefix == t.Prefix {
+			return fmt.Errorf("resource template already registered: %s", t.Prefix)
+		}
+	}
+	s.templates = append(s.templates, t)
+	return nil
+}
+
 // RegisterResource adds a readable resource. Duplicate URIs are rejected.
 func (s *Server) RegisterResource(r Resource) error {
 	s.mu.Lock()
@@ -331,6 +360,9 @@ func (s *Server) handleLine(ctx context.Context, line []byte, w io.Writer, write
 
 	case "resources/list":
 		s.respond(w, writeMu, msg, map[string]any{"resources": s.resourceDescriptors()}, nil)
+
+	case "resources/templates/list":
+		s.respond(w, writeMu, msg, map[string]any{"resourceTemplates": s.templateDescriptors()}, nil)
 
 	case "resources/read":
 		if isNotification {
@@ -479,7 +511,23 @@ func (s *Server) handleResourcesRead(ctx context.Context, w io.Writer, writeMu *
 	}
 	s.mu.RLock()
 	res, ok := s.resources[params.URI]
+	templates := s.templates
 	s.mu.RUnlock()
+	if !ok {
+		for _, t := range templates {
+			rest, found := strings.CutPrefix(params.URI, t.Prefix)
+			if !found || rest == "" || strings.Contains(rest, "/") {
+				continue
+			}
+			value, err := url.PathUnescape(rest)
+			if err != nil || value == "" || strings.Contains(value, "/") {
+				break
+			}
+			uri, reader := params.URI, t.Read
+			res, ok = Resource{URI: uri, Name: t.Name, MimeType: t.MimeType, Read: func(ctx context.Context) (string, error) { return reader(ctx, value) }}, true
+			break
+		}
+	}
 	if !ok {
 		s.respond(w, writeMu, msg, nil, &rpcError{Code: codeInvalidParams, Message: "unknown resource: " + params.URI})
 		return
@@ -504,6 +552,16 @@ func (s *Server) handleResourcesRead(ctx context.Context, w io.Writer, writeMu *
 			"text":     text,
 		}},
 	}, nil)
+}
+
+func (s *Server) templateDescriptors() []map[string]any {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]map[string]any, 0, len(s.templates))
+	for _, t := range s.templates {
+		out = append(out, map[string]any{"uriTemplate": t.URITemplate, "name": t.Name, "description": t.Description, "mimeType": t.MimeType})
+	}
+	return out
 }
 
 func (s *Server) resourceDescriptors() []map[string]any {

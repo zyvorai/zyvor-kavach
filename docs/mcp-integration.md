@@ -51,7 +51,7 @@ HTTP calls have a 30 second timeout. The server speaks MCP over stdio only; ther
 
 ## How many tools
 
-Measured at this commit with `tools/list`: **432 tools in the default read-only mode, 507 with
+Measured at this commit with `tools/list`: **437 tools in the default read-only mode, 512 with
 `KAVACH_MCP_ALLOW_MUTATIONS=true`**. Names are mostly `kavach_<area>_<thing>`, but several families use a bare prefix
 (`fleet_*`, `ml_*`, `vulns_*`, `inspect_*`, `syslog_*`, `detections_scheduled_*`, `exceptions_*`, `reports_scheduled_*`,
 `tuning_*`, `digest_*`, `global_search`, `export_*`). Use your client's tool list rather than guessing names. The counts
@@ -59,7 +59,7 @@ change as tools are added; [cli-reference.md](cli-reference.md) shows how to re-
 
 ## Toolsets and tool search
 
-A client that is handed 432 tool definitions spends most of its context on them. `KAVACH_MCP_TOOLSETS` limits what
+A client that is handed 437 tool definitions spends most of its context on them. `KAVACH_MCP_TOOLSETS` limits what
 `tools/list` advertises; the default `all` keeps today's behaviour. Every tool belongs to one toolset, chosen from the
 first word of its name (`toolsetFor` in `cmd/kavach-mcp/toolsets.go`; a test fails if a new tool fits none):
 
@@ -105,7 +105,8 @@ for all because no tool reaches outside the controller. They are hints for the c
   `digest_set|send_now`, `fleet_slo_set`, `feedback_record`, `canary_create|delete`, `case_*` write tools, `hunt_run`,
   `hunt_schedule_add|remove`, `kavach_agents_enroll|revoke`, `kavach_rtr_open|execute` (allowlisted read-only diagnostics),
   `kavach_containment_request` (request ledger only).
-- **Not available over MCP at this commit:** the software-exposure routes (`/v1/exposure/*`), cloud audit ingest and sources, and
+- **Exposure and cloud audit, read side:** `kavach_exposure_sboms`, `kavach_exposure_sbom`, `kavach_exposure_report`, `kavach_exposure_advisories` and `kavach_cloud_audit_sources` (all `GET`, toolset `posture`).
+- **Not available over MCP at this commit:** SBOM and advisory import, cloud audit ingest (they need the admin token and carry large bodies) and
   the URL/e-mail inspector endpoints. Use HTTP or `kavachctl` for those ([exposure.md](exposure.md),
   [cloud-audit.md](cloud-audit.md), [url-email-inspection.md](url-email-inspection.md)).
 
@@ -136,7 +137,8 @@ token for writes) and observation-only rules.
 ## Prompts & resources
 
 Prompts: `kavach_triage`, `kavach_hunt`, `kavach_incident_report`, `kavach_host_risk_briefing`, `kavach_shift_handoff` (`hours`), `kavach_compliance_gap_review` (`framework`), `kavach_xdr`.  
-Resources: `kavach://summary`, `kavach://ai/briefing`, `kavach://ai/capabilities`, `kavach://modules`.
+Resources: `kavach://summary`, `kavach://ai/briefing`, `kavach://ai/capabilities`, `kavach://modules`.  
+Resource templates (`resources/templates/list`): `kavach://host/{host}` (the host's findings and its last 24 hours of storyline; if the storyline cannot be read the document says so in `storyline_error` instead of failing) and `kavach://finding/{id}` (one finding, read by listing findings, so it is only as complete as `GET /v1/findings`). A value with a slash or an empty value is an unknown resource.
 
 ## Safety
 
