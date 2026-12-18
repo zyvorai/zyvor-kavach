@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+# UNVERIFIED: written for review; not loaded by systemd or checked with systemd-analyze.
+[Unit]
+Description=Kavach server (observation-only EDR controller)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kavach
+Group=kavach
+EnvironmentFile=/etc/kavach/server.env
+ExecStart=/usr/local/bin/kavach -mode server -listen 0.0.0.0:8099 \
+  -state /var/lib/kavach/findings.jsonl -credentials /var/lib/kavach/agents.json \
+  -tls-cert /etc/kavach/tls/tls.crt -tls-key /etc/kavach/tls/tls.key
+Restart=on-failure
+RestartSec=5
+# The server drains for about 12 s on SIGTERM.
+TimeoutStopSec=20
+StateDirectory=kavach
+StateDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

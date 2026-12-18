@@ -1,0 +1,25 @@
+# Quadlet unit for the agent (Podman 4.5+). UNVERIFIED: not run through the Quadlet generator.
+# Needs ROOTFUL Podman (/etc/containers/systemd/) to see host processes: --pid=host in a rootless
+# container only shows that user's processes. /proc poll only; the image has no eBPF.
+[Unit]
+Description=Kavach agent
+After=network-online.target
+
+[Container]
+Image=localhost/kavach:local
+ContainerName=kavach-agent
+Secret=kavach-token,type=env,target=KAVACH_TOKEN
+PodmanArgs=--pid=host
+Exec=-mode agent -url https://edr.internal.example:8099 -queue /app/data/outbox -ca /run/tls/ca.pem
+Entrypoint=/usr/local/bin/kavach
+Volume=kavach-agent.volume:/app/data
+Volume=/etc/kavach/ca.pem:/run/tls/ca.pem:ro
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

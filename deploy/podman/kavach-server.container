@@ -1,0 +1,26 @@
+# Quadlet unit (Podman 4.5+). UNVERIFIED: not run through the Quadlet generator.
+# Rootless: ~/.config/containers/systemd/   Rootful: /etc/containers/systemd/
+# Then: systemctl --user daemon-reload && systemctl --user start kavach-server
+# Token as a podman secret, never in the file:  openssl rand -hex 32 | podman secret create kavach-token -
+# TLS files go in /etc/kavach/tls (tls.crt, tls.key) and must be readable by the container user.
+[Unit]
+Description=Kavach server
+After=network-online.target
+
+[Container]
+Image=localhost/kavach:local
+ContainerName=kavach-server
+Secret=kavach-token,type=env,target=KAVACH_TOKEN
+PublishPort=8099:8099
+Volume=kavach-state.volume:/app/data
+Volume=/etc/kavach/tls:/run/tls:ro
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
