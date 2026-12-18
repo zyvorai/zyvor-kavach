@@ -374,9 +374,9 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 		c := IncCase{ID: newWSID("case-"), Title: in.Title, Severity: in.Severity, Status: "open",
 			Assignee: cleanText(in.Assignee, false), IncidentID: in.IncidentID, Notes: cleanText(in.Notes, true),
 			FindingIDs: in.FindingIDs, Tags: cleanTags(in.Tags), CreatedAt: now, UpdatedAt: now}
-		c.addTimeline(wsActor(admin), "created", c.Title)
+		c.addTimeline(wsActorR(r, admin), "created", c.Title)
 		for _, id := range c.FindingIDs {
-			c.addTimeline(wsActor(admin), "finding_linked", id)
+			c.addTimeline(wsActorR(r, admin), "finding_linked", id)
 		}
 		m.mu.Lock()
 		if len(m.cases) >= maxCases {
@@ -392,7 +392,7 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 			http.Error(w, "persist failed", 500)
 			return
 		}
-		m.journal(wsActor(admin), "case.create", c.ID+" "+c.Title)
+		m.journal(wsActorR(r, admin), "case.create", c.ID+" "+c.Title)
 		wsJSON(w, 201, v)
 	})
 
@@ -445,7 +445,7 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 		}
 		c := m.cases[i]
 		c.Timeline = append([]TimelineEntry{}, c.Timeline...)
-		actor, now := wsActor(admin), time.Now().UTC()
+		actor, now := wsActorR(r, admin), time.Now().UTC()
 		if in.Status != nil && *in.Status != c.Status {
 			if *in.Status == "closed" {
 				res := ""
@@ -528,7 +528,7 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 		}
 		author := cleanText(in.Author, false)
 		if author == "" {
-			author = wsActor(admin)
+			author = wsActorR(r, admin)
 		}
 		m.mu.Lock()
 		i := m.find(r.PathValue("id"))
@@ -550,7 +550,7 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 			http.Error(w, "persist failed", 500)
 			return
 		}
-		m.journal(wsActor(admin), "case.comment", c.ID+" "+cm.ID)
+		m.journal(wsActorR(r, admin), "case.comment", c.ID+" "+cm.ID)
 		wsJSON(w, 201, cm)
 	})
 

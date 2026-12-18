@@ -305,7 +305,7 @@ func RegisterQueryLibrary(mux *http.ServeMux, token string, ws *Workspace) {
 			return
 		}
 		scope, query := librarySaveForm(e)
-		in := SavedSearch{ID: newWSID("ss-"), Name: cleanText(e.Name, false), Scope: scope, Query: cleanText(query, false), Author: wsActor(admin), Created: time.Now().UTC()}
+		in := SavedSearch{ID: newWSID("ss-"), Name: cleanText(e.Name, false), Scope: scope, Query: cleanText(query, false), Author: wsActorR(r, admin), Created: time.Now().UTC()}
 		ws.mu.Lock()
 		defer ws.mu.Unlock()
 		if len(ws.data.Searches) >= maxSavedSearches {

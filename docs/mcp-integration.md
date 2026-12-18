@@ -28,7 +28,7 @@ Stdout is JSON-RPC only; diagnostics go to stderr (a start line `kavach-mcp 0.1.
 | `KAVACH_MCP_TLS_INSECURE` or `KAVACH_TLS_INSECURE` | `true` skips certificate verification. Unlike `kavachctl`, there is no automatic skip on loopback |
 | `KAVACH_MCP_TOOLSETS` | Which toolsets `tools/list` advertises: `all` (default, everything), `core`, or a comma list such as `triage,hunt`. See [Toolsets](#toolsets-and-tool-search) |
 | `KAVACH_MCP_ALLOW_MUTATIONS` | `true` registers the mutating tools (below); anything else keeps the server read-only |
-| `KAVACH_MCP_ACTOR` | Read into the client (default `kavach-mcp`); no code path that sends it as a header was found, so do not rely on it for attribution |
+| `KAVACH_MCP_ACTOR` | A label for this MCP client (default `kavach-mcp`), sent on every request as `X-Kavach-Actor`. The controller records it next to who authenticated, for example `admin-token via claude-desktop` in the journal and in the author of cases, notes and saved searches. It is a label the caller chooses, not proof of who it is: it never replaces the authenticated identity, and a value that is not 1-64 of letters, digits and `. _ @ : + -` is ignored |
 
 HTTP calls have a 30 second timeout. The server speaks MCP over stdio only; there is no network listener.
 

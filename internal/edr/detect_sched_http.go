@@ -89,7 +89,7 @@ func (in detInput) apply(d *SchedDetection) {
 func (s *schedService) routes(mux *http.ServeMux, token string) {
 	adminOrSession := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		admin, ok := requireAdminOrSession(w, r, token)
-		return wsActor(admin), ok
+		return wsActorR(r, admin), ok
 	}
 	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
 		r.Body = http.MaxBytesReader(w, r.Body, 32768)

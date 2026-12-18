@@ -160,10 +160,10 @@ func registerChains(mux *http.ServeMux, token string, store *Store, st *ctState)
 		note := fmt.Sprintf("Timeline: %s to %s, %d findings on %s. Tactics: %s.",
 			chain.First.Format("2006-01-02 15:04:05Z"), chain.Last.Format("2006-01-02 15:04:05Z"), chain.Size,
 			strings.Join(chain.Hosts, ","), strings.Join(chain.Tactics, " > "))
-		internalCall(mux, r, "POST", "/v1/cases/"+c.ID+"/comments", map[string]any{"text": note, "author": wsActor(admin)})
+		internalCall(mux, r, "POST", "/v1/cases/"+c.ID+"/comments", map[string]any{"text": note, "author": wsActorR(r, admin)})
 		st.mu.Lock()
 		st.d.ChainCases[id] = c.ID
-		st.journalLocked(wsActor(admin), "chain.case_create", id+" -> "+c.ID)
+		st.journalLocked(wsActorR(r, admin), "chain.case_create", id+" -> "+c.ID)
 		err := st.saveLocked()
 		st.mu.Unlock()
 		if err != nil {
