@@ -17,7 +17,7 @@ struct {
 } lost_events SEC(".maps");
 
 SEC("tp_btf/sched_process_exec")
-int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, pid_t old_pid, struct linux_binprm *bprm)
+int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, int old_pid, struct linux_binprm *bprm)
 {
 	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
 	if (!e) {
@@ -35,8 +35,12 @@ int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, pid_t old_pid, st
 	e->gid = bpf_get_current_uid_gid() >> 32;
 	e->cgroup_id = bpf_get_current_cgroup_id();
 	bpf_core_read_str(&e->comm, sizeof(e->comm), &p->comm);
-	if (bprm)
-		bpf_core_read_str(&e->path, sizeof(e->path), &bprm->filename);
+	if (bprm) {
+		/* filename is a pointer: read the pointer, then the string it points to */
+		const char *fn = BPF_CORE_READ(bprm, filename);
+		if (fn)
+			bpf_core_read_str(&e->path, sizeof(e->path), fn);
+	}
 	bpf_ringbuf_submit(e, 0);
 	return 0;
 }
