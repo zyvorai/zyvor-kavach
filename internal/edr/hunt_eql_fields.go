@@ -15,7 +15,7 @@ const (
 )
 
 // SeqCategories is the ordered list of event categories.
-var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit"}
+var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit", "ai_agent"}
 
 // SeqField describes one queryable field.
 type SeqField struct {
@@ -113,6 +113,13 @@ var seqCatalogue = []seqCatalog{
 		{Name: "command", Type: ftString, Optional: true},
 		{Name: "observed_ms", Type: ftInt, Optional: true, Note: "how long the process was seen running: a lower bound on its life"},
 	}, []SeqAbsent{{"exit_code", "a poll sees that a process is gone, not how it ended"}}},
+	{"ai_agent", "telemetry ring (type ai_agent)", []SeqField{
+		seqHost, seqPIDOpt, {Name: "user", Type: ftString, Optional: true},
+		{Name: "guid", Type: ftString, Optional: true}, {Name: "executable", Type: ftString, Optional: true},
+		{Name: "command", Type: ftString, Optional: true},
+		{Name: "key", Type: ftString, Note: "product or protocol the agent classified the process as, e.g. claude-code, mcp"},
+		{Name: "kind", Type: ftString, Note: "mcp_server|coding_agent|model_server"},
+	}, []SeqAbsent{{"config_path", "no agent config file is read or hashed"}, {"tools", "what an MCP server offers is not observed"}}},
 }
 
 func seqLookupCat(cat string) (*seqCatalog, bool) {

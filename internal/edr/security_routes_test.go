@@ -36,6 +36,7 @@ var ingestRoutes = map[string]string{
 	"POST /v1/events/auth":         "agent telemetry; host credential or admin",
 	"POST /v1/events/module":       "agent telemetry; host credential or admin",
 	"POST /v1/events/process_exit": "agent telemetry; host credential or admin",
+	"POST /v1/events/ai_agent":     "agent telemetry; host credential or admin",
 	"POST /v1/agents/heartbeat":    "agent liveness; host credential only",
 }
 
@@ -117,6 +118,7 @@ func TestIngestRoutesRejectUnauthenticated(t *testing.T) {
 		"POST /v1/events/auth":         `{"host":"h1","time":"` + now + `","method":"ssh","outcome":"failure","user":"u"}`,
 		"POST /v1/events/module":       `{"host":"h1","time":"` + now + `","module_path":"/lib/x.so","kind":"so"}`,
 		"POST /v1/events/process_exit": `{"host":"h1","time":"` + now + `","pid":5}`,
+		"POST /v1/events/ai_agent":     `{"host":"h1","time":"` + now + `","pid":5,"key":"mcp","kind":"mcp_server"}`,
 		"POST /v1/agents/heartbeat":    `{"host":"h1","sensor":"s","queued":0}`,
 	}
 	for r := range ingestRoutes {

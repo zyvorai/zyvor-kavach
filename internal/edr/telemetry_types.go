@@ -29,7 +29,7 @@ const (
 )
 
 // TelemetryTypes lists the supported event types.
-var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit"}
+var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent"}
 
 // TelemetryEvent is the union wire shape; per-type validation decides which fields apply.
 type TelemetryEvent struct {
@@ -72,6 +72,8 @@ var telemetryEnums = map[string]map[string][]string{
 	"module": {"kind": {"dll", "so", "kext", "driver"}},
 	// process_exit has no enumerated field.
 	"process_exit": {},
+	// ai_agent: what the process is (see agent_ai.go); key names the product or protocol.
+	"ai_agent": {"kind": {"mcp_server", "coding_agent", "model_server"}},
 }
 
 func inList(v string, l []string) bool {
@@ -163,6 +165,13 @@ func (e *TelemetryEvent) Validate(typ string) error {
 		}
 		if e.ObservedMS < 0 {
 			return fmt.Errorf("invalid observed_ms")
+		}
+	case "ai_agent":
+		if e.PID <= 0 {
+			return fmt.Errorf("pid required")
+		}
+		if e.Key == "" {
+			return fmt.Errorf("key required")
 		}
 	}
 	e.Time = e.Time.UTC()
@@ -339,6 +348,12 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		if e.ObservedMS > 0 {
 			m["observed_ms"] = strconv.FormatInt(e.ObservedMS, 10)
 		}
+	case "ai_agent":
+		put("guid", e.GUID)
+		put("executable", e.Executable)
+		put("command", e.Command)
+		put("key", e.Key)
+		put("kind", e.Kind)
 	}
 	return m
 }

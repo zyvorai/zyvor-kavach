@@ -42,8 +42,8 @@ var (
 	// Evaluated on the live path: process, network, file, plus the telemetry types (registry, dns,
 	// auth, module), which are evaluated after their POST /v1/events/{type} handler accepts them.
 	// pending_telemetry stays in the schema for compatibility and is false for every known type.
-	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true}
-	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true}
+	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true}
+	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true}
 	contentOps       = map[string]string{"equals": "equals", "contains": "contains", "regex": "regex", "prefix": "startswith", "suffix": "endswith", "in": "in"}
 )
 
@@ -121,6 +121,7 @@ var contentTelemetryRuleFields = map[string][]string{
 	"auth":         {"user", "pid", "source_ip", "method", "outcome"},
 	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
 	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms"},
+	"ai_agent":     {"user", "pid", "guid", "executable", "command", "key", "agent_kind"},
 	// network: only events from the host agent carry these (see networkRuleAttrs).
 	"network": {"pid", "proto", "state", "direction", "src_ip", "src_port", "dst_ip", "dst_port", "guid"},
 }
@@ -507,7 +508,11 @@ func contentTelemetryEvent(typ string, e TelemetryEvent) LabEvent {
 		switch k {
 		case "type", "host", "time":
 		case "kind":
-			attrs["module_kind"] = v
+			if typ == "ai_agent" {
+				attrs["agent_kind"] = v
+			} else {
+				attrs["module_kind"] = v
+			}
 		default:
 			attrs[k] = v
 		}
@@ -518,7 +523,7 @@ func contentTelemetryEvent(typ string, e TelemetryEvent) LabEvent {
 		ev.Path = e.Key
 	case "module":
 		ev.Path = e.ModulePath
-	case "process_exit":
+	case "process_exit", "ai_agent":
 		ev.Path = e.Executable
 	case "dns":
 		ev.Destination = e.Query
@@ -545,6 +550,8 @@ func telemetrySummary(typ string, e TelemetryEvent) string {
 		s = fmt.Sprintf("load %s %s signed=%t", e.Kind, e.ModulePath, e.Signed)
 	case "process_exit":
 		s = fmt.Sprintf("exit pid=%d %s", e.PID, e.Executable)
+	case "ai_agent":
+		s = fmt.Sprintf("ai agent %s (%s) pid=%d %s", e.Key, e.Kind, e.PID, e.Executable)
 	}
 	return labTruncate(s, 512)
 }

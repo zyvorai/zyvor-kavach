@@ -33,6 +33,7 @@ func main() {
 	period := flag.Duration("interval", 3*time.Second, "process polling interval")
 	reportExits := flag.Bool("report-exits", false, "agent: report processes that have ended (process_exit events; needs a server that knows the type)")
 	reportModules := flag.Bool("report-modules", false, "agent: report libraries mapped from outside the system library directories (module events; run as root to see other users' processes)")
+	reportAI := flag.Bool("report-ai-agents", false, "agent: report running AI coding agents, MCP servers and local model servers, by name shape only (ai_agent events; needs a server that knows the type)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
 	flag.Parse()
 	token := os.Getenv("KAVACH_TOKEN")
@@ -117,7 +118,7 @@ func main() {
 			log.Fatal(err)
 		}
 		scanner := edr.NewScanner("/proc", host)
-		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns})
+		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
 		if err := edr.RunAgentWithOptions(ctx, scanner, *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot); err != nil {
 			log.Fatal(err)
 		}

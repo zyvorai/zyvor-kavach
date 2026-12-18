@@ -99,6 +99,25 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 			mods = mods[n:]
 		}
 	}
+	if opts.AIAgents {
+		s.mu.Lock()
+		held := s.pendingAgents
+		s.pendingAgents = nil
+		s.mu.Unlock()
+		found := append(held, s.ScanAIAgents(now)...)
+		for len(found) > 0 {
+			n := min(len(found), telemetryBatchMax)
+			if e := postSignal(ctx, client, endpoint+"/v1/events/ai_agent", token, found[:n]); e != nil {
+				s.mu.Lock()
+				s.pendingAgents = capPending(append(found, s.pendingAgents...))
+				s.mu.Unlock()
+				note(e)
+				break
+			}
+			sent += n
+			found = found[n:]
+		}
+	}
 	if opts.Connections {
 		s.mu.Lock()
 		held := s.pendingConns
@@ -128,7 +147,7 @@ func (l *signalLogger) report(err error) {
 		msg = err.Error()
 	}
 	if msg != "" && msg != l.last {
-		log.Printf("agent: could not send process-exit, module or connection events (kept and retried; a server older than this agent does not know process-exit): %s", msg)
+		log.Printf("agent: could not send process-exit, module, connection or ai-agent events (kept and retried; a server older than this agent does not know the type): %s", msg)
 	}
 	if msg == "" && l.last != "" {
 		log.Printf("agent: sending process-exit, module and connection events again")

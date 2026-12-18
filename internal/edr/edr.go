@@ -65,10 +65,12 @@ type Scanner struct {
 	pendingExits []TelemetryEvent
 	mods         map[string]map[string]struct{}
 	conns        map[string]struct{}
+	agents       map[string]struct{}
 	signals      SignalOptions
 	// Not yet delivered (see agent_signals_send.go).
 	pendingModules []TelemetryEvent
 	pendingConns   []NetworkEvent
+	pendingAgents  []TelemetryEvent
 }
 
 func NewScanner(root, host string) *Scanner {
