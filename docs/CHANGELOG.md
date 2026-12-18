@@ -6,7 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
-Nothing yet.
+- **MCP: `ping` is answered, and an unreadable resource is a protocol error.** `kavach-mcp` returned "method not found" for the spec's `ping`; it now returns an empty result. `resources/read` on a finding or host that does not exist returned a tool-style `{content,isError}` result; it now returns JSON-RPC error -32002. Found by driving the real binaries over stdio and over HTTPS with a real MCP SDK client (437 tools read-only, 512 with mutations; the HTTP refusals for a missing or wrong token, a bad Host or Origin, an oversize body and a non-loopback bind without a certificate behaved as documented). Not fixed: the `kavach_triage` prompt keeps a literal `{{focus}}` placeholder it cannot fill, and 11 tools that change nothing lack the read-only hint.
 
 ## v0.3.0 (2026-12-18)
 
