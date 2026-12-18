@@ -15,6 +15,11 @@ spec:
       labels: {app: kavach-agent}
     spec:
       hostPID: true
+      # The agent names its host with os.Hostname(). In a plain pod that is the pod name (it changes on every
+      # restart and fills the fleet view with stale hosts); a host-network pod reports the node name. Cluster DNS
+      # still resolves with ClusterFirstWithHostNet.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false
       tolerations: [{operator: Exists}]
       containers:
@@ -29,9 +34,15 @@ spec:
         - {name: outbox, mountPath: /var/lib/kavach/outbox}
         - {name: ca, mountPath: /run/tls, readOnly: true}
         securityContext:
+          # Root plus exactly the two capabilities the /proc poll needs. As the image user with no capabilities the
+          # agent reads only its own processes (measured on a real host: 1 of 364 exe links). The AppArmor profile is
+          # Unconfined because the runtime default blocks reading other processes' /proc/<pid>/exe even with those
+          # capabilities (measured: 1 of 371 readable with it, 168 without).
+          runAsUser: 0
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
-          capabilities: {drop: ["ALL"]}
+          capabilities: {drop: ["ALL"], add: ["DAC_READ_SEARCH", "SYS_PTRACE"]}
+          appArmorProfile: {type: Unconfined}
         resources:
           requests: {cpu: 50m, memory: 64Mi}
           limits: {cpu: 500m, memory: 256Mi}
