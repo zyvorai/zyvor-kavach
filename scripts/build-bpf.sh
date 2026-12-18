@@ -13,18 +13,35 @@ case "$(uname -m)" in
   aarch64|arm64) ARCH_DEFINE="-D__TARGET_ARCH_arm64" ;;
 esac
 
+# Debian/Ubuntu keep the asm/ headers in a per-architecture directory; extra flags go in KAVACH_BPF_CFLAGS.
+MULTIARCH="/usr/include/$(uname -m)-linux-gnu"
+EXTRA=()
+[ -d "$MULTIARCH" ] && EXTRA+=("-I$MULTIARCH")
+
+FAILED=()
 build_one() {
   local src="$1"
   local base
   base="$(basename "$src" .bpf.c)"
   local out="$OUT_DIR/${base}.o"
-  clang -O2 -g -target bpf $ARCH_DEFINE -I"$ROOT/bpf" -c "$src" -o "$out"
-  echo "wrote $out"
+  # One program that does not build must not hide the others (kavach_process.o is what -ebpf-exits needs).
+  # shellcheck disable=SC2086
+  if clang -O2 -g -target bpf $ARCH_DEFINE -I"$ROOT/bpf" "${EXTRA[@]}" ${KAVACH_BPF_CFLAGS:-} -c "$src" -o "$out" 2>"$out.err"; then
+    rm -f "$out.err"
+    echo "wrote $out"
+  else
+    echo "FAILED $base: $(grep -m1 error "$out.err")" >&2
+    rm -f "$out" "$out.err"
+    FAILED+=("$base")
+  fi
 }
 
 for src in "$ROOT"/bpf/kavach_*.bpf.c; do
   build_one "$src"
 done
+if [ "${#FAILED[@]}" -gt 0 ]; then
+  echo "did not build: ${FAILED[*]}" >&2
+fi
 
 cat <<EOF
 Pin examples (observe-only — never enforce):
@@ -32,3 +49,4 @@ Pin examples (observe-only — never enforce):
   sudo bpftool prog loadall $OUT_DIR/kavach_exec.o /sys/fs/bpf/kavach/exec
   sudo bpftool map pin name events /sys/fs/bpf/kavach/events
 EOF
+[ "${#FAILED[@]}" -eq 0 ]
