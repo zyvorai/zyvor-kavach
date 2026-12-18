@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -119,6 +120,12 @@ func main() {
 		}
 		scanner := edr.NewScanner("/proc", host)
 		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
+		if *reportExits || *reportModules || *reportConns || *reportAI {
+			// Undelivered signals survive a restart of the agent; they sit next to the durable event queue.
+			if err := scanner.SetSpool(filepath.Join(*queue, "signals")); err != nil {
+				log.Printf("agent: signal spool unavailable, undelivered signals will not survive a restart: %v", err)
+			}
+		}
 		if err := edr.RunAgentWithOptions(ctx, scanner, *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot); err != nil {
 			log.Fatal(err)
 		}

@@ -71,6 +71,8 @@ type Scanner struct {
 	pendingModules []TelemetryEvent
 	pendingConns   []NetworkEvent
 	pendingAgents  []TelemetryEvent
+	spoolDir       string // see agent_spool.go
+	spoolSig       string
 }
 
 func NewScanner(root, host string) *Scanner {
