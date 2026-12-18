@@ -33,6 +33,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [observability.md](observability.md) | Probes, Prometheus metrics, ATT&CK, compliance score, SLOs, alerts, governance |
 | [posture-reports.md](posture-reports.md) | Posture trend, executive digest, auditor bundle |
 | [persistence-files.md](persistence-files.md) | Every on-disk state file, reset and backup |
+| [operations.md](operations.md) | Upgrade, rollback, outage behaviour and uninstall |
 | [deploy-remote.md](deploy-remote.md) | Lab / Kubernetes deploy and the gated deploy flow |
 | [run-modes.md](run-modes.md) | systemd, Docker, Podman and Kubernetes run modes |
 | [setura-gateway.md](setura-gateway.md) | Gateway API front door |
