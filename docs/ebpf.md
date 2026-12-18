@@ -50,6 +50,12 @@ surface was not security reviewed ([security-review.md](security-review.md)).
 
 ---
 
+## Process exits with exit codes (agent, opt-in)
+
+`kavach -mode agent -ebpf-exits` loads `kavach_process.o`, attaches only its `sched_process_exit` program (the fork program in the same object is not loaded) and reads the `events` ring buffer. Each exit becomes a `process_exit` event with `source: ebpf` and either an `exit_code` or the `signal` that ended the process; a process the poller was watching keeps its guid, program and command line, and one that lived and died between two polls is reported with only its pid, user and 15-character command name. It is compiled only with `-tags kavachbpf` (`go build -tags kavachbpf ./cmd/kavach`, which pulls in `github.com/cilium/ebpf`; a default build has no third-party code and answers that the sensor is not available). It needs root or CAP_BPF and CAP_PERFMON, kernel BTF, and the object from `scripts/build-bpf.sh` in `KAVACH_BPF_OBJ`, `bpf/` or `/usr/lib/kavach/bpf`. If anything fails the agent logs why and keeps polling.
+
+State of this: the record decoding, the wait-status decoding, the join with the poller and the struct layout against `bpf/kavach_common.h` are unit tested. The C program and the loader were **not** compiled into an object or run on a kernel when this was written (no compiler or kernel for that was available), so two things are unchecked: that the program verifies and attaches, and the assumption that the kernel has already counted an exiting thread out of `signal->live` when `sched_process_exit` fires (the program reports an exit only for the last thread, `last` in the record). A pid is reported once per process, but a main thread that exits while other threads run is not an exit.
+
 ## HTTP API
 
 ```text

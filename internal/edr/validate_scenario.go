@@ -145,7 +145,7 @@ func init() {
 	valStepFields["dns"] = []string{"query", "qtype", "answers", "resolver", "user"}
 	valStepFields["auth"] = []string{"user", "source_ip", "method", "outcome"}
 	valStepFields["module"] = []string{"module_path", "hash", "signed", "signer", "module_kind", "user"}
-	valStepFields["process_exit"] = []string{"guid", "executable", "command", "observed_ms", "user"}
+	valStepFields["process_exit"] = []string{"guid", "executable", "command", "observed_ms", "exit_code", "signal", "source", "user"}
 	valStepFields["ai_agent"] = []string{"guid", "executable", "command", "key", "agent_kind", "user"}
 }
 

@@ -84,7 +84,7 @@ CONTAIN / KILL / ISOLATE / DROP  ✗
 | `-queue` | `./data/outbox` | agent | Durable event queue directory (limit 10,000 queued events; when full the agent refuses to drop silently and returns an error) |
 | `-ca`, `-agent-cert`, `-agent-key` | empty | agent | Trusted CA and client certificate pair |
 | `-watch-files` | empty | agent | Opt-in file metadata watch root (otherwise `/etc` metadata is observed) |
-| `-report-exits`, `-report-modules`, `-report-connections`, `-report-ai-agents` | off | agent | Opt-in `/proc` signals: process exits, unusual mapped libraries, connections with the five-tuple, running AI agents, MCP servers and model servers by name shape (see `telemetry-types.md`) |
+| `-report-exits`, `-report-modules`, `-report-connections`, `-report-ai-agents`, `-ebpf-exits` | off | agent | Opt-in `/proc` signals: process exits, unusual mapped libraries, connections with the five-tuple, running AI agents, MCP servers and model servers by name shape, process exits with exit codes from the kernel (see `telemetry-types.md`, `ebpf.md`) |
 | `-interval` | `3s` | agent | Process polling interval (minimum 1 s); heartbeat every 30 s |
 
 The token comes from `KAVACH_TOKEN` (legacy alias `ZYVOR_EDR_TOKEN`): at least 8 characters or the process exits, with a warning under 16.

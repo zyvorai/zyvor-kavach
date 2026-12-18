@@ -249,7 +249,20 @@ func BuildProcStory(host string, pid int, want string, sn provSnapshot, tel map[
 		if e.ObservedMS > 0 {
 			attrs["observed_for"] = (time.Duration(e.ObservedMS) * time.Millisecond).String()
 		}
-		add(ProcStoryEntry{Time: e.Time, Kind: "exit", Title: "No longer running", Detail: "The exit code is not known: a poll sees that the process is gone, not how it ended.", Attrs: attrs})
+		title, detail := "No longer running", "The exit code is not known: a poll sees that the process is gone, not how it ended."
+		if e.Source == "ebpf" {
+			title, detail = "Exited", "Reported by the kernel sensor."
+			attrs["source"] = "ebpf"
+			switch {
+			case e.Signal > 0:
+				title = fmt.Sprintf("Killed by signal %d", e.Signal)
+				attrs["signal"] = strconv.Itoa(e.Signal)
+			case e.ExitCode != nil:
+				title = fmt.Sprintf("Exited with code %d", *e.ExitCode)
+				attrs["exit_code"] = strconv.Itoa(*e.ExitCode)
+			}
+		}
+		add(ProcStoryEntry{Time: e.Time, Kind: "exit", Title: title, Detail: detail, Attrs: attrs})
 	}
 
 	for _, f := range sn.findings {

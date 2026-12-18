@@ -120,7 +120,7 @@ var contentTelemetryRuleFields = map[string][]string{
 	"dns":          {"user", "pid", "query", "qtype", "answers", "resolver"},
 	"auth":         {"user", "pid", "source_ip", "method", "outcome"},
 	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
-	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms"},
+	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms", "exit_code", "signal", "source"},
 	"ai_agent":     {"user", "pid", "guid", "executable", "command", "key", "agent_kind"},
 	// network: only events from the host agent carry these (see networkRuleAttrs).
 	"network": {"pid", "proto", "state", "direction", "src_ip", "src_port", "dst_ip", "dst_port", "guid"},

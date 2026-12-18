@@ -35,7 +35,12 @@ int BPF_PROG(kavach_sched_process_exit, struct task_struct *p)
 	__builtin_memset(e, 0, sizeof(*e));
 	e->type = KAVACH_EVT_EXIT;
 	e->pid = BPF_CORE_READ(p, tgid);
+	e->tid = BPF_CORE_READ(p, pid);
 	e->ppid = BPF_CORE_READ(p, real_parent, tgid);
+	/* This fires once per thread. The process has ended when its last thread goes: the kernel has already counted
+	   this thread out of signal->live by now. The agent only reports events with last set. Not yet checked on a
+	   live kernel (see docs/ebpf.md). */
+	e->last = BPF_CORE_READ(p, signal, live.counter) == 0;
 	e->uid = bpf_get_current_uid_gid();
 	e->ret = BPF_CORE_READ(p, exit_code);
 	bpf_core_read_str(&e->comm, sizeof(e->comm), &p->comm);

@@ -60,6 +60,12 @@ type TelemetryEvent struct {
 	Executable string `json:"executable,omitempty"`
 	Command    string `json:"command,omitempty"`
 	ObservedMS int64  `json:"observed_ms,omitempty"`
+	// process_exit from the kernel (Source "ebpf"): how the process ended. ExitCode is a pointer so that an exit
+	// code of 0 is told apart from not known; Signal is the signal that killed it (0 if none, and then ExitCode
+	// is the code it exited with). Both are absent on events from polling.
+	ExitCode *int   `json:"exit_code,omitempty"`
+	Signal   int    `json:"signal,omitempty"`
+	Source   string `json:"source,omitempty"` // "proc" or "ebpf"; empty on events from before this field
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -165,6 +171,15 @@ func (e *TelemetryEvent) Validate(typ string) error {
 		}
 		if e.ObservedMS < 0 {
 			return fmt.Errorf("invalid observed_ms")
+		}
+		if e.ExitCode != nil && (*e.ExitCode < 0 || *e.ExitCode > 255) {
+			return fmt.Errorf("invalid exit_code")
+		}
+		if e.Signal < 0 || e.Signal > 64 {
+			return fmt.Errorf("invalid signal")
+		}
+		if e.Source != "" && e.Source != "proc" && e.Source != "ebpf" {
+			return fmt.Errorf("invalid source")
 		}
 	case "ai_agent":
 		if e.PID <= 0 {
@@ -348,6 +363,13 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		if e.ObservedMS > 0 {
 			m["observed_ms"] = strconv.FormatInt(e.ObservedMS, 10)
 		}
+		if e.ExitCode != nil {
+			m["exit_code"] = strconv.Itoa(*e.ExitCode)
+		}
+		if e.Signal > 0 {
+			m["signal"] = strconv.Itoa(e.Signal)
+		}
+		put("source", e.Source)
 	case "ai_agent":
 		put("guid", e.GUID)
 		put("executable", e.Executable)

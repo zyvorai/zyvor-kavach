@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+
+//go:build linux && kavachbpf
+
+package edr
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/cilium/ebpf"
+	"github.com/cilium/ebpf/link"
+	"github.com/cilium/ebpf/ringbuf"
+	"github.com/cilium/ebpf/rlimit"
+)
+
+// KernelExitsAvailable is true in a build that can load the exit sensor.
+const KernelExitsAvailable = true
+
+const exitProgram = "kavach_sched_process_exit"
+
+// StartKernelExits loads bpf/kavach_process.o from objDir, attaches only its process-exit program (the fork
+// program in the same object is not loaded) and calls sink for every record the kernel writes. It needs root or
+// CAP_BPF and CAP_PERFMON and a kernel with BTF. The returned function detaches everything. The sensor only
+// observes: it never signals, blocks or changes a process. An error means no kernel exits are reported and the
+// caller keeps polling.
+func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)) (stop func(), err error) {
+	if binary.NativeEndian.Uint32([]byte{1, 0, 0, 0}) != 1 {
+		return nil, errors.New("the kernel sensor reads little-endian records; this host is big-endian")
+	}
+	if objDir == "" {
+		objDir = os.Getenv("KAVACH_BPF_OBJ")
+	}
+	var path string
+	for _, d := range []string{objDir, "bpf", "/usr/lib/kavach/bpf"} {
+		if d == "" {
+			continue
+		}
+		if p := filepath.Join(d, "kavach_process.o"); fileExists(p) {
+			path = p
+			break
+		}
+	}
+	if path == "" {
+		return nil, errors.New("kavach_process.o not found (build it with scripts/build-bpf.sh; searched KAVACH_BPF_OBJ, bpf/, /usr/lib/kavach/bpf)")
+	}
+	if err := rlimit.RemoveMemlock(); err != nil {
+		return nil, fmt.Errorf("raise the locked-memory limit: %w", err)
+	}
+	spec, err := ebpf.LoadCollectionSpec(path)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	if _, ok := spec.Programs[exitProgram]; !ok {
+		return nil, fmt.Errorf("%s has no %s program", path, exitProgram)
+	}
+	for name := range spec.Programs {
+		if name != exitProgram {
+			delete(spec.Programs, name)
+		}
+	}
+	coll, err := ebpf.NewCollection(spec)
+	if err != nil {
+		return nil, fmt.Errorf("load %s: %w", path, err)
+	}
+	l, err := link.AttachTracing(link.TracingOptions{Program: coll.Programs[exitProgram]})
+	if err != nil {
+		coll.Close()
+		return nil, fmt.Errorf("attach %s: %w", exitProgram, err)
+	}
+	rd, err := ringbuf.NewReader(coll.Maps["events"])
+	if err != nil {
+		l.Close()
+		coll.Close()
+		return nil, fmt.Errorf("open the events ring buffer: %w", err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			rec, err := rd.Read()
+			if err != nil {
+				if errors.Is(err, ringbuf.ErrClosed) {
+					return
+				}
+				log.Printf("agent: kernel exit sensor read: %v", err)
+				continue
+			}
+			ev, derr := DecodeKernelEvent(rec.RawSample)
+			if derr != nil {
+				continue
+			}
+			sink(ev)
+		}
+	}()
+	var stopped bool
+	stop = func() {
+		if stopped {
+			return
+		}
+		stopped = true
+		rd.Close() // ends the reader goroutine
+		<-done
+		l.Close()
+		coll.Close()
+	}
+	go func() { <-ctx.Done(); stop() }()
+	return stop, nil
+}

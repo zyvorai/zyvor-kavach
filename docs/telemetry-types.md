@@ -19,7 +19,7 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | dns | query, qtype, answers, resolver |
 | auth | user, source_ip, method (ssh\|sudo\|rdp\|console\|kerberos\|ntlm\|oauth), outcome (success\|failure) |
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
-| process_exit | guid, executable, command, observed_ms (how long the process was seen running) |
+| process_exit | guid, executable, command, observed_ms (how long the process was seen running), and from the kernel sensor only: exit_code (0-255; absent when not known, and 0 is a real code), signal (the signal that ended it, 1-64; then there is no exit_code), source (`proc` or `ebpf`) |
 | ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
 
 Required: registry key+operation; dns query; auth user+method+outcome; module
@@ -109,6 +109,7 @@ agent as root to see all of them; each is off by default.
 | flag | sends | what it is |
 |------|-------|-----------|
 | `-report-exits` | `process_exit` | A process the agent had seen is gone (a reused pid counts as the old process ending). |
+| `-ebpf-exits` | `process_exit` with `exit_code` or `signal`, `source: ebpf` | Takes exits from the kernel instead of the poll: how the process ended, and processes that lived less than a poll interval. Needs a binary built with `-tags kavachbpf` on Linux, root (or CAP_BPF and CAP_PERFMON), kernel BTF and `kavach_process.o` (see [ebpf.md](ebpf.md)). Implies `-report-exits`. If the sensor cannot load, the agent says so and keeps polling. |
 | `-report-modules` | `module` (kind `so`) | A library mapped executable from outside `/lib`, `/usr/lib` and the other system library directories, such as from `/tmp`, a home directory or a deleted file; its SHA-256 when readable. Each (process, path) once, at most 20 per process. |
 | `-report-connections` | `POST /v1/network-events` | TCP established or opening (SYN sent) and connected UDP sockets, with `proto`, `src_ip`, `src_port`, `dst_ip`, `dst_port`, `state` (established\|syn_sent\|connected), `direction` (inbound when the local port is one a process is listening on) and the process `guid`. Each connection once, again if it goes away and returns. |
 | `-report-ai-agents` | `ai_agent` | A running process that looks like an AI coding agent, an MCP server or a local model server, once per process. |
@@ -125,7 +126,7 @@ from `/tmp`, `/var/tmp` or `/dev/shm`, on one whose program file was deleted, an
 straight from a git or archive URL; an agent running a shell is deliberately not a rule, because coding agents do
 that all day.
 
-What polling cannot see: the **exit code**, how many bytes moved, a process or connection that opened and closed
+What polling cannot see (the kernel sensor above can see the first one and the short-lived processes): the **exit code**, how many bytes moved, a process or connection that opened and closed
 between two polls (`-interval`, 3 s by default), and which library a process loaded and then unmapped. `observed_ms`
 is a lower bound on a process's life. Connections are matched to processes through socket inodes in
 `/proc/<pid>/fd`, one network namespace read once through one of its processes. A kernel (eBPF) source would
