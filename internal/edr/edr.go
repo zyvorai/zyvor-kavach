@@ -534,6 +534,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterReportSched(mux, token, store, registry)
 	RegisterPrevalenceGraph(mux, token, store)
 	RegisterProvenance(mux, token, store)
+	registerAIInvestigate(mux, token, store)
 	RegisterIntelFeeds(mux, token, store)
 	alertDispatcher := RegisterAlerts(mux, token, store)
 	RegisterComplianceEvidence(mux, token, store, registry, incidents, alertDispatcher)

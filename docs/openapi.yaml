@@ -1306,6 +1306,23 @@ paths:
       summary: v1 ai guardian
       security: [{bearerAuth: []}]
       responses: {'200': {description: OK}}
+  /v1/ai/investigate:
+    post:
+      summary: "Evidence-bound investigation of one finding (reads only; one optional model call)"
+      security: [{bearerAuth: []}]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finding_id]
+              properties:
+                finding_id: {type: string}
+                model: {type: boolean, description: "false skips the model even when one is configured"}
+      responses:
+        "200": { description: "{investigation{evidence[], observations[], heuristic_score, model{used,status,verdict,claims[],dropped_claims,next_steps[]}, not_available[]}, method, limitations}" }
+        "400": { description: "finding_id is required" }
+        "404": { description: "finding not found" }
   /v1/ai/memory:
     get:
       summary: v1 ai memory

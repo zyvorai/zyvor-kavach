@@ -203,7 +203,7 @@ The authoritative list is [openapi.yaml](https://github.com/zyvorai/zyvor-kavach
 
 ## Operator surfaces and parity
 
-`kavachctl` and `kavach-mcp` wrap the same HTTP API. A test (`TestEveryGETRouteHasCLICommandOrExemption`) fails when a `GET` route has no `kavachctl` command and no documented exemption. At this commit `kavach-mcp` registers 432 tools in the default read-only mode and 506 with `KAVACH_MCP_ALLOW_MUTATIONS=true` (counted with `tools/list`; the number changes as tools are added). Mutating MCP tools only write Kavach's own ledgers; containment is never enforced. See [cli-reference.md](cli-reference.md) and [mcp-integration.md](mcp-integration.md).
+`kavachctl` and `kavach-mcp` wrap the same HTTP API. A test (`TestEveryGETRouteHasCLICommandOrExemption`) fails when a `GET` route has no `kavachctl` command and no documented exemption. At this commit `kavach-mcp` registers 432 tools in the default read-only mode and 507 with `KAVACH_MCP_ALLOW_MUTATIONS=true` (counted with `tools/list`; the number changes as tools are added). Mutating MCP tools only write Kavach's own ledgers; containment is never enforced. See [cli-reference.md](cli-reference.md) and [mcp-integration.md](mcp-integration.md).
 
 ---
 
