@@ -7,7 +7,9 @@ import (
 	"github.com/zyvorai/zyvor-kavach/internal/edr"
 	"github.com/zyvorai/zyvor-kavach/internal/licence"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -19,7 +21,7 @@ import (
 func main() {
 	mode := flag.String("mode", "server", "server or agent")
 	listen := flag.String("listen", "127.0.0.1:8099", "API listen address")
-	url := flag.String("url", "http://127.0.0.1:8099", "server URL (HTTPS required for remote hosts)")
+	url := flag.String("url", "http://127.0.0.1:8099", "server URL (HTTPS required unless the host is this machine: localhost or a loopback address, any port)")
 	state := flag.String("state", "./data/findings.jsonl", "persistent finding file")
 	queue := flag.String("queue", "./data/outbox", "durable agent event queue directory")
 	registryPath := flag.String("credentials", "./data/agents.json", "hashed host credential registry (server)")
@@ -109,7 +111,7 @@ func main() {
 		if host == "" {
 			host = "unknown"
 		}
-		if *url != "http://127.0.0.1:8099" && *url != "http://localhost:8099" && len(*url) >= 7 && (*url)[:7] == "http://" {
+		if strings.HasPrefix(*url, "http://") && !loopbackURL(*url) {
 			log.Fatal("remote server requires HTTPS")
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -171,4 +173,18 @@ func shutdownServer(srv *http.Server) {
 		}
 	}
 	log.Print("shutdown: complete")
+}
+
+// loopbackURL reports whether a plain-HTTP URL points at this machine (any port), the only case where HTTPS is not required.
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }

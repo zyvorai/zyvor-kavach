@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **The agent accepts plain HTTP to any loopback port.** `-url http://127.0.0.1:8097` was refused ("remote server requires HTTPS") because only port 8099 was exempt; any localhost or loopback address, on any port, is now allowed, and anything else still needs HTTPS. Found by running the real agent against a local server on macOS. The same run showed that the macOS agent enrols and heartbeats but observes nothing, because it reads `/proc` (Linux only), and that the opt-in `-report-*` flags are silent no-ops there; the tutorial and `docs/ebpf.md` now say so. Not changed: the agent still logs nothing about the missing `/proc`, and the Linux behaviour of these paths was not observed.
 - **MCP: `ping` is answered, and an unreadable resource is a protocol error.** `kavach-mcp` returned "method not found" for the spec's `ping`; it now returns an empty result. `resources/read` on a finding or host that does not exist returned a tool-style `{content,isError}` result; it now returns JSON-RPC error -32002. Found by driving the real binaries over stdio and over HTTPS with a real MCP SDK client (437 tools read-only, 512 with mutations; the HTTP refusals for a missing or wrong token, a bad Host or Origin, an oversize body and a non-loopback bind without a certificate behaved as documented). Not fixed: the `kavach_triage` prompt keeps a literal `{{focus}}` placeholder it cannot fill, and 11 tools that change nothing lack the read-only hint.
 
 ## v0.3.0 (2026-12-18)
