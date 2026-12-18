@@ -8841,6 +8841,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       out.appendChild(el('h4', 'Model verdict: ' + (m.verdict || 'unknown') + (m.confidence ? ' (confidence ' + Math.round(m.confidence * 100) + '%)' : '')));
       invList(out, 'Claims with evidence', m.claims, invStatement);
       if (m.dropped_claims) out.appendChild(el('p', m.dropped_claims + ' claim(s) were dropped because they cited no evidence in the bundle. The verdict is a lead, not a determination.', 'hint'));
+      // Why claims were dropped (server-built text, but shown as text only; the ids come from the model).
+      invList(out, 'Why claims were dropped', m.dropped_reasons, (s) => el('li', String(s)));
       invList(out, 'Things to look at next', m.next_steps, (s) => el('li', s));
     }
     invList(out, 'Not available', inv.not_available, (s) => el('li', s));
