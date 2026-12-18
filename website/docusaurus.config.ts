@@ -4,7 +4,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'Kavach',
-  tagline: 'Security without compromise.',
+  tagline: 'See every threat. Touch nothing.',
   favicon: 'img/favicon.svg',
 
   url: 'https://zyvorai.github.io',
@@ -45,7 +45,7 @@ const config: Config = {
     },
   ],
 
-  staticDirectories: ['static', '../docs/social'],
+  staticDirectories: ['static', '../docs/social', '../docs/screenshots'],
 
   presets: [
     [
