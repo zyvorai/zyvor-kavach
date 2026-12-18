@@ -55,7 +55,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [persistence-files.md](persistence-files.md): every on-disk state file next to the findings store.
 - [kavachctl.md](kavachctl.md): the operator CLI.
 - [cli-reference.md](cli-reference.md): surface-parity commands, MCP tools added, and the route-to-CLI parity test.
-- [CHANGELOG.md](CHANGELOG.md): release history, grouped by area (v0.1.0, v0.2.0).
+- [CHANGELOG.md](CHANGELOG.md): release history, grouped by area (v0.1.0 to v0.3.0).
 - [mcp-integration.md](mcp-integration.md): the MCP server for AI agents.
 - [ai-investigate.md](ai-investigate.md): evidence-bound investigation of a finding, with an optional model step that cannot keep a claim without evidence.
 - [openapi.yaml](openapi.yaml): the full HTTP API contract.

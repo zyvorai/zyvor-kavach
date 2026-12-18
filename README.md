@@ -154,7 +154,9 @@ KAVACH_ADMIN_TOKEN='use-a-real-secret' ./scripts/deploy-remote.sh user@host --k8
 | **Sectors** | Rail, fleets, industry, space — never immobilizes — [sectors.md](docs/sectors.md) |
 | **eBPF** | Observe-only CO-RE — [ebpf.md](docs/ebpf.md) |
 | **Observe** | ATT&CK matrix · compliance grade · live SSE · Prometheus — [observability.md](docs/observability.md) |
-| **MCP** | Agent tooling, 425 read-only tools (499 with `KAVACH_MCP_ALLOW_MUTATIONS=true`, measured at this commit) — [mcp-integration.md](docs/mcp-integration.md) |
+| **MCP** | Agent tooling over stdio, or optionally HTTP with a bearer token: 437 read-only tools (512 with `KAVACH_MCP_ALLOW_MUTATIONS=true`, measured at this commit), toolsets and tool search, host and finding resources, and writes attributed to `KAVACH_MCP_ACTOR` — [mcp-integration.md](docs/mcp-integration.md) |
+| **AI** | `POST /v1/ai/investigate` gathers the evidence for one finding and keeps only claims that cite it; an optional model step cannot add an uncited claim — [ai-investigate.md](docs/ai-investigate.md) |
+| **Linux agent** | Opt-in signals: process exits, unusual libraries, connection five-tuples, and AI agents and MCP servers on the host (`-report-ai-agents`, the `ai-agents` rule pack). Undelivered signals survive a restart. Exit codes and short-lived processes from the kernel with `-ebpf-exits` (build tag `kavachbpf`) — [telemetry-types.md](docs/telemetry-types.md), [ebpf.md](docs/ebpf.md) |
 | **Cloud** | CloudTrail, Azure, GCP, Okta, M365 audit-log detection from logs you POST — [cloud-audit.md](docs/cloud-audit.md) |
 | **Web / auth logs** | Offline access-log attack detection (49 `web-` rules), API discovery and shadow-API check against an OpenAPI JSON you send, flood and credential-stuffing summaries, impossible travel from your own geo fields — [web-detection.md](docs/web-detection.md) |
 | **Detection as code** | `kavachctl content test` runs fixture-driven rule tests (`kavach-content-tests/1`), `content selftest` requires every `web-` and built-in analytic rule to fire on its own positive example and stay quiet on its negative one, `content fp-report` replays benign logs you supply and flags noisy rules, `content tested-coverage` maps ATT&CK techniques to rules that pass their examples, all offline — [content-testing.md](docs/content-testing.md) |
@@ -223,7 +225,7 @@ go test ./...                      # full corpora, no race detector
 - Observation only: findings, ledgers and exports. Containment, RTR and similar APIs append request ledgers; nothing is enforced.
 - Detection and similarity numbers come from **synthetic corpora** and heuristics; they are not a guarantee against real attacks.
 - Reporting-regime clocks, compliance scores and framework catalogs are informational evidence, not legal advice or a certification; some items remain unverified ([verification-log.md](docs/verification-log.md)).
-- The embedded advisory set used for exposure is a small SAMPLE. SIEM mappings, syslog parsers and the eBPF programs were tested with fixtures, not live vendor systems or kernels.
+- The embedded advisory set used for exposure is a small SAMPLE. SIEM mappings and syslog parsers were tested with fixtures, not live vendor systems. The eBPF programs all compile and pass the kernel verifier, and the exit sensor was run on one Linux 7.0 x86-64 kernel; the exec, file, privilege and network programs have not been attached to a live kernel ([ebpf.md](docs/ebpf.md)).
 - Single controller replica with file-backed state. Console users have two roles (analyst, viewer); single sign-on and the other built-in roles are not done. See [ROADMAP](docs/ROADMAP.md) for planned improvements.
 
 ---
