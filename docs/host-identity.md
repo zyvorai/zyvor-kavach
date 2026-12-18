@@ -23,7 +23,7 @@ So on a bare host or in a container started with `--network=host`, leave `NODE_N
 
 ```bash
 # what Netra calls the host
-curl -s -H "Authorization: Bearer $NETRA_API_KEY" "$NETRA_URL/api/v1/flows/history?limit=1" | grep -o '"node":"[^"]*"'
+curl -s -H "Authorization: Bearer $KAVACH_NETRA_API_KEY" "$NETRA_URL/api/v1/flows/history?limit=1" | grep -o '"node":"[^"]*"'
 # what Kavach calls it
 kavachctl hosts            # or GET /v1/hosts
 hostname

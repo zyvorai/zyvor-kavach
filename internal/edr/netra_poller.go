@@ -97,7 +97,7 @@ func NewNetraPollerFromEnv() *NetraPoller {
 	pollerMu.Unlock()
 	return &NetraPoller{
 		NetraURL:  strings.TrimRight(u, "/"),
-		APIKey:    firstEnv("KAVACH_NETRA_API_KEY", "KAVACH_NETRA_POLLER_API_KEY", "NETRA_API_KEY"),
+		APIKey:    firstEnv("KAVACH_NETRA_API_KEY", "KAVACH_NETRA_POLLER_API_KEY"),
 		KavachURL: strings.TrimRight(firstEnv("KAVACH_URL", "http://127.0.0.1:8099"), "/"),
 		KavachTok: firstEnv("KAVACH_TOKEN", "ZYVOR_EDR_TOKEN"),
 		Insecure:  insecure,
