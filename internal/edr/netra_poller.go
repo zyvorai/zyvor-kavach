@@ -98,13 +98,23 @@ func NewNetraPollerFromEnv() *NetraPoller {
 	return &NetraPoller{
 		NetraURL:  strings.TrimRight(u, "/"),
 		APIKey:    firstEnv("KAVACH_NETRA_API_KEY", "KAVACH_NETRA_POLLER_API_KEY"),
-		KavachURL: strings.TrimRight(firstEnv("KAVACH_URL", "http://127.0.0.1:8099"), "/"),
+		KavachURL: kavachURLFromEnv(),
 		KavachTok: firstEnv("KAVACH_TOKEN", "ZYVOR_EDR_TOKEN"),
 		Insecure:  insecure,
 		Interval:  interval,
 		client:    &http.Client{Timeout: 10 * time.Second, Transport: tr},
 		kClient:   &http.Client{Timeout: 10 * time.Second},
 	}
+}
+
+// kavachURLFromEnv is where the poller posts events: KAVACH_URL, else this server's default loopback address.
+// (firstEnv takes variable names, so a literal default passed to it is looked up as a name and never used.)
+func kavachURLFromEnv() string {
+	u := firstEnv("KAVACH_URL")
+	if u == "" {
+		u = "http://127.0.0.1:8099"
+	}
+	return strings.TrimRight(u, "/")
 }
 
 func firstEnv(keys ...string) string {
