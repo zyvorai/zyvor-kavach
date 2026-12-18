@@ -19,6 +19,37 @@
 #define KAVACH_EVT_MODULE 9
 #define KAVACH_EVT_BPF    10
 
+/* Just the kernel types these programs read, declared here so that they build without a generated vmlinux.h.
+   CO-RE: structs marked preserve_access_index are matched by name against the running kernel's BTF, so the offsets
+   come from that kernel. Add a field only when a program reads it. */
+typedef struct { int counter; } atomic_t;
+
+struct signal_struct {
+	atomic_t live;
+} __attribute__((preserve_access_index));
+
+struct task_struct {
+	int pid;
+	int tgid;
+	int exit_code;
+	struct task_struct *real_parent;
+	struct signal_struct *signal;
+	char comm[16];
+} __attribute__((preserve_access_index));
+
+struct linux_binprm {
+	const char *filename;
+} __attribute__((preserve_access_index));
+
+/* Context of the syscalls sys_enter tracepoints (the format file under
+   /sys/kernel/tracing/events/syscalls/ for each one): an 8-byte common header, the syscall number, then the six
+   arguments. This layout is the same on every architecture, so it is not CO-RE. */
+struct trace_event_raw_sys_enter {
+	__u64 common;
+	long id;
+	unsigned long args[6];
+};
+
 struct kavach_event {
 	__u32 type;
 	__u32 pid;
