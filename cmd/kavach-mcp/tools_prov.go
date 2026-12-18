@@ -28,6 +28,13 @@ func provTools() []endpointTool {
 				"dir":        strProp("back (default), fwd or both"),
 				"hops":       strProp("Hop count, default 3"),
 			}, "finding_id"), queryParams: []string{"finding_id", "dir", "hops"}},
+		{name: "prov_process", method: "GET", path: "/v1/prov/process",
+			description: "Story of ONE process in time order: first seen, children started, connections (five-tuple when reported), files, mapped libraries, when it stopped and the findings raised on it. A pid can be reused, so the result lists the processes that used it and `instance` picks one. The exit code is never known." + provNote,
+			schema: objSchema(map[string]any{
+				"host":     strProp("Host name (required)"),
+				"pid":      map[string]any{"type": "integer", "description": "Process id (required, above 0)", "minimum": 1},
+				"instance": strProp("Optional guid or process start of one process that used the pid; default the newest"),
+			}, "host", "pid"), queryParams: []string{"host", "pid", "instance"}},
 		{name: "prov_status", method: "GET", path: "/v1/prov/status",
 			description: "What the provenance graph includes, lacks, its input counts and caps." + provNote,
 			schema:      emptySchema()},

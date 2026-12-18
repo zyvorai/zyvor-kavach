@@ -116,6 +116,7 @@ func schedMutateTools() []endpointTool {
 func exceptionsExpireTool(c *client) mcpserver.Tool {
 	return mcpserver.Tool{
 		Name:        "exceptions_expire",
+		Annotations: methodAnnotations("PUT"),
 		Description: "Expire an exception immediately so reporting of matching findings resumes (the record and its history are kept)." + excNote + mutNote,
 		InputSchema: objSchema(map[string]any{"id": strProp("Exception id")}, "id"),
 		Handler: func(ctx context.Context, raw json.RawMessage) (any, bool, error) {

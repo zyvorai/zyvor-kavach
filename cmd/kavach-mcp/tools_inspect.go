@@ -45,7 +45,8 @@ func inspectEndpointTools() []endpointTool {
 
 func inspectFileB64Tool(c *client) mcpserver.Tool {
 	return mcpserver.Tool{
-		Name: "inspect_file_b64",
+		Name:        "inspect_file_b64",
+		Annotations: methodAnnotations("GET"), // analysis of supplied bytes; stores nothing
 		Description: "Statically inspect file content supplied inline as a base64 string (max 4 MiB decoded; PE, ELF, Mach-O, documents, archives and more) and return a report." +
 			" This tool takes content, never a local file path, by design." + inspectNote,
 		InputSchema: objSchema(map[string]any{

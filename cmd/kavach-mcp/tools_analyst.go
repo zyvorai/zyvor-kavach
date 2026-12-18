@@ -52,6 +52,7 @@ func registerAnalystReadTools(srv *mcpserver.Server, c *client) error {
 func registerExportFindings(srv *mcpserver.Server, c *client) error {
 	return srv.Register(mcpserver.Tool{
 		Name:        "kavach_export_findings",
+		Annotations: methodAnnotations("GET"),
 		Description: "Export findings as json or ndjson rows (capped, default 200).",
 		InputSchema: objSchema(map[string]any{
 			"format":   enumProp("Output format", "json", "ndjson"),

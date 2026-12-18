@@ -38,6 +38,11 @@ type Tool struct {
 	// but are kept distinct so a handler can log or judge one wants a
 	// promoted result.
 	Handler func(ctx context.Context, args json.RawMessage) (result any, isError bool, err error)
+	// Annotations are MCP tool hints (readOnlyHint, destructiveHint, idempotentHint, openWorldHint), sent to the client
+	// in tools/list. They describe what the tool does to the controller; they are hints, not enforcement.
+	Annotations map[string]any
+	// Toolset names the group the tool belongs to; AssignToolsets fills it from the name when empty. A toolset controls what tools/list advertises, not what may be called.
+	Toolset string
 }
 
 // Prompt is one MCP prompt template. Arguments are substituted into
@@ -82,6 +87,8 @@ type Server struct {
 	tools     map[string]Tool
 	prompts   map[string]Prompt
 	resources map[string]Resource
+
+	enabled map[string]bool // toolsets tools/list advertises; nil means all
 }
 
 // New returns an empty Server. name/version are reported to clients in
@@ -101,6 +108,127 @@ func (s *Server) Register(t Tool) error {
 	}
 	s.tools[t.Name] = t
 	return nil
+}
+
+// ToolNames returns every registered tool name, sorted.
+func (s *Server) ToolNames() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]string, 0, len(s.tools))
+	for n := range s.tools {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// AssignToolsets sets the toolset of every registered tool that has none, from its name.
+func (s *Server) AssignToolsets(classify func(name string) string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, t := range s.tools {
+		if t.Toolset == "" {
+			t.Toolset = classify(name)
+			s.tools[name] = t
+		}
+	}
+}
+
+// EnableToolsets limits tools/list to the named toolsets, plus any tool registered with an empty toolset. A nil or
+// empty list advertises everything. Hidden tools remain callable by name and findable with Search.
+func (s *Server) EnableToolsets(names []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(names) == 0 {
+		s.enabled = nil
+		return
+	}
+	s.enabled = map[string]bool{}
+	for _, n := range names {
+		s.enabled[n] = true
+	}
+}
+
+// ToolsetCounts returns how many tools each toolset holds, and how many of them are advertised.
+func (s *Server) ToolsetCounts() (total, advertised map[string]int) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	total, advertised = map[string]int{}, map[string]int{}
+	for _, t := range s.tools {
+		total[t.Toolset]++
+		if s.listedLocked(t) {
+			advertised[t.Toolset]++
+		}
+	}
+	return total, advertised
+}
+
+func (s *Server) listedLocked(t Tool) bool {
+	return s.enabled == nil || t.Toolset == "" || s.enabled[t.Toolset]
+}
+
+// Search finds registered tools, advertised or not, whose name, description or toolset contains every word of the
+// query (case-insensitive). Results are ranked by name matches first, then by name, and capped at limit.
+func (s *Server) Search(query string, limit int) []map[string]any {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	words := strings.Fields(strings.ToLower(query))
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	type hit struct {
+		t     Tool
+		score int
+	}
+	var hits []hit
+	for _, t := range s.tools {
+		name := strings.ToLower(t.Name)
+		hay := name + " " + strings.ToLower(t.Description) + " " + strings.ToLower(t.Toolset)
+		score, ok := 0, true
+		for _, w := range words {
+			switch {
+			case strings.Contains(name, w):
+				score += 2
+			case strings.Contains(hay, w):
+				score++
+			default:
+				ok = false
+			}
+		}
+		if ok && len(words) > 0 {
+			hits = append(hits, hit{t, score})
+		}
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].score != hits[j].score {
+			return hits[i].score > hits[j].score
+		}
+		return hits[i].t.Name < hits[j].t.Name
+	})
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	out := make([]map[string]any, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, s.descriptor(h.t, true))
+	}
+	return out
+}
+
+func (s *Server) descriptor(t Tool, withToolset bool) map[string]any {
+	schema := t.InputSchema
+	if schema == nil {
+		schema = map[string]any{"type": "object", "properties": map[string]any{}}
+	}
+	d := map[string]any{"name": t.Name, "description": t.Description, "inputSchema": schema}
+	if len(t.Annotations) > 0 {
+		d["annotations"] = t.Annotations
+	}
+	if withToolset {
+		d["toolset"] = t.Toolset
+		d["listed"] = s.listedLocked(t)
+	}
+	return d
 }
 
 // RegisterPrompt adds a prompt template. Duplicate names are rejected.
@@ -403,23 +531,16 @@ func (s *Server) toolDescriptors() []map[string]any {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	names := make([]string, 0, len(s.tools))
-	for name := range s.tools {
-		names = append(names, name)
+	for name, t := range s.tools {
+		if s.listedLocked(t) {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 
 	out := make([]map[string]any, 0, len(names))
 	for _, name := range names {
-		t := s.tools[name]
-		schema := t.InputSchema
-		if schema == nil {
-			schema = map[string]any{"type": "object", "properties": map[string]any{}}
-		}
-		out = append(out, map[string]any{
-			"name":        t.Name,
-			"description": t.Description,
-			"inputSchema": schema,
-		})
+		out = append(out, s.descriptor(s.tools[name], false))
 	}
 	return out
 }
