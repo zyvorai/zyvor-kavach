@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLoopbackURL(t *testing.T) {
 	yes := []string{"http://127.0.0.1:8099", "http://127.0.0.1:8097", "http://localhost:3000", "http://localhost", "http://[::1]:8099", "http://127.1.2.3:80"}
@@ -13,6 +16,18 @@ func TestLoopbackURL(t *testing.T) {
 	for _, u := range no {
 		if loopbackURL(u) {
 			t.Errorf("%s must not be treated as loopback", u)
+		}
+	}
+}
+
+func TestProcMissing(t *testing.T) {
+	if msg := procMissing(t.TempDir(), "linux"); msg != "" {
+		t.Errorf("an existing root should give no warning, got %q", msg)
+	}
+	msg := procMissing(t.TempDir()+"/nope", "darwin")
+	for _, want := range []string{"/nope", "darwin", "observes no processes", "Linux-only"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("warning %q should mention %q", msg, want)
 		}
 	}
 }
