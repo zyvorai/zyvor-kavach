@@ -218,10 +218,16 @@ func TestKernelNetSensorOnALiveKernel(t *testing.T) {
 		c.Close()
 	}
 	ev, ok := h.wait("connect", func(e KernelEvent) bool { return e.Type == kernelEvtNet && e.PID == pid })
-	if ok && (ev.Protocol != 6 || ev.Comm == "") {
+	if !ok {
+		return
+	}
+	if ev.Protocol != 6 || ev.Comm == "" {
 		t.Errorf("net event %+v: want protocol 6 (the program's best-effort label) and a comm", ev)
 	}
-	t.Logf("the connect program does not decode the sockaddr: daddr %#x dport %d (expected 0 until it does)", ev.DAddr, ev.DPort)
+	// daddr keeps network byte order, so 127.0.0.1 read as a little-endian u32 is 0x0100007f; dport is host order.
+	if ev.DAddr != 0x0100007f || ev.DPort != 1 {
+		t.Errorf("net event %+v: want the decoded destination 127.0.0.1:1 (daddr 0x0100007f, dport 1)", ev)
+	}
 }
 
 // All four at once, then one attach failing must not take the others down: a missing object is reported for that
