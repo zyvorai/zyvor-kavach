@@ -36,7 +36,7 @@ sudo systemctl enable --now kavach-server
 sudo deploy/systemd/install.sh uninstall server [--purge]  # --purge also deletes state and the env file
 ```
 
-The server runs as an unprivileged `kavach` user with no capabilities, `ProtectSystem=strict` and a syscall filter; state lives in `/var/lib/kavach` (`StateDirectory`). The agent unit runs as root so the poll sees every user's processes; it drops its capability set to `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` (an unreviewed guess, see below) and keeps `/proc` visible. Edit `ExecStart` for your server URL and CA path. For eBPF add `-ebpf-*` flags, a `kavachbpf` build, and `CAP_BPF CAP_PERFMON` to the bounding set; running as an unprivileged user (`User=kavach`) reduces visibility to what `/proc` exposes to that user.
+The server runs as an unprivileged `kavach` user with no capabilities, `ProtectSystem=strict` and a syscall filter; state lives in `/var/lib/kavach` (the agent unit uses its own `/var/lib/kavach-agent`: with a shared state directory systemd re-owns it to whichever unit started last and the other one failed with `permission denied` when both ran on one host) (`StateDirectory`). The agent unit runs as root so the poll sees every user's processes; it drops its capability set to `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` (an unreviewed guess, see below) and keeps `/proc` visible. Edit `ExecStart` for your server URL and CA path. For eBPF add `-ebpf-*` flags, a `kavachbpf` build, and `CAP_BPF CAP_PERFMON` to the bounding set; running as an unprivileged user (`User=kavach`) reduces visibility to what `/proc` exposes to that user.
 
 ## Docker
 
