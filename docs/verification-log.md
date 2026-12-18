@@ -129,7 +129,7 @@ A separate pass compared operational documentation with the code and a locally r
 | `observability.md` | Write rate limiting | corrected | PUT and PATCH are limited too; failed-auth throttle (burst 20, then 1 per 5 s) applies to every route; login limiter stays on with `KAVACH_RATE_LIMIT=0` |
 | `observability.md` | Metric names | confirmed | Listed from `/metrics` output of a running server |
 | `ebpf.md` | Pin lookup order and API shapes | confirmed | `ebpf_watch_linux.go`, live responses for status, health, features, events and drops. Kernel loading was not tested (macOS host) |
-| `cli-reference.md`, `mcp-integration.md` | MCP tool count | measured | `tools/list` against the built `kavach-mcp`: 432 tools read-only, 507 with `KAVACH_MCP_ALLOW_MUTATIONS=true` |
+| `cli-reference.md`, `mcp-integration.md` | MCP tool count | measured | `tools/list` against the built `kavach-mcp`: 437 tools read-only, 512 with `KAVACH_MCP_ALLOW_MUTATIONS=true` |
 | `testing.md` | Race run needs `-timeout 30m` | confirmed by CI config | `.github/workflows/ci.yml` job `go`; the timeout itself was not re-measured here |
 
 Still unverified from this pass: behaviour on a live Kubernetes cluster (Helm install, Envoy Gateway, probes with mTLS, persistence across pod restarts), kernel-side eBPF loading, any real SIEM or syslog device, and the mTLS "optional" behaviour described above.

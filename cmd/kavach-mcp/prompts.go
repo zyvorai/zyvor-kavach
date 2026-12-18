@@ -141,6 +141,9 @@ func registerResources(srv *mcpserver.Server, c *client) error {
 			},
 		},
 	}
+	if err := registerResourceTemplates(srv, c); err != nil {
+		return err
+	}
 	for _, r := range resources {
 		if err := srv.RegisterResource(r); err != nil {
 			return err
