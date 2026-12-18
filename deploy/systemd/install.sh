@@ -41,8 +41,8 @@ uninstall)
   systemctl daemon-reload
   if [ "${3:-}" = "--purge" ]; then
     rm -f "/etc/kavach/$role.env"
-    rm -rf /var/lib/kavach
-    echo "purged /etc/kavach/$role.env and /var/lib/kavach (the binary and /etc/kavach/tls are left)"
+    if [ "$role" = server ]; then rm -rf /var/lib/kavach; else rm -rf /var/lib/kavach-agent; fi
+    echo "purged /etc/kavach/$role.env and its state directory (/var/lib/kavach for the server, /var/lib/kavach-agent for the agent) (the binary and /etc/kavach/tls are left)"
   fi
   echo "removed $unit"
   ;;

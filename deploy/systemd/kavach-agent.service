@@ -15,10 +15,10 @@ Wants=network-online.target
 Type=simple
 User=root
 EnvironmentFile=/etc/kavach/agent.env
-ExecStart=/usr/local/bin/kavach -mode agent -url https://edr.internal.example:8099 -queue /var/lib/kavach/outbox -ca /etc/kavach/ca.pem -watch-files /srv/edr-canary
+ExecStart=/usr/local/bin/kavach -mode agent -url https://edr.internal.example:8099 -queue /var/lib/kavach-agent/outbox -ca /etc/kavach/ca.pem -watch-files /srv/edr-canary
 Restart=on-failure
 RestartSec=10
-StateDirectory=kavach
+StateDirectory=kavach-agent
 StateDirectoryMode=0700
 UMask=0077
 NoNewPrivileges=true
@@ -38,7 +38,7 @@ RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallArchitectures=native
-ReadWritePaths=/var/lib/kavach
+ReadWritePaths=/var/lib/kavach-agent
 # /proc must remain visible: do not add ProtectProc= or ProcSubset=pid. -watch-files needs the path readable.
 
 [Install]

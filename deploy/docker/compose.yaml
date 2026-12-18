@@ -21,15 +21,21 @@ services:
     profiles: [agent]
     image: kavach:local
     entrypoint: ["/usr/local/bin/kavach"]
-    command: ["-mode", "agent", "-url", "https://server:8099", "-queue", "/app/data/outbox", "-ca", "/run/tls/tls.crt"]
+    command: ["-mode", "agent", "-url", "https://server:8099", "-queue", "/var/lib/kavach-agent/outbox", "-ca", "/run/tls/tls.crt"]
     env_file: ./kavach.env
     pid: host
+    # Root plus exactly the two capabilities the /proc poll needs. With the image user (uid 65532) and no
+    # capabilities the agent can read only its own processes (measured: 1 of 364 exe links on a real host).
+    user: "0:0"
+    cap_add: [DAC_READ_SEARCH, SYS_PTRACE]
     volumes:
-      - agent-queue:/app/data
+      - agent-queue:/var/lib/kavach-agent
       - ./tls:/run/tls:ro
     read_only: true
     cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    # Needed on AppArmor hosts (Ubuntu, Debian): the default container profile stops even root with both
+    # capabilities from reading other processes' /proc/<pid>/exe (measured: 1 readable of 371 with it, 168 without).
+    security_opt: ["no-new-privileges:true", "apparmor=unconfined"]
     depends_on: [server]
     restart: unless-stopped
 volumes:

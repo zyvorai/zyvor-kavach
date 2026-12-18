@@ -10,13 +10,18 @@ Image=localhost/kavach:local
 ContainerName=kavach-agent
 Secret=kavach-token,type=env,target=KAVACH_TOKEN
 PodmanArgs=--pid=host
-Exec=-mode agent -url https://edr.internal.example:8099 -queue /app/data/outbox -ca /run/tls/ca.pem
+Exec=-mode agent -url https://edr.internal.example:8099 -queue /var/lib/kavach-agent/outbox -ca /run/tls/ca.pem
 Entrypoint=/usr/local/bin/kavach
-Volume=kavach-agent.volume:/app/data
+Volume=kavach-agent.volume:/var/lib/kavach-agent
 Volume=/etc/kavach/ca.pem:/run/tls/ca.pem:ro
 ReadOnly=true
 DropCapability=ALL
+AddCapability=DAC_READ_SEARCH SYS_PTRACE
+User=0
 NoNewPrivileges=true
+# AppArmor hosts: the default container profile blocks reading other processes' /proc/<pid>/exe even with the
+# capabilities above (measured: 1 of 371 readable, 168 without the profile).
+PodmanArgs=--security-opt apparmor=unconfined
 
 [Service]
 Restart=on-failure
