@@ -93,8 +93,8 @@ Console: **Identity**.
 
 **Goal:** Join host process findings with network drops/flows.
 
-1. Enable poller: `KAVACH_NETRA_POLLER_ENABLED=true`, `KAVACH_NETRA_URL=…`, API key.  
-2. Or pipe events: `netra-bridge` → Kavach.  
+1. Enable poller: `KAVACH_NETRA_URL=…` and `KAVACH_NETRA_API_KEY` (Netra's API key, not its agent key). It stores observed flows that carry a PID; these never raise a denied-process finding.  
+2. For deny correlation pipe events with `"verdict":"deny"`: `netra-bridge` → Kavach (the bridge does not add a verdict).  
 3. Inspect:
 
 ```bash
