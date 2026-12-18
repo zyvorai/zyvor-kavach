@@ -4,7 +4,7 @@ Kavach is observation-only. The provenance module (`internal/edr/prov_*.go`) bui
 per-host graph in memory from the retained store on every request, scores and ranks
 causally connected "stories", and traces back/forward from a finding. It never persists
 state and never acts on a host. Endpoints (all `requireAuth`, all responses carry `method`
-and `limitations`): `GET /v1/prov/graph`, `/v1/prov/stories`, `/v1/prov/trace`, `/v1/prov/status`.
+and `limitations`): `GET /v1/prov/graph`, `/v1/prov/stories`, `/v1/prov/trace`, `/v1/prov/status`, plus `GET /v1/prov/process?host=&pid=` (the per-process story: a time-ordered join of one process's events, not a graph query).
 
 ## Papers actually opened
 

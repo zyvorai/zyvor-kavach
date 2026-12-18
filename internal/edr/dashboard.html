@@ -1577,6 +1577,13 @@ kbd { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var
 .prv-e-file { stroke-dasharray: 1.5 3; }
 .prv-arrow { fill: var(--text-tertiary); }
 .prv-detail { margin-top: 12px; border-color: var(--apple-blue); }
+.ps-list { list-style: none; margin: 8px 0 0; padding: 0; border-left: 2px solid var(--hairline-1); }
+.ps-item { display: grid; grid-template-columns: 74px 84px 1fr; gap: 2px 10px; padding: 6px 0 6px 12px; align-items: baseline; min-width: 0; }
+.ps-time { font-variant-numeric: tabular-nums; color: var(--text-tertiary); font-size: 13px; }
+.ps-body { min-width: 0; overflow-wrap: anywhere; }
+.ps-detail, .ps-attrs { display: block; font-size: 13px; color: var(--text-tertiary); }
+.ps-item.ps-exit .ps-body, .ps-item.ps-start .ps-body { font-weight: 600; }
+@media (max-width: 640px) { .ps-item { grid-template-columns: 1fr; } }
 .rb-bar { fill: var(--text-tertiary); }
 .rb-bar-watch { fill: var(--warning-text); }
 .rb-bar-alert { fill: var(--danger); }
@@ -3918,6 +3925,17 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <div class="ui-row"><h3 id="prv-detail-title">Story</h3><button type="button" class="secondary" id="prv-detail-close">Close</button></div>
         <div id="prv-detail-out"></div>
       </div>
+      <h2>Process story</h2>
+      <p class="lede">Everything retained about one process in time order: when it started, what it started, its connections, files, mapped libraries, when it stopped and the findings raised on it.</p>
+      <div class="toolbar-pill nx-filters bh-fields">
+        <label class="hint" for="prv-proc-host">Host</label>
+        <select class="input-field" id="prv-proc-host"><option value="">Choose a host</option></select>
+        <label class="hint" for="prv-proc-pid">Process id</label>
+        <input class="input-field" id="prv-proc-pid" type="number" min="1" step="1" inputmode="numeric">
+        <button type="button" id="prv-proc-go">Show process story</button>
+      </div>
+      <p class="work-msg" id="prv-proc-msg" role="status"></p>
+      <div id="prv-proc-out" aria-live="polite"></div>
       <h2>What the graph includes and lacks</h2>
       <div id="prv-status-out"></div>
     </section>
@@ -4578,6 +4596,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <h3>Process tree</h3>
         <p class="pt-hint" id="ptree-hint">Where this process came from and what it started, within three steps.</p>
         <div id="ptree-out" aria-live="polite"></div>
+        <p><button type="button" class="secondary" id="ptree-story" hidden>Open process story</button></p>
       </div>
       <div class="drawer-section">
         <h3>AI score</h3>
@@ -5485,6 +5504,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     syncIncidentFindingSelect();
     if (typeof fbDrawerOpen === 'function') fbDrawerOpen(finding.id);
     loadAIScore(finding.id);
+    { const sb = $('ptree-story'); if (sb) sb.hidden = !(finding.host && finding.pid > 0); }
     loadProcessTree(finding.id);
   }
 
@@ -8540,6 +8560,11 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       const all = el('option', 'All hosts'); all.value = ''; sel.appendChild(all);
       (r.hosts || []).forEach((h) => { const o = el('option', h); o.value = h; sel.appendChild(o); });
       sel.value = (r.hosts || []).includes(cur) ? cur : '';
+      const psel = $('prv-proc-host'), pcur = psel.value;
+      psel.replaceChildren();
+      const pnone = el('option', 'Choose a host'); pnone.value = ''; psel.appendChild(pnone);
+      (r.hosts || []).forEach((h) => { const o = el('option', h); o.value = h; psel.appendChild(o); });
+      psel.value = (r.hosts || []).includes(pcur) ? pcur : '';
       if ((r.limitations || []).length) bhCaveat($('prv-limits'), 'Limitations (always apply)', r.limitations);
       if (r.method) box.appendChild(el('p', 'Method: ' + r.method, 'nx-note'));
       const inp = r.inputs || {};
@@ -8687,8 +8712,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       if (mk2.length) uiNote(box, 'Unlinked in this host graph: ' + mk2.map((k) => k.replace(/_/g, ' ') + ' ' + miss[k]).join('; ') + '.');
       const det = document.createElement('details');
       det.appendChild(el('summary', 'Node list (' + nodes.length + ')'));
-      const tb = uiTable(det, ['Type', 'Name', 'Pid', 'First seen', 'Findings']);
-      nodes.forEach((n) => tableRow(tb, [n.kind, n.command || n.exe || n.label || n.id, n.pid || '-', pxTime(n.first_seen), (n.finding_ids || []).join(', ') || '-']));
+      const tb = uiTable(det, ['Type', 'Name', 'Pid', 'First seen', 'Findings', 'Story']);
+      nodes.forEach((n) => tableRow(tb, [n.kind, n.command || n.exe || n.label || n.id, n.pid || '-', pxTime(n.first_seen), (n.finding_ids || []).join(', ') || '-',
+        n.kind === 'process' && n.pid && n.host ? pgBtn('Open', 'secondary', () => openProcessStory(n.host, n.pid, n.guid || n.process_start || ''), 'Open the story of process ' + n.pid + ' on ' + n.host) : '-']));
       box.appendChild(det);
     }).catch((e) => uiError(box, 'the sub-graph', e, () => prvGraph(fid)));
   }
@@ -8697,6 +8723,85 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('prv-host').addEventListener('change', prvLoadStories);
   $('prv-detail-close').addEventListener('click', () => { $('prv-detail').hidden = true; });
   $('prv-detail').addEventListener('keydown', (e) => { if (e.key === 'Escape') $('prv-detail').hidden = true; });
+
+  const PS_KIND = { start: 'Started', child: 'Child', connect: 'Network', file: 'File', module: 'Library', exit: 'Stopped', finding: 'Finding' };
+  function psLoad(host, pid, instance) {
+    const box = $('prv-proc-out');
+    uiLoading(box, 'Loading the process story…');
+    const qs = 'host=' + encodeURIComponent(host) + '&pid=' + encodeURIComponent(pid) + (instance ? '&instance=' + encodeURIComponent(instance) : '');
+    return pgApi('/v1/prov/process?' + qs).then((r) => {
+      const st = (r || {}).story || {};
+      box.removeAttribute('aria-busy');
+      box.replaceChildren();
+      const inst = st.instance || {};
+      const counts = st.counts || {};
+      uiMeta(box, ['Host: ' + host, 'Pid: ' + pid, inst.exe ? 'Program: ' + inst.exe : '', st.ppid ? 'Parent pid: ' + st.ppid + (st.parent_exe ? ' (' + st.parent_exe + ')' : '') : '',
+        Object.keys(counts).map((k) => (PS_KIND[k] || k) + ' ' + counts[k]).join(', '), st.exited ? 'Stopped' : 'No stop recorded']);
+      const insts = st.instances || [];
+      if (insts.length > 1) {
+        const ctl = el('div', '', 'bh-fields');
+        const lab = el('label', 'This pid was used by several processes. Show', 'hint'); lab.setAttribute('for', 'prv-proc-inst');
+        const sel = document.createElement('select'); sel.id = 'prv-proc-inst'; sel.className = 'input-field';
+        insts.forEach((i) => { const o = el('option', pxTime(i.first_seen) + ' ' + (i.exe || i.command || 'unknown program')); o.value = i.key || ''; sel.appendChild(o); });
+        sel.value = inst.key || '';
+        sel.addEventListener('change', () => psLoad(host, pid, sel.value));
+        ctl.appendChild(lab); ctl.appendChild(sel);
+        box.appendChild(ctl);
+      }
+      const entries = st.entries || [];
+      if (!entries.length) uiEmpty(box, 'Nothing retained', 'No retained event names this process.');
+      else {
+        const ol = document.createElement('ol');
+        ol.className = 'ps-list';
+        entries.forEach((e) => {
+          const li = document.createElement('li');
+          li.className = 'ps-item ps-' + e.kind;
+          li.appendChild(el('span', pxTime(e.time), 'ps-time'));
+          li.appendChild(uiTag(PS_KIND[e.kind] || e.kind, e.kind === 'finding' ? (e.severity || 'info') : 'not_enough_data'));
+          const body = el('span', '', 'ps-body');
+          body.appendChild(document.createTextNode(e.title || ''));
+          if (e.detail) body.appendChild(el('span', e.detail, 'ps-detail'));
+          const at = e.attrs || {};
+          const keys = Object.keys(at);
+          if (keys.length) body.appendChild(el('span', keys.map((k) => k.replace(/_/g, ' ') + ': ' + at[k]).join(' · '), 'ps-attrs'));
+          if (e.kind === 'finding' && e.finding_id) {
+            const f = (cache.findings || []).find((x) => x.id === e.finding_id);
+            if (f) body.appendChild(pgBtn('Open finding', 'secondary', () => openDrawer(f), 'Open finding ' + e.finding_id));
+          }
+          li.appendChild(body);
+          ol.appendChild(li);
+        });
+        box.appendChild(ol);
+      }
+      if (st.truncated) uiNote(box, 'Showing the first ' + (r.entry_cap || entries.length) + ' entries; later ones are not listed.', true);
+      (st.notes || []).forEach((n) => uiNote(box, n));
+    }).catch((e) => uiError(box, 'the process story', e, () => psLoad(host, pid, instance)));
+  }
+  function psGo() {
+    const host = $('prv-proc-host').value, pid = $('prv-proc-pid').value.trim();
+    if (!host) { setMsg('prv-proc-msg', 'Choose a host.', true); $('prv-proc-host').focus(); return; }
+    if (!/^[1-9][0-9]*$/.test(pid)) { setMsg('prv-proc-msg', 'Process id must be a whole number above 0.', true); $('prv-proc-pid').focus(); return; }
+    setMsg('prv-proc-msg', '', false);
+    psLoad(host, pid, '');
+  }
+  function openProcessStory(host, pid, instance) {
+    showPage('provenance');
+    prvStatus().then(() => {
+      const sel = $('prv-proc-host');
+      if (![...sel.options].some((o) => o.value === host)) { const o = el('option', host); o.value = host; sel.appendChild(o); }
+      sel.value = host;
+      $('prv-proc-pid').value = String(pid);
+      setMsg('prv-proc-msg', '', false);
+      closeDrawer();
+      psLoad(host, pid, instance || '').then(() => { $('prv-proc-out').scrollIntoView({ block: 'start' }); });
+    });
+  }
+  $('prv-proc-go').addEventListener('click', psGo);
+  $('prv-proc-pid').addEventListener('keydown', (e) => { if (e.key === 'Enter') psGo(); });
+  $('ptree-story').addEventListener('click', () => {
+    const f = (cache.findings || []).find((x) => x.id === selectedFindingId);
+    if (f && f.pid) openProcessStory(f.host, f.pid, (f.evidence && (f.evidence.guid || f.evidence.process_start)) || '');
+  });
   /* === end provenance page === */
 
   /* === models page === */

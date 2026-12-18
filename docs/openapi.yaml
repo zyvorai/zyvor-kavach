@@ -3437,6 +3437,16 @@ paths:
         "200": { description: "Trace subgraph" }
         "400": { description: "Bad dir" }
         "404": { description: "Finding not found" }
+  /v1/prov/process:
+    get:
+      summary: "Story of one process: start, children, connections, files, libraries, exit and findings in time order"
+      parameters:
+        - { name: host, in: query, required: true, schema: { type: string } }
+        - { name: pid, in: query, required: true, schema: { type: integer }, description: "Positive process id" }
+        - { name: instance, in: query, schema: { type: string }, description: "guid or process start of one process that used the pid; default the newest" }
+      responses:
+        "200": { description: "{story{instance, instances[], entries[], counts, exited, truncated, notes[]}, method, limitations}" }
+        "400": { description: "host and a positive pid are required" }
   /v1/prov/status:
     get:
       summary: "Provenance engine status"
