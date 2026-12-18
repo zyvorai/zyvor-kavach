@@ -8,7 +8,7 @@ import Layout from '@theme/Layout';
 type ShotProps = {name: string; alt: string; light?: boolean; priority?: boolean};
 
 // A real console capture (synthetic data) in a quiet window frame. Each shot
-// ships in a dark and a light theme where we have both; the page theme picks.
+// ships in a dark and a light theme; the page theme picks.
 function Shot({name, alt, light, priority}: ShotProps): ReactNode {
   const dark = useBaseUrl(`/${name}-dark.jpg`);
   const bright = useBaseUrl(`/${name}-${light ? 'light' : 'dark'}.jpg`);
@@ -19,9 +19,9 @@ function Shot({name, alt, light, priority}: ShotProps): ReactNode {
         <i /><i /><i />
       </div>
       <img className="kv-shot__img kv-shot__img--dark" src={dark} alt={alt}
-        width={1440} height={656} loading={load} decoding="async" />
+        width={1440} height={760} loading={load} decoding="async" />
       <img className="kv-shot__img kv-shot__img--light" src={bright} alt={alt}
-        width={1440} height={656} loading={load} decoding="async" />
+        width={1440} height={760} loading={load} decoding="async" />
     </figure>
   );
 }
@@ -139,20 +139,20 @@ export default function Home(): ReactNode {
           eyebrow="Timeline"
           title="Seven days, one lane per host."
           body="Bars are activity, dots are findings. Spot the host that went quiet, or loud, without opening a query."
-          shot={{name: 'host-timeline', alt: 'Host timeline: one lane per host over seven days'}}
+          shot={{name: 'host-timeline', alt: 'Host timeline: one lane per host over seven days', light: true}}
         />
         <Chapter
           tone="dark"
           eyebrow="Attack chains"
           title="How it unfolded."
           body="Related findings are grouped into a chain and laid out by tactic. The arrows show link strength, and the page says why they were grouped."
-          shot={{name: 'attack-chain', alt: 'An attack chain laid out by tactic with link strength between findings'}}
+          shot={{name: 'attack-chain', alt: 'An attack chain laid out by tactic with link strength between findings', light: true}}
         />
         <Chapter
           eyebrow="Process tree"
           title="Where it came from. What it started."
           body="Open a finding and see the process behind it, its parents and its children, from start to exit."
-          shot={{name: 'process-tree', alt: 'Finding drawer with the process tree of a flagged process'}}
+          shot={{name: 'process-tree', alt: 'Finding drawer with the process tree of a flagged process', light: true}}
         />
 
         <section className="kv-agents">

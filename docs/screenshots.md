@@ -59,14 +59,12 @@ The same pages in the light theme (the console follows the system setting by def
 ## How these were made
 
 - A Kavach server was started on `127.0.0.1` from the current `main` with an empty state directory.
-- Ten agents were enrolled and sent crafted process events (reverse-shell, download-and-run, cron persistence, cloud-metadata and cryptominer command lines), several hosts as multi-step chains, one with a five-step process lineage (`sshd` to `bash` to `curl` to a reverse shell to `crontab`), with event times spread over seven days, and a few findings were triaged. The findings, the chains, the risk scores and the ATT&CK hits are what Kavach computed from those events; nothing was drawn by hand.
+- Ten agents were enrolled and sent crafted process events (reverse-shell, download-and-run, cron persistence, cloud-metadata and cryptominer command lines) with event times spread over a day, with different amounts of activity per host so the risk bands differ. Several hosts have multi-step chains, one with a five-step process lineage (`sshd` to `bash` to `curl` to a reverse shell to `crontab`). The findings, chains, risk scores and ATT&CK hits are what Kavach computed from those events; nothing was drawn by hand.
 - Three personal API tokens were created for the tokens page (example addresses; the secrets are not shown anywhere).
-- Each image is a 1440 by 656 screenshot of the browser viewport, scrolled to the part of the page it shows.
-
-The numbers differ a little between images, because the preview was topped up with more events while they were being taken.
+- Each image is a headless Chrome capture of a 1440 by 760 viewport at 1.5x device scale (2160 by 1140 pixels), scrolled to the part of the page it shows, in both the dark and the light theme. A headless capture has no mouse cursor in it.
 
 ## Known limits
 
 - The data is invented to show the console, so the figures say nothing about how Kavach performs on a real fleet.
 - The hero card in the README (`docs/social/kavach-hero-dark.jpg`) is separate: it is rendered from `docs/social/kavach-hero-dark.html` (see `docs/social/README.md`).
-- Retake these when a page's layout changes; there is no script that does it, so each one is taken by hand in a browser.
+- Retake these when a page's layout changes. There is no script in the repository for it; the capture was driven by a throwaway script that is not committed.
