@@ -27,10 +27,14 @@ Stdout is JSON-RPC only; diagnostics go to stderr (a start line `kavach-mcp 0.1.
 | `KAVACH_TOKEN` (aliases `KAVACH_MCP_TOKEN`, `ZYVOR_EDR_TOKEN`) | Bearer token. Without it every tool call returns `set KAVACH_TOKEN (or KAVACH_MCP_TOKEN)` |
 | `KAVACH_MCP_TLS_INSECURE` or `KAVACH_TLS_INSECURE` | `true` skips certificate verification. Unlike `kavachctl`, there is no automatic skip on loopback |
 | `KAVACH_MCP_TOOLSETS` | Which toolsets `tools/list` advertises: `all` (default, everything), `core`, or a comma list such as `triage,hunt`. See [Toolsets](#toolsets-and-tool-search) |
+| `KAVACH_MCP_HTTP_ADDR` | Set (for example `127.0.0.1:8765`) to serve MCP over HTTP at `/mcp` instead of stdio. Off by default. See [HTTP transport](#http-transport-optional) |
+| `KAVACH_MCP_HTTP_TOKEN` | Bearer token callers must present to the HTTP listener; at least 16 characters, required whenever HTTP is on. It is not the Kavach token |
+| `KAVACH_MCP_HTTP_CERT`, `KAVACH_MCP_HTTP_KEY` | TLS certificate and key; both or neither. Required to listen on anything but loopback |
+| `KAVACH_MCP_HTTP_ORIGINS` | Comma list of browser origins allowed to call; a request with any other `Origin` header is refused (clients that send none are fine) |
 | `KAVACH_MCP_ALLOW_MUTATIONS` | `true` registers the mutating tools (below); anything else keeps the server read-only |
 | `KAVACH_MCP_ACTOR` | A label for this MCP client (default `kavach-mcp`), sent on every request as `X-Kavach-Actor`. The controller records it next to who authenticated, for example `admin-token via claude-desktop` in the journal and in the author of cases, notes and saved searches. It is a label the caller chooses, not proof of who it is: it never replaces the authenticated identity, and a value that is not 1-64 of letters, digits and `. _ @ : + -` is ignored |
 
-HTTP calls have a 30 second timeout. The server speaks MCP over stdio only; there is no network listener.
+HTTP calls to the controller have a 30 second timeout. By default the server speaks MCP over stdio and has no network listener; the optional HTTP transport below is off unless `KAVACH_MCP_HTTP_ADDR` is set.
 
 ## Claude Desktop / Cursor config
 
@@ -133,6 +137,17 @@ token for writes) and observation-only rules.
 | `x509: certificate signed by unknown authority` | Set `KAVACH_MCP_TLS_INSECURE=true` for a self-signed lab certificate |
 | `HTTP 403` on a write tool | The token is not the admin token, or the controller refuses (for example session-only routes) |
 | A tool you expected is missing | Either it needs `KAVACH_MCP_ALLOW_MUTATIONS=true`, or it is one of the gaps above |
+
+## HTTP transport (optional)
+
+For a hosted agent that cannot start a local process, `KAVACH_MCP_HTTP_ADDR=127.0.0.1:8765 KAVACH_MCP_HTTP_TOKEN=<16+ characters> kavach-mcp` serves the same tools, prompts and resources at `POST /mcp` instead of reading stdin. It is the simple form of MCP's streamable HTTP: one JSON-RPC object in the body, one JSON response (HTTP 202 and no body for a notification). There is no server-to-client event stream (`GET` answers 405), no JSON-RPC batch and no session id.
+
+What to know before turning it on:
+
+- **Everyone who reaches it acts with this process's Kavach token.** The listener has its own bearer token (`KAVACH_MCP_HTTP_TOKEN`, compared in constant time), but past it a caller has exactly the access `KAVACH_TOKEN` gives, read-only unless `KAVACH_MCP_ALLOW_MUTATIONS=true`, and every write is labelled with the one `KAVACH_MCP_ACTOR`. There is no per-caller identity, so give each hosted agent its own `kavach-mcp` process (and its own, least-privileged Kavach token) if you need to tell them apart.
+- **Loopback unless TLS.** An address that is not loopback (`:8765` and `0.0.0.0` included) is refused unless a certificate and key are set. On loopback the `Host` header must be `localhost`, `127.0.0.1` or `[::1]` with the port, which blocks DNS-rebinding pages, and a request carrying an `Origin` header is refused unless listed in `KAVACH_MCP_HTTP_ORIGINS`.
+- Request bodies are capped at 4 MiB. Nothing about a caller is logged by this process.
+- Stdio stays the default and is unchanged.
 
 ## Prompts & resources
 

@@ -27,6 +27,18 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Fprintf(os.Stderr, "kavach-mcp %s → %s (mutations=%v)\n", version, c.base, allowMutations)
+	hc, err := loadHTTPConfig(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "kavach-mcp:", err)
+		os.Exit(1)
+	}
+	if hc != nil {
+		if err := serveHTTP(srv, hc); err != nil {
+			fmt.Fprintln(os.Stderr, "kavach-mcp:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := srv.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "kavach-mcp:", err)
 		os.Exit(1)
