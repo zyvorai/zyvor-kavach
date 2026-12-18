@@ -130,3 +130,20 @@ func TestStoreAcceptsPolledFlowAndStaysQuiet(t *testing.T) {
 		t.Fatal("a real deny for the same host+pid must still correlate")
 	}
 }
+
+func TestNetraPollerKavachURLDefaultsToLoopback(t *testing.T) {
+	t.Setenv("KAVACH_URL", "")
+	if got := kavachURLFromEnv(); got != "http://127.0.0.1:8099" {
+		t.Fatalf("default %q: an unset KAVACH_URL must not leave the poller with an empty URL", got)
+	}
+	t.Setenv("KAVACH_URL", "https://kavach.internal:8099/")
+	if got := kavachURLFromEnv(); got != "https://kavach.internal:8099" {
+		t.Fatalf("override %q", got)
+	}
+	t.Setenv("KAVACH_URL", "")
+	t.Setenv("KAVACH_NETRA_URL", "http://127.0.0.1:30870")
+	t.Setenv("KAVACH_TOKEN", "t")
+	if p := NewNetraPollerFromEnv(); p == nil || p.KavachURL == "" {
+		t.Fatalf("poller armed from env must have a Kavach URL: %+v", p)
+	}
+}
