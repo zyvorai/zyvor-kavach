@@ -1,0 +1,41 @@
+# LAB ONLY. Node agent for deploy/kubernetes/controller.yaml (same namespace and token Secret).
+# Helm (helm/kavach, agent.enabled) is the maintained path; this is the raw equivalent.
+# Needs the image to carry the same binary; /proc poll only (no eBPF in the stock image).
+# The controller uses a self-signed certificate: mount its CA and pass -ca (see docs/run-modes.md).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kavach-agent
+  namespace: zyvor-edr
+spec:
+  selector:
+    matchLabels: {app: kavach-agent}
+  template:
+    metadata:
+      labels: {app: kavach-agent}
+    spec:
+      hostPID: true
+      automountServiceAccountToken: false
+      tolerations: [{operator: Exists}]
+      containers:
+      - name: agent
+        image: ghcr.io/zyvorai/kavach:0.1.1
+        args: ["-mode","agent","-url","https://zyvor-edr-controller.zyvor-edr.svc:8099","-queue","/var/lib/kavach/outbox","-ca","/run/tls/tls.crt"]
+        env:
+        - name: KAVACH_TOKEN
+          valueFrom:
+            secretKeyRef: {name: zyvor-edr-admin, key: token}
+        volumeMounts:
+        - {name: outbox, mountPath: /var/lib/kavach/outbox}
+        - {name: ca, mountPath: /run/tls, readOnly: true}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: ["ALL"]}
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 500m, memory: 256Mi}
+      volumes:
+      - {name: outbox, emptyDir: {}}
+      - name: ca
+        secret: {secretName: zyvor-edr-tls, items: [{key: tls.crt, path: tls.crt}]}

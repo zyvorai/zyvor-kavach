@@ -1,7 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+# UNVERIFIED: written for review; not loaded by systemd or checked with systemd-analyze.
+#
+# Runs as root so the /proc poll sees every user's processes (modules and connections need it).
+# eBPF sensors (-ebpf-exits, -ebpf-sensors; build with -tags kavachbpf) also need root, or CAP_BPF +
+# CAP_PERFMON (+ CAP_SYS_RESOURCE on older kernels): add them to CapabilityBoundingSet and AmbientCapabilities
+# only if you enable those flags. Without eBPF, no capability is needed beyond reading /proc as root.
+# To trade visibility for least privilege, set User=kavach (own processes plus world-readable /proc fields only).
 [Unit]
-Description=Zyvor EDR prototype observation agent
+Description=Kavach observation-only agent
 After=network-online.target
 Wants=network-online.target
+
 [Service]
 Type=simple
 User=root
@@ -9,10 +18,28 @@ EnvironmentFile=/etc/kavach/agent.env
 ExecStart=/usr/local/bin/kavach -mode agent -url https://edr.internal.example:8099 -queue /var/lib/kavach/outbox -ca /etc/kavach/ca.pem -watch-files /srv/edr-canary
 Restart=on-failure
 RestartSec=10
+StateDirectory=kavach
+StateDirectoryMode=0700
+UMask=0077
 NoNewPrivileges=true
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+AmbientCapabilities=
 ProtectSystem=strict
-ProtectHome=true
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
 ReadWritePaths=/var/lib/kavach
-# Carefully review any other sandboxing: /proc must remain visible.
+# /proc must remain visible: do not add ProtectProc= or ProcSubset=pid. -watch-files needs the path readable.
+
 [Install]
 WantedBy=multi-user.target
