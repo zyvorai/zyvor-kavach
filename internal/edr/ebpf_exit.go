@@ -31,6 +31,12 @@ type KernelEvent struct {
 	Path                           string
 	Last                           bool // exit: the last thread of the process, so the process has ended
 	TID                            uint32
+	// Connect tuple (net events). The connect program does not read the sockaddr, so these are zero except
+	// Protocol, which it sets to 6 as a best-effort label; see docs/ebpf.md.
+	DAddr    uint32
+	DPort    uint16
+	SPort    uint16
+	Protocol uint8
 }
 
 func cstr(b []byte) string {
@@ -49,6 +55,7 @@ func DecodeKernelEvent(b []byte) (KernelEvent, error) {
 	return KernelEvent{
 		Type: le.Uint32(b[0:]), PID: le.Uint32(b[4:]), PPID: le.Uint32(b[8:]), UID: le.Uint32(b[12:]), GID: le.Uint32(b[16:]),
 		Ret: le.Uint32(b[20:]), CgroupID: le.Uint64(b[24:]), Comm: cstr(b[32:48]), Path: cstr(b[48:176]), Last: b[185] != 0, TID: le.Uint32(b[188:]),
+		DAddr: le.Uint32(b[176:]), DPort: le.Uint16(b[180:]), SPort: le.Uint16(b[182:]), Protocol: b[184],
 	}, nil
 }
 

@@ -37,6 +37,7 @@ func main() {
 	reportExits := flag.Bool("report-exits", false, "agent: report processes that have ended (process_exit events; needs a server that knows the type)")
 	reportModules := flag.Bool("report-modules", false, "agent: report libraries mapped from outside the system library directories (module events; run as root to see other users' processes)")
 	kernelExits := flag.Bool("ebpf-exits", false, "agent: take process exits, with exit codes and short-lived processes, from the kernel (build with -tags kavachbpf; needs root, BTF and kavach_process.o; implies -report-exits; falls back to polling if it cannot load)")
+	kernelSensors := flag.String("ebpf-sensors", "", "agent: comma-separated kernel sensors to attach, from exec, file, priv, net, or all (build with -tags kavachbpf; needs root, BTF and the kavach_*.o objects; observation only; counted and logged, not yet sent to the server; default none)")
 	reportAI := flag.Bool("report-ai-agents", false, "agent: report running AI coding agents, MCP servers and local model servers, by name shape only (ai_agent events; needs a server that knows the type)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
 	flag.Parse()
@@ -132,6 +133,11 @@ func main() {
 				log.Printf("agent: process exits and exit codes come from the kernel")
 			}
 		}
+		if sensors, err := edr.ParseKernelSensors(*kernelSensors); err != nil {
+			log.Fatal(err)
+		} else if len(sensors) > 0 {
+			startKernelSensors(ctx, sensors)
+		}
 		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
 		if *reportExits || *reportModules || *reportConns || *reportAI {
 			// Undelivered signals survive a restart of the agent; they sit next to the durable event queue.
@@ -187,4 +193,44 @@ func loopbackURL(raw string) bool {
 	}
 	ip := net.ParseIP(h)
 	return ip != nil && ip.IsLoopback()
+}
+
+// startKernelSensors attaches the opt-in kernel sensors and counts what they report. The events are not sent to the
+// server: none of them maps onto an existing telemetry type (see docs/ebpf.md), so the agent logs a count by type
+// once a minute, and only when it changed. No path, command or argument is logged. A sensor that fails to start is
+// logged and the agent carries on without it.
+func startKernelSensors(ctx context.Context, sensors []string) {
+	var counts edr.KernelEventCounter
+	stop, statuses, err := edr.StartKernelSensors(ctx, "", sensors, func(_ string, ev edr.KernelEvent) { counts.Add(ev.Type) })
+	for _, st := range statuses {
+		if st.Err != nil {
+			log.Printf("agent: kernel sensor %s not started: %v", st.Sensor, st.Err)
+			continue
+		}
+		log.Printf("agent: kernel sensor %s attached %v", st.Sensor, st.Attached)
+		for prog, why := range st.Failed {
+			log.Printf("agent: kernel sensor %s: %s not attached: %s", st.Sensor, prog, why)
+		}
+	}
+	if err != nil {
+		log.Printf("agent: no kernel sensor running: %v", err)
+		return
+	}
+	_ = stop // StartKernelSensors detaches everything when ctx ends
+	go func() {
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		var last string
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if cur := fmt.Sprint(counts.Snapshot()); cur != last {
+					last = cur
+					log.Printf("agent: kernel sensor events so far: %s", cur)
+				}
+			}
+		}
+	}()
 }
