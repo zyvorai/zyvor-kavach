@@ -43,6 +43,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | Doc | Audience |
 |-----|----------|
 | [ebpf.md](ebpf.md) | Sensor / kernel observe |
+| [host-identity.md](host-identity.md) | Host naming rule for joining Netra flows to Kavach processes |
 | [telemetry-types.md](telemetry-types.md) | Registry, DNS, auth and module telemetry |
 | [syslog-listener.md](syslog-listener.md) | Agentless syslog from network gear |
 | [cloud-audit.md](cloud-audit.md) | CloudTrail, Azure, GCP, Okta and M365 audit-log detection |
