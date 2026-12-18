@@ -25,6 +25,10 @@ func registerMutateTools(srv *mcpserver.Server, c *client) error {
 			"question":   strProp("Question"),
 			"finding_id": strProp("Finding ID"),
 		}), bodyFields: true},
+		{name: "kavach_ai_investigate", method: "POST", path: "/v1/ai/investigate", description: "Evidence-bound investigation of one finding: the server states what the retained process story and nearby findings show, each statement citing evidence ids; if the controller has a model configured it is called once with that evidence only and any claim without evidence in the bundle is dropped. Reads only and changes nothing in Kavach; it never suggests blocking, killing or isolating. It is a POST, so it needs the mutation flag. Set model=false to skip the model.", schema: objSchema(map[string]any{
+			"finding_id": strProp("Finding ID (required)"),
+			"model":      map[string]any{"type": "boolean", "description": "false skips the model even when one is configured"},
+		}, "finding_id"), bodyFields: true},
 		{name: "kavach_ai_memory_set", method: "POST", path: "/v1/ai/memory", description: "Store analyst memory key/values.", schema: objSchema(map[string]any{"preferred_view": strProp("Example preference key")}), bodyFields: true},
 		{name: "kavach_detections_triage", method: "POST", path: "/v1/detections/triage", description: "Triage a detection status/assignee.", schema: objSchema(map[string]any{
 			"id":       strProp("Detection ID (det-...)"),

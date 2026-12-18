@@ -4599,6 +4599,12 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <p><button type="button" class="secondary" id="ptree-story" hidden>Open process story</button></p>
       </div>
       <div class="drawer-section">
+        <h3>Investigation</h3>
+        <p class="pt-hint">Lists what the retained process story and nearby findings show, each with the evidence it rests on. If the server has a model configured, selecting the button also sends that evidence (credential-looking text removed) to it once.</p>
+        <p><button type="button" class="secondary" id="inv-go">Investigate this finding</button></p>
+        <div id="inv-out" aria-live="polite"></div>
+      </div>
+      <div class="drawer-section">
         <h3>AI score</h3>
         <div class="score-line">
           <span class="score-num" id="ai-score-num">—</span>
@@ -5504,6 +5510,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     syncIncidentFindingSelect();
     if (typeof fbDrawerOpen === 'function') fbDrawerOpen(finding.id);
     loadAIScore(finding.id);
+    $('inv-out').replaceChildren(); invToken++;
     { const sb = $('ptree-story'); if (sb) sb.hidden = !(finding.host && finding.pid > 0); }
     loadProcessTree(finding.id);
   }
@@ -8797,6 +8804,53 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     });
   }
   $('prv-proc-go').addEventListener('click', psGo);
+  let invToken = 0;
+  function invList(parent, title, items, render) {
+    if (!items || !items.length) return;
+    parent.appendChild(el('h4', title));
+    const ul = document.createElement('ul');
+    ul.className = 'ui-list';
+    items.forEach((x) => ul.appendChild(render(x)));
+    parent.appendChild(ul);
+  }
+  function invStatement(x) {
+    const li = document.createElement('li');
+    li.appendChild(document.createTextNode(x.text || ''));
+    li.appendChild(el('span', ' [' + (x.evidence || []).join(', ') + ']', 'ps-attrs'));
+    return li;
+  }
+  async function runInvestigation() {
+    const out = $('inv-out');
+    const f = (cache.findings || []).find((x) => x.id === selectedFindingId);
+    if (!f) return;
+    const my = ++invToken;
+    out.replaceChildren(el('p', 'Investigating…', 'hint'));
+    out.setAttribute('aria-busy', 'true');
+    let r;
+    try { r = await request('/v1/ai/investigate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ finding_id: f.id }) }); }
+    catch (e) { if (my !== invToken) return; out.removeAttribute('aria-busy'); out.replaceChildren(el('p', 'The investigation could not run (' + e.message + ').', 'hint')); return; }
+    if (my !== invToken) return;
+    out.removeAttribute('aria-busy');
+    out.replaceChildren();
+    const inv = (r || {}).investigation || {};
+    invList(out, 'What the evidence shows', inv.observations, invStatement);
+    const m = inv.model || {};
+    const label = { ok: 'A model was asked once with this evidence only.', not_configured: 'No model is configured on the server, so only the evidence-based observations above are shown.', skipped: 'The model was skipped.', unreachable: 'The model could not be reached; only the observations above are shown.', unparseable: 'The model answered in a form that could not be read; its answer is not shown.' }[m.status] || '';
+    if (label) out.appendChild(el('p', label, 'hint'));
+    if (m.used) {
+      out.appendChild(el('h4', 'Model verdict: ' + (m.verdict || 'unknown') + (m.confidence ? ' (confidence ' + Math.round(m.confidence * 100) + '%)' : '')));
+      invList(out, 'Claims with evidence', m.claims, invStatement);
+      if (m.dropped_claims) out.appendChild(el('p', m.dropped_claims + ' claim(s) were dropped because they cited no evidence in the bundle. The verdict is a lead, not a determination.', 'hint'));
+      invList(out, 'Things to look at next', m.next_steps, (s) => el('li', s));
+    }
+    invList(out, 'Not available', inv.not_available, (s) => el('li', s));
+    const det = document.createElement('details');
+    det.appendChild(el('summary', 'Evidence (' + (inv.evidence || []).length + ')'));
+    const tb = uiTable(det, ['Id', 'Time', 'What']);
+    (inv.evidence || []).forEach((e) => tableRow(tb, [e.id, pxTime(e.time), e.summary]));
+    out.appendChild(det);
+  }
+  $('inv-go').addEventListener('click', runInvestigation);
   $('prv-proc-pid').addEventListener('keydown', (e) => { if (e.key === 'Enter') psGo(); });
   $('ptree-story').addEventListener('click', () => {
     const f = (cache.findings || []).find((x) => x.id === selectedFindingId);

@@ -51,7 +51,7 @@ HTTP calls have a 30 second timeout. The server speaks MCP over stdio only; ther
 
 ## How many tools
 
-Measured at this commit with `tools/list`: **432 tools in the default read-only mode, 506 with
+Measured at this commit with `tools/list`: **432 tools in the default read-only mode, 507 with
 `KAVACH_MCP_ALLOW_MUTATIONS=true`**. Names are mostly `kavach_<area>_<thing>`, but several families use a bare prefix
 (`fleet_*`, `ml_*`, `vulns_*`, `inspect_*`, `syslog_*`, `detections_scheduled_*`, `exceptions_*`, `reports_scheduled_*`,
 `tuning_*`, `digest_*`, `global_search`, `export_*`). Use your client's tool list rather than guessing names. The counts

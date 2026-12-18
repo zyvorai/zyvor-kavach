@@ -109,7 +109,7 @@ In the console: **Detect**, **Detections**, **Hunt**.
 ./bin/kavachctl ai chat 'summarize open high severity findings'
 ```
 
-Optional LLM: set `KAVACH_LLM_URL` to an OpenAI-compatible chat completions endpoint. Without it, heuristics still answer.
+Optional LLM: set `KAVACH_LLM_URL` to an endpoint that accepts `{"prompt": "..."}` and returns `{"text": "..."}` (not an OpenAI chat completions endpoint; put a small adapter in front of one). Without it, heuristics still answer.
 
 Console: **AI Hub**.
 
