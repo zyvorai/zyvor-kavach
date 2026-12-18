@@ -63,8 +63,8 @@ func TestResourceTemplates(t *testing.T) {
 	if got := text(2); !strings.Contains(got, `"f-2"`) || strings.Contains(got, `"f-1"`) {
 		t.Errorf("finding: %q", got)
 	}
-	if res, _ := r[3]["result"].(map[string]any); res["isError"] != true {
-		t.Errorf("missing finding should be an error: %v", r[3])
+	if e, _ := r[3]["error"].(map[string]any); e == nil || e["code"] != float64(-32002) || r[3]["result"] != nil {
+		t.Errorf("missing finding should be a JSON-RPC resource error: %v", r[3])
 	}
 	var host map[string]any
 	if err := json.Unmarshal([]byte(text(4)), &host); err != nil || host["host"] != "my host" || host["findings"] == nil || host["storyline"] == nil {
