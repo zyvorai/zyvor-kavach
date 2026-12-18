@@ -87,3 +87,20 @@ func between(t *testing.T, s, a, b string) string {
 	}
 	return s[i : i+j]
 }
+
+// The finding drawer must show why the model's claims were dropped, not only how many, and must do
+// so as text (the reasons can quote ids the model made up).
+func TestDashboardInvestigateShowsDroppedReasons(t *testing.T) {
+	src := dashSrc(t)
+	body := between(t, src, "async function runInvestigation()", "$('inv-go').addEventListener")
+	i := strings.Index(body, "m.dropped_reasons")
+	if i < 0 {
+		t.Fatal("the investigation drawer does not render dropped_reasons")
+	}
+	if strings.Contains(body, "innerHTML") || strings.Contains(body, "insertAdjacentHTML") {
+		t.Error("the investigation drawer must not use innerHTML")
+	}
+	if !strings.Contains(body[i:], "el('li'") {
+		t.Error("dropped reasons must be rendered as text list items")
+	}
+}
