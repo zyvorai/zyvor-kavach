@@ -3,12 +3,17 @@ package edr
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -33,19 +38,22 @@ type NetraPoller struct {
 
 // PollerStatus is updated by the background poller for Integrations UI.
 var (
-	pollerMu     sync.Mutex
-	pollerLastOK time.Time
-	pollerLastEr string
-	pollerURL    string
+	pollerMu                      sync.Mutex
+	pollerLastOK                  time.Time
+	pollerLastEr                  string
+	pollerURL                     string
+	pollerIngested, pollerSkipped int
 )
 
 func NetraPollerStatus() map[string]any {
 	pollerMu.Lock()
 	defer pollerMu.Unlock()
 	out := map[string]any{
-		"configured": pollerURL != "",
-		"url":        pollerURL,
-		"last_error": pollerLastEr,
+		"configured":     pollerURL != "",
+		"url":            pollerURL,
+		"last_error":     pollerLastEr,
+		"ingested":       pollerIngested,
+		"skipped_no_pid": pollerSkipped,
 	}
 	if !pollerLastOK.IsZero() {
 		out["last_ok"] = pollerLastOK.Format(time.RFC3339)
@@ -73,7 +81,17 @@ func NewNetraPollerFromEnv() *NetraPoller {
 			interval = d
 		}
 	}
-	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: insecure}} //nolint:gosec // lab opt-in
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: insecure} //nolint:gosec // lab opt-in
+	if ca := os.Getenv("KAVACH_NETRA_CA_FILE"); ca != "" {
+		pem, err := os.ReadFile(ca)
+		pool := x509.NewCertPool()
+		if err != nil || !pool.AppendCertsFromPEM(pem) {
+			log.Printf("netra poller: KAVACH_NETRA_CA_FILE %q unusable (%v); not armed", ca, err)
+			return nil
+		}
+		tlsCfg.RootCAs = pool
+	}
+	tr := &http.Transport{TLSClientConfig: tlsCfg}
 	pollerMu.Lock()
 	pollerURL = strings.TrimRight(u, "/")
 	pollerMu.Unlock()
@@ -136,47 +154,44 @@ func (p *NetraPoller) Run(ctx context.Context) {
 	}
 }
 
+// netraFlowRecord is one row of Netra's GET /api/v1/flows/history (internal/flowlog.Record on the Netra side).
+type netraFlowRecord struct {
+	ObservedAt time.Time `json:"observedAt"`
+	Node       string    `json:"node"`
+	Peer       string    `json:"peer"`
+	Port       int       `json:"port"`
+	Protocol   string    `json:"protocol"`
+	Direction  string    `json:"direction"`
+	PID        int       `json:"pid"`
+	Comm       string    `json:"comm"`
+}
+
+// tick reads Netra's observed flows since the last one seen and posts each as a network event. These are
+// observations, not verdicts: Netra's flow records carry no allow/deny, so Verdict stays empty and the
+// netra-denied-process correlation (which needs a deny) is never triggered by them.
 func (p *NetraPoller) tick(ctx context.Context) error {
-	// Prefer a lightweight findings/drops style endpoint; fall back to health-gated stub.
-	paths := []string{
-		"/api/v1/drops", "/v1/drops", "/api/v1/findings", "/v1/findings",
-		"/api/v1/network-events", "/v1/network-events", "/api/v1/events",
+	since := p.lastCursor
+	if since == "" {
+		since = time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339Nano)
 	}
-	var body []byte
-	var lastErr error
-	for _, path := range paths {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.NetraURL+path, nil)
-		if err != nil {
-			return err
-		}
-		if p.APIKey != "" {
-			req.Header.Set("Authorization", "Bearer "+p.APIKey)
-			req.Header.Set("X-API-Key", p.APIKey)
-		}
-		resp, err := p.client.Do(req)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-		resp.Body.Close()
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			body = b
-			break
-		}
-		lastErr = fmt.Errorf("%s → HTTP %d", path, resp.StatusCode)
+	q := url.Values{"since": {since}, "limit": {"1000"}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.NetraURL+"/api/v1/flows/history?"+q.Encode(), nil)
+	if err != nil {
+		return err
 	}
-	if body == nil {
-		// Still verify Netra is up for demo wiring.
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, p.NetraURL+"/healthz", nil)
-		resp, err := p.client.Do(req)
-		if err != nil {
-			return fmt.Errorf("netra unreachable: %w (last %v)", err, lastErr)
-		}
-		resp.Body.Close()
-		return lastErr
+	if p.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+p.APIKey)
 	}
-	events, err := normalizeNetraPayload(body)
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("netra unreachable: %w", err)
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("netra /api/v1/flows/history → HTTP %d", resp.StatusCode)
+	}
+	events, newest, skipped, err := normalizeNetraFlows(body)
 	if err != nil {
 		return err
 	}
@@ -185,88 +200,64 @@ func (p *NetraPoller) tick(ctx context.Context) error {
 			return err
 		}
 	}
+	if !newest.IsZero() {
+		p.lastCursor = newest.Format(time.RFC3339Nano)
+	}
+	pollerMu.Lock()
+	pollerIngested += len(events)
+	pollerSkipped += skipped
+	pollerMu.Unlock()
 	return nil
 }
 
-func normalizeNetraPayload(body []byte) ([]NetworkEvent, error) {
-	// Accept either a JSON array or {items:[...]} / {drops:[...]}.
-	var raw any
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, err
+// normalizeNetraFlows maps Netra flow records to Kavach network events. Records without a PID are skipped
+// (Kavach joins on host+PID and rejects PID<=0) and counted; nothing is invented. Returns the newest
+// observedAt seen, so the next poll can start there (events are de-duplicated by their stable ID).
+func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, skipped int, err error) {
+	var res struct {
+		Records []netraFlowRecord `json:"records"`
 	}
-	var items []map[string]any
-	switch v := raw.(type) {
-	case []any:
-		for _, x := range v {
-			if m, ok := x.(map[string]any); ok {
-				items = append(items, m)
-			}
-		}
-	case map[string]any:
-		for _, key := range []string{"items", "drops", "findings", "data"} {
-			if arr, ok := v[key].([]any); ok {
-				for _, x := range arr {
-					if m, ok := x.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-				break
-			}
-		}
+	if err = json.Unmarshal(body, &res); err != nil {
+		return nil, time.Time{}, 0, err
 	}
-	out := []NetworkEvent{}
-	now := time.Now().UTC()
-	for i, m := range items {
-		n := NetworkEvent{Source: "netra", Verdict: "deny", Time: now}
-		if h, ok := m["host"].(string); ok {
-			n.Host = h
+	for _, r := range res.Records {
+		if r.ObservedAt.After(newest) {
+			newest = r.ObservedAt
 		}
-		if h, ok := m["node"].(string); ok && n.Host == "" {
-			n.Host = h
+		proto := strings.ToLower(r.Protocol)
+		if r.PID <= 0 || r.Node == "" || r.Peer == "" || r.ObservedAt.IsZero() || (proto != "tcp" && proto != "udp") || r.Port < 0 || r.Port > 65535 {
+			skipped++
+			continue
 		}
-		if d, ok := m["destination"].(string); ok {
-			n.Destination = d
+		n := NetworkEvent{
+			ID:          netraFlowID(r),
+			Time:        r.ObservedAt.UTC(),
+			Host:        r.Node,
+			PID:         r.PID,
+			Destination: net.JoinHostPort(r.Peer, strconv.Itoa(r.Port)),
+			Source:      "netra",
+			Proto:       proto,
+			DstPort:     r.Port,
+			Direction:   "outbound",
 		}
-		if d, ok := m["dst"].(string); ok && n.Destination == "" {
-			n.Destination = d
+		if net.ParseIP(r.Peer) != nil {
+			n.DstIP = r.Peer
 		}
-		if pid, ok := asInt(m["pid"]); ok {
-			n.PID = pid
+		if strings.EqualFold(r.Direction, "ingress") {
+			n.Direction = "inbound"
 		}
-		if n.Host == "" {
-			n.Host = "netra-unknown"
-		}
-		if n.PID <= 0 {
-			n.PID = 1
-		}
-		if n.Destination == "" {
-			n.Destination = "unknown:0"
-		}
-		if id, ok := m["id"].(string); ok {
-			n.ID = id
-		} else {
-			n.ID = fmt.Sprintf("netra-poll-%d-%d", now.Unix(), i)
+		if !n.validTuple() {
+			skipped++
+			continue
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	return out, newest, skipped, nil
 }
 
-func asInt(v any) (int, bool) {
-	switch t := v.(type) {
-	case float64:
-		return int(t), true
-	case int:
-		return t, true
-	case json.Number:
-		i, err := t.Int64()
-		return int(i), err == nil
-	case string:
-		i, err := strconv.Atoi(t)
-		return i, err == nil
-	default:
-		return 0, false
-	}
+func netraFlowID(r netraFlowRecord) string {
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%d|%s|%s|%d", r.Node, r.ObservedAt.UnixNano(), r.Peer, r.Port, r.Protocol, r.Direction, r.PID)))
+	return "netra-" + hex.EncodeToString(h[:12])
 }
 
 func (p *NetraPoller) post(ctx context.Context, n NetworkEvent) error {
