@@ -4,6 +4,23 @@
 
 char LICENSE[] SEC("license") = "Dual BSD/GPL";
 
+/* Just the kernel fields this file reads, declared here so that it builds without a generated vmlinux.h. They are
+   CO-RE: the loader matches them by name against the running kernel's BTF, so offsets come from that kernel. */
+typedef struct { int counter; } atomic_t;
+
+struct signal_struct {
+	atomic_t live;
+} __attribute__((preserve_access_index));
+
+struct task_struct {
+	int pid;
+	int tgid;
+	int exit_code;
+	struct task_struct *real_parent;
+	struct signal_struct *signal;
+	char comm[16];
+} __attribute__((preserve_access_index));
+
 struct {
 	__uint(type, BPF_MAP_TYPE_RINGBUF);
 	__uint(max_entries, 1 << 24);
