@@ -144,7 +144,7 @@ Every page has the hash `#/<id>` using the id column. Endpoints are what the pag
 |------|----|-------|----------------------|------|
 | Models | `models` | `g 0` | See the Models page section | `/v1/ml/*` |
 | Inspector | `inspector` | `g 9` | See the Inspector page section | `/v1/inspect/*` |
-| Provenance | `provenance` | `g [` | Findings grouped into ranked stories over a process graph; open a story for its sub-graph; status lists limitations | `/v1/prov/status`, `/v1/prov/stories`, `/v1/prov/trace` |
+| Provenance | `provenance` | `g [` | Findings grouped into ranked stories over a process graph; open a story for its sub-graph; status lists limitations; a Process story panel shows one process from start to exit | `/v1/prov/status`, `/v1/prov/stories`, `/v1/prov/trace`, `/v1/prov/process` |
 | Ransomware behaviour | `ransomware-behaviour` | `g ]` | Per-host score over sliding windows of file events; ranked hosts and a timeline. Never blocks or quarantines | `/v1/ransom/status`, `/v1/ransom/hosts`, `/v1/ransom/host` |
 | TTP similarity | `ttp` | `g ;` | Compare a host's techniques, or a typed list such as `T1059, T1003`, with summaries of public adversary reporting; next-technique hints and chains | `/v1/ttp/similar`, `/v1/ttp/next`, `/v1/ttp/chains` |
 | Competitive | `competitive` | `g %` | Feature matrix built from public vendor documentation, and the backlog. Not a benchmark. See [competitive-analysis](competitive-analysis.md) | `/v1/world/competitive` |

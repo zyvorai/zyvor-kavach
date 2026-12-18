@@ -168,6 +168,7 @@ func provFloat(r *http.Request, name string, def float64) float64 {
 
 // RegisterProvenance wires the observation-only provenance-graph routes.
 func RegisterProvenance(mux *http.ServeMux, token string, store *Store) {
+	registerProcStory(mux, token, store)
 	mux.HandleFunc("GET /v1/prov/graph", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r, token) {
 			return
