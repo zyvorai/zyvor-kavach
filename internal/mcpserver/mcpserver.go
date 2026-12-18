@@ -305,6 +305,8 @@ const (
 	codeParseError     = -32700
 	codeMethodNotFound = -32601
 	codeInvalidParams  = -32602
+	// codeResourceError is the MCP code for a resource that cannot be read (not found, or its backend failed).
+	codeResourceError = -32002
 )
 
 // Serve reads newline-delimited JSON-RPC messages from r, dispatches
@@ -351,6 +353,9 @@ func (s *Server) handleLine(ctx context.Context, line []byte, w io.Writer, write
 			"capabilities":    map[string]any{"tools": map[string]any{}, "prompts": map[string]any{}, "resources": map[string]any{}},
 			"serverInfo":      map[string]any{"name": s.name, "version": s.version},
 		}, nil)
+
+	case "ping":
+		s.respond(w, writeMu, msg, map[string]any{}, nil)
 
 	case "notifications/initialized":
 		// No-op acknowledgement; notifications never get a response line.
@@ -536,7 +541,8 @@ func (s *Server) handleResourcesRead(ctx context.Context, w io.Writer, writeMu *
 	if res.Read != nil {
 		out, err := res.Read(ctx)
 		if err != nil {
-			s.respond(w, writeMu, msg, toolCallResult(err.Error(), true), nil)
+			// resources/read has no isError result shape (that is for tools/call): answer with a JSON-RPC error.
+			s.respond(w, writeMu, msg, nil, &rpcError{Code: codeResourceError, Message: err.Error()})
 			return
 		}
 		text = out
