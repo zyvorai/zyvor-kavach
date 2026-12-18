@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -123,6 +124,9 @@ func main() {
 			log.Fatal(err)
 		}
 		scanner := edr.NewScanner("/proc", host)
+		if msg := procMissing("/proc", runtime.GOOS); msg != "" {
+			log.Print(msg)
+		}
 		if *kernelExits {
 			*reportExits = true
 			stopK, err := edr.StartKernelExits(ctx, "", func(ev edr.KernelEvent) { scanner.IngestKernelExit(ev, time.Now()) })
@@ -233,4 +237,14 @@ func startKernelSensors(ctx context.Context, sensors []string) {
 			}
 		}
 	}()
+}
+
+// procMissing returns a warning when the process source the agent reads does not exist (macOS, Windows, a
+// container without /proc), and "" when it is there. Without it the agent still enrols and sends heartbeats, but it
+// observes no process, signal or finding, and nothing else says so.
+func procMissing(root, goos string) string {
+	if _, err := os.Stat(root); err == nil {
+		return ""
+	}
+	return fmt.Sprintf("agent: %s is not available on this system (%s): this agent enrols and sends heartbeats but observes no processes, so no events, signals or findings will come from it; the -report-* and -ebpf-* options have no effect here. Process observation is Linux-only", root, goos)
 }
