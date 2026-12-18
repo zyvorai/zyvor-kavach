@@ -33,7 +33,9 @@ struct kavach_event {
 	__u16 dport;
 	__u16 sport;
 	__u8  protocol;
-	__u8  _pad[3];
+	__u8  last;     /* exit events: 1 when this was the last thread of the process (see kavach_process.bpf.c) */
+	__u8  _pad[2];
+	__u32 tid;      /* thread id of the task that produced the event */
 };
 
 #endif /* KAVACH_COMMON_H */

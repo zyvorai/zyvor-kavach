@@ -112,7 +112,10 @@ var seqCatalogue = []seqCatalog{
 		{Name: "guid", Type: ftString, Optional: true}, {Name: "executable", Type: ftString, Optional: true},
 		{Name: "command", Type: ftString, Optional: true},
 		{Name: "observed_ms", Type: ftInt, Optional: true, Note: "how long the process was seen running: a lower bound on its life"},
-	}, []SeqAbsent{{"exit_code", "a poll sees that a process is gone, not how it ended"}}},
+		{Name: "exit_code", Type: ftInt, Optional: true, Note: "only on events from the kernel sensor (source ebpf); absent when not known, and 0 is a real code"},
+		{Name: "signal", Type: ftInt, Optional: true, Note: "the signal that ended the process, 0 if none (kernel sensor only)"},
+		{Name: "source", Type: ftString, Optional: true, Note: "proc|ebpf"},
+	}, nil},
 	{"ai_agent", "telemetry ring (type ai_agent)", []SeqField{
 		seqHost, seqPIDOpt, {Name: "user", Type: ftString, Optional: true},
 		{Name: "guid", Type: ftString, Optional: true}, {Name: "executable", Type: ftString, Optional: true},

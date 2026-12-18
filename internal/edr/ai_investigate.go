@@ -183,7 +183,14 @@ func BuildInvestigation(f Finding, sn provSnapshot, tel map[string][]TelemetryEv
 			res.Observations = append(res.Observations, InvStatement{Text: fmt.Sprintf("%d file event(s) are attributed to it.", n), Evidence: cite("file", 5)})
 		}
 		if st.Exited && len(ids["exit"]) > 0 {
-			res.Observations = append(res.Observations, InvStatement{Text: "It is no longer running (the exit code is not known).", Evidence: ids["exit"]})
+			text := "It is no longer running (the exit code is not known)."
+			for _, e := range st.Entries {
+				if e.Kind == "exit" && e.Attrs["source"] == "ebpf" {
+					text = "The kernel sensor reports that it ended: " + e.Title + "." // exit code or signal, as recorded
+					break
+				}
+			}
+			res.Observations = append(res.Observations, InvStatement{Text: text, Evidence: ids["exit"]})
 		} else if !st.Exited {
 			res.NotAvailable = append(res.NotAvailable, "No exit was recorded, so whether the process is still running is unknown.")
 		}

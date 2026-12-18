@@ -214,6 +214,10 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 		f["module_path"], f["hash"], f["signed"], f["signer"], f["kind"] = e.ModulePath, e.Hash, e.Signed, e.Signer, e.Kind
 	case "process_exit":
 		f["guid"], f["executable"], f["command"], f["observed_ms"] = e.GUID, e.Executable, e.Command, e.ObservedMS
+		if e.ExitCode != nil {
+			f["exit_code"] = int64(*e.ExitCode)
+		}
+		f["signal"], f["source"] = int64(e.Signal), e.Source
 	case "ai_agent":
 		f["guid"], f["executable"], f["command"], f["key"], f["kind"] = e.GUID, e.Executable, e.Command, e.Key, e.Kind
 	}

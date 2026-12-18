@@ -34,6 +34,7 @@ func main() {
 	period := flag.Duration("interval", 3*time.Second, "process polling interval")
 	reportExits := flag.Bool("report-exits", false, "agent: report processes that have ended (process_exit events; needs a server that knows the type)")
 	reportModules := flag.Bool("report-modules", false, "agent: report libraries mapped from outside the system library directories (module events; run as root to see other users' processes)")
+	kernelExits := flag.Bool("ebpf-exits", false, "agent: take process exits, with exit codes and short-lived processes, from the kernel (build with -tags kavachbpf; needs root, BTF and kavach_process.o; implies -report-exits; falls back to polling if it cannot load)")
 	reportAI := flag.Bool("report-ai-agents", false, "agent: report running AI coding agents, MCP servers and local model servers, by name shape only (ai_agent events; needs a server that knows the type)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
 	flag.Parse()
@@ -119,6 +120,16 @@ func main() {
 			log.Fatal(err)
 		}
 		scanner := edr.NewScanner("/proc", host)
+		if *kernelExits {
+			*reportExits = true
+			stopK, err := edr.StartKernelExits(ctx, "", func(ev edr.KernelEvent) { scanner.IngestKernelExit(ev, time.Now()) })
+			if err != nil {
+				log.Printf("agent: kernel exit sensor not started, exits stay polled (no exit codes): %v", err)
+			} else {
+				defer stopK()
+				log.Printf("agent: process exits and exit codes come from the kernel")
+			}
+		}
 		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
 		if *reportExits || *reportModules || *reportConns || *reportAI {
 			// Undelivered signals survive a restart of the agent; they sit next to the durable event queue.
