@@ -1,0 +1,18 @@
+package main
+
+import "testing"
+
+func TestLoopbackURL(t *testing.T) {
+	yes := []string{"http://127.0.0.1:8099", "http://127.0.0.1:8097", "http://localhost:3000", "http://localhost", "http://[::1]:8099", "http://127.1.2.3:80"}
+	no := []string{"http://example.com", "http://10.0.0.5:8099", "http://127.0.0.1.example.com:8099", "http://localhost.example.com", "http://0.0.0.0:8099", "http://192.0.2.1", "http://%zz", "http://"}
+	for _, u := range yes {
+		if !loopbackURL(u) {
+			t.Errorf("%s should be loopback", u)
+		}
+	}
+	for _, u := range no {
+		if loopbackURL(u) {
+			t.Errorf("%s must not be treated as loopback", u)
+		}
+	}
+}

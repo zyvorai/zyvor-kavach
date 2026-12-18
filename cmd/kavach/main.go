@@ -21,7 +21,7 @@ import (
 func main() {
 	mode := flag.String("mode", "server", "server or agent")
 	listen := flag.String("listen", "127.0.0.1:8099", "API listen address")
-	url := flag.String("url", "http://127.0.0.1:8099", "server URL (HTTPS required for remote hosts)")
+	url := flag.String("url", "http://127.0.0.1:8099", "server URL (HTTPS required unless the host is this machine: localhost or a loopback address, any port)")
 	state := flag.String("state", "./data/findings.jsonl", "persistent finding file")
 	queue := flag.String("queue", "./data/outbox", "durable agent event queue directory")
 	registryPath := flag.String("credentials", "./data/agents.json", "hashed host credential registry (server)")

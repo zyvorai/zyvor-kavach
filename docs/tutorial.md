@@ -131,7 +131,7 @@ On Linux with clang you can build CO-RE objects:
 # pin under /sys/fs/bpf/kavach/ — see docs/ebpf.md
 ```
 
-Without pins, Kavach falls back to proc connector / `/proc` poll. That is expected on macOS and unprivileged hosts.
+Without pins, Kavach falls back to proc connector / `/proc` poll. That works on Linux, including unprivileged hosts. **macOS has no `/proc`, so the agent there enrols and heartbeats but observes no processes** (and the opt-in `-report-*` flags do nothing); observation is Linux-only today.
 
 Console: **Browse → eBPF**.
 

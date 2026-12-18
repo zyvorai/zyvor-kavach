@@ -83,7 +83,7 @@ console session. `POST /v1/ebpf/events` is capped at 4 MiB and `POST /v1/ebpf/fe
 (`bad json` on a malformed body). Feature ids: `exec`, `fork`, `exit`, `file`, `priv`, `memfd`, `ptrace`,
 `module`, `bpf`, `net`, `netra-mirror`.
 
-### Worked example (real output from a macOS lab, no kernel sensor)
+### Worked example (output from a macOS lab: the console and API only, since the macOS agent has no `/proc` and observes no processes)
 
 ```bash
 export KAVACH_URL=http://127.0.0.1:8099 KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
