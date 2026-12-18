@@ -14,7 +14,8 @@ import (
 
 // Sending the opt-in signals. They are not put through the durable process-event queue: they are posted straight
 // away, and what could not be posted is kept in memory (at most maxPendingSignals of each kind, oldest dropped)
-// and tried again on the next tick. A restart of the agent while the server is unreachable loses what is held.
+// and tried again on the next tick. With a spool directory (Scanner.SetSpool, agent_spool.go) what is held is also
+// kept on disk and reloaded at start; without one a restart of the agent while the server is unreachable loses it.
 
 const maxPendingSignals = 2000
 
@@ -135,6 +136,7 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 			sent++
 		}
 	}
+	s.saveSpool()
 	return sent, err
 }
 

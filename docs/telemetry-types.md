@@ -131,6 +131,10 @@ is a lower bound on a process's life. Connections are matched to processes throu
 `/proc/<pid>/fd`, one network namespace read once through one of its processes. A kernel (eBPF) source would
 know more; see `ebpf.md`.
 
-Events not accepted by the server are kept in memory (at most 2000 of each kind, oldest dropped) and tried again
-on the next tick; a restart of the agent loses what is held. A server older than this agent answers
+Events not accepted by the server are kept (at most 2000 of each kind, oldest dropped) and tried again on the
+next tick. They are also mirrored to one file, `signals-pending.json` (mode 0600), in a `signals` directory inside
+the agent's `-queue` directory, which is replaced whole whenever the held set changes and removed once everything
+is delivered; a restarted agent loads it and sends what it holds. Events older than 24 hours are dropped on load,
+a file that cannot be read is moved aside as `signals-pending.json.corrupt`, and what was found since the
+previous tick and not yet posted when the agent is killed is still lost. A server older than this agent answers
 `process_exit` with an error, which the agent logs once and keeps retrying.
