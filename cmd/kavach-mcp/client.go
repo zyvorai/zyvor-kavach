@@ -65,6 +65,10 @@ func (c *client) do(ctx context.Context, method, path string, body []byte, heade
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
+	if c.actor != "" {
+		// A label the controller records next to who authenticated; it never replaces that identity.
+		req.Header.Set("X-Kavach-Actor", c.actor)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

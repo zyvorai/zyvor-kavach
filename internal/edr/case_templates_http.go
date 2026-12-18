@@ -302,7 +302,7 @@ func registerCaseTemplates(mux *http.ServeMux, token string, st *ctState) {
 			http.Error(w, "case update failed", code)
 			return
 		}
-		_ = st.record(wsActor(admin), "case.assign", id+" -> "+orDash(a))
+		_ = st.record(wsActorR(r, admin), "case.assign", id+" -> "+orDash(a))
 		view(w, r, id, 200)
 	})
 	mux.HandleFunc("POST /v1/cases/{id}/apply-template", func(w http.ResponseWriter, r *http.Request) {
@@ -343,7 +343,7 @@ func registerCaseTemplates(mux *http.ServeMux, token string, st *ctState) {
 			wf.Checklist = append(wf.Checklist, it)
 		}
 		st.d.Workflows[id] = wf
-		st.journalLocked(wsActor(admin), "case.apply_template", id+" "+t.ID)
+		st.journalLocked(wsActorR(r, admin), "case.apply_template", id+" "+t.ID)
 		err := st.saveLocked()
 		st.mu.Unlock()
 		if err != nil {
@@ -355,7 +355,7 @@ func registerCaseTemplates(mux *http.ServeMux, token string, st *ctState) {
 		if h, ok := t.SLAHours[c.Severity]; ok {
 			note += fmt.Sprintf(" Resolve due %s (%dh from case creation, severity %s).", c.CreatedAt.Add(time.Duration(h)*time.Hour).Format(time.RFC3339), h, c.Severity)
 		}
-		internalCall(mux, r, "POST", "/v1/cases/"+id+"/comments", map[string]any{"text": note, "author": wsActor(admin)})
+		internalCall(mux, r, "POST", "/v1/cases/"+id+"/comments", map[string]any{"text": note, "author": wsActorR(r, admin)})
 		if len(t.Tags) > 0 {
 			merged := append([]string{}, c.Tags...)
 			have := map[string]bool{}
@@ -400,12 +400,12 @@ func registerCaseTemplates(mux *http.ServeMux, token string, st *ctState) {
 		it.Done = *in.Done
 		if it.Done {
 			now := ctNow()
-			it.By, it.DoneAt = wsActor(admin), &now
+			it.By, it.DoneAt = wsActorR(r, admin), &now
 		} else {
 			it.By, it.DoneAt = "", nil
 		}
 		wf.Checklist[n-1] = it
-		st.journalLocked(wsActor(admin), "case.checklist", fmt.Sprintf("%s step %d done=%v", id, n, it.Done))
+		st.journalLocked(wsActorR(r, admin), "case.checklist", fmt.Sprintf("%s step %d done=%v", id, n, it.Done))
 		serr := st.saveLocked()
 		st.mu.Unlock()
 		if serr != nil {

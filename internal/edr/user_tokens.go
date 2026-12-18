@@ -203,15 +203,31 @@ func requestUserToken(r *http.Request) (userTokenPrincipal, bool) {
 // token or a shared-token console session.
 func actorOf(r *http.Request, admin bool) string {
 	if p, ok := requestUserToken(r); ok {
-		return "user:" + p.User
+		return withVia(r, "user:"+p.User)
 	}
 	if !admin {
 		if who, ok := requestSessionWho(r); ok {
-			return "user:" + who.User // a console user's own session
+			return withVia(r, "user:"+who.User) // a console user's own session
 		}
 	}
-	return tuneActor(admin)
+	return withVia(r, tuneActor(admin))
 }
+
+var viaRe = regexp.MustCompile(`^[A-Za-z0-9._@:+-]{1,64}$`)
+
+// withVia appends the caller's own label for itself (the X-Kavach-Actor header, sent by kavach-mcp from
+// KAVACH_MCP_ACTOR) to who authenticated: "admin-token via claude-desktop". It is only a label the caller chose,
+// so it is shown next to the authenticated identity and never in place of it; a value outside the allowed
+// characters or length is ignored.
+func withVia(r *http.Request, who string) string {
+	if v := strings.TrimSpace(r.Header.Get("X-Kavach-Actor")); v != "" && viaRe.MatchString(v) {
+		return who + " via " + v
+	}
+	return who
+}
+
+// wsActorR is wsActor with the caller's label added, for handlers that have the request.
+func wsActorR(r *http.Request, admin bool) string { return withVia(r, wsActor(admin)) }
 
 func RegisterUserTokens(mux *http.ServeMux, token string, store *Store) {
 	path := os.Getenv("KAVACH_TOKENS_FILE")

@@ -130,7 +130,7 @@ func RegisterFeedback(mux *http.ServeMux, token string, store *Store) *feedbackS
 		}
 		svc.mu.Lock()
 		e, err := svc.appendLocked(FeedbackEntry{Time: time.Now(), FindingID: f.ID, Verdict: in.Verdict, Note: note,
-			Actor: wsActor(admin), Rule: f.Rule, Host: f.Host, FindingTime: f.Time})
+			Actor: wsActorR(r, admin), Rule: f.Rule, Host: f.Host, FindingTime: f.Time})
 		svc.mu.Unlock()
 		if err != nil {
 			http.Error(w, "could not persist feedback", 500)
