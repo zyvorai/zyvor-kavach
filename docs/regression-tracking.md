@@ -7,7 +7,7 @@ writes to the live store except one informational finding (below). State: `<stor
 
 ## What a run does
 
-* Replays the whole embedded scenario set ([research-validation-lab.md](research-validation-lab.md)) against the embedded
+* Replays the whole embedded scenario set ([research-validation-lab.md](research/research-validation-lab.md)) against the embedded
   content only (customer rules are excluded), with a bounded runtime (`max_runtime_sec`, default 60,
   range 5..300). If the bound is hit the snapshot is marked `truncated`, diffs are marked `incomplete`
   and no finding is raised from it.

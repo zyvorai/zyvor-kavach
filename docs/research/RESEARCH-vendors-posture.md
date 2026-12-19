@@ -29,18 +29,18 @@ Search results and fetches in this pass came through summarising tools, not raw 
 
 ## What Kavach already had (read from the repository)
 
-* Configuration assessment of 12 formats with 150 policies, absence semantics and self-tests ([config-assessment.md](config-assessment.md)); CI YAML, Kubernetes and Dockerfile extras ([artifact-analyzers.md](artifact-analyzers.md)).
-* SBOM ingest and advisory matching with a KEV flag and a per-host exposure score ([exposure.md](exposure.md)); lockfile inspection ([lockfile-inspection.md](lockfile-inspection.md)).
-* Cloud and SaaS audit-log detection ([cloud-audit.md](cloud-audit.md)); compliance evidence, score and auditor bundle; posture trend and digest ([posture-reports.md](posture-reports.md)); regional frameworks.
+* Configuration assessment of 12 formats with 150 policies, absence semantics and self-tests ([config-assessment.md](../config-assessment.md)); CI YAML, Kubernetes and Dockerfile extras ([artifact-analyzers.md](../artifact-analyzers.md)).
+* SBOM ingest and advisory matching with a KEV flag and a per-host exposure score ([exposure.md](../exposure.md)); lockfile inspection ([lockfile-inspection.md](../lockfile-inspection.md)).
+* Cloud and SaaS audit-log detection ([cloud-audit.md](../cloud-audit.md)); compliance evidence, score and auditor bundle; posture trend and digest ([posture-reports.md](../posture-reports.md)); regional frameworks.
 
 ## Ranked ideas and decisions
 
 | Rank | Idea | Rationale | Decision |
 |---|---|---|---|
-| 1 | Attack-path / toxic-combination scoring over existing findings | The strongest, most cited prioritisation concept (Wiz, Orca, Microsoft, CrowdStrike, Tenable, Google); built purely on data Kavach already holds | Built: [attack-paths.md](attack-paths.md) |
-| 2 | IaC exposure: Terraform plan JSON and CloudFormation | Prisma/Checkov, Tenable, Qualys, Rapid7 all lead with IaC; plan JSON gives resolved values offline; existing Terraform support was line-level HCL only | Built: [iac-exposure.md](iac-exposure.md) |
-| 3 | F5 BIG-IP config posture and version advisories, nginx proxy hygiene | Appliance estates are a frequent exploitation target; F5 hardening guidance is public; the nginx advisory page gives versioned ranges | Built: [appliance-config-review.md](appliance-config-review.md) |
-| 4 | Firewall/WAF rule export review | Every firewall vendor guide stresses rule order, any-any, unused rules; vendor-neutral format avoids shipping parsers for proprietary exports | Built: [firewall-rule-review.md](firewall-rule-review.md) |
+| 1 | Attack-path / toxic-combination scoring over existing findings | The strongest, most cited prioritisation concept (Wiz, Orca, Microsoft, CrowdStrike, Tenable, Google); built purely on data Kavach already holds | Built: [attack-paths.md](../attack-paths.md) |
+| 2 | IaC exposure: Terraform plan JSON and CloudFormation | Prisma/Checkov, Tenable, Qualys, Rapid7 all lead with IaC; plan JSON gives resolved values offline; existing Terraform support was line-level HCL only | Built: [iac-exposure.md](../iac-exposure.md) |
+| 3 | F5 BIG-IP config posture and version advisories, nginx proxy hygiene | Appliance estates are a frequent exploitation target; F5 hardening guidance is public; the nginx advisory page gives versioned ranges | Built: [appliance-config-review.md](../appliance-config-review.md) |
+| 4 | Firewall/WAF rule export review | Every firewall vendor guide stresses rule order, any-any, unused rules; vendor-neutral format avoids shipping parsers for proprietary exports | Built: [firewall-rule-review.md](../firewall-rule-review.md) |
 | 5 | Posture score and trend with framework mapping | The compliance score and the posture trend already exist; extra mapping is incremental | Not built: existing `compliance score` and `posture trend` already cover score, trend and 18+ frameworks; new work would be re-labelling |
 | 6 | qkview manifest analysis (iHealth concepts) | Useful for BIG-IP estates, but a qkview is a large archive with proprietary layout; I did not verify its format | Deferred: needs a bounded archive reader and a verified layout |
 | 7 | WAF/CDN origin-bypass check (origin accepts traffic only from CDN ranges) | Zafran finding; checkable on firewall exports and nginx `allow`/`deny` | Deferred: needs CDN range lists that go stale; candidate for a future policy |

@@ -4,7 +4,7 @@ package edr
 //
 // Implemented from the published CISA SSVC Guide (November 2022), Table 8
 // (Mission Prevalence x Public Well-Being Impact -> Mission and Well-Being)
-// and Table 9 (36-row decision table). See docs/research-vuln-priority.md.
+// and Table 9 (36-row decision table). See docs/research/research-vuln-priority.md.
 //
 // CISA's published tree has NO "unknown" value: the guide says to use "the
 // most reasonable assumption". Kavach therefore keeps the observed input as

@@ -1,6 +1,6 @@
 # Research: network-device configuration audits (vendor and benchmark survey)
 
-Date: 2026-11-23. Scope: what firewall, SASE and proxy vendors and benchmark bodies check in configuration audits, and what Kavach built from it ([netcfg-posture.md](netcfg-posture.md)). Companion to [RESEARCH-vendors-network.md](RESEARCH-vendors-network.md) (logs) and [RESEARCH-vendors-posture.md](RESEARCH-vendors-posture.md) (posture and generic firewall review).
+Date: 2026-11-23. Scope: what firewall, SASE and proxy vendors and benchmark bodies check in configuration audits, and what Kavach built from it ([netcfg-posture.md](../netcfg-posture.md)). Companion to [RESEARCH-vendors-network.md](RESEARCH-vendors-network.md) (logs) and [RESEARCH-vendors-posture.md](RESEARCH-vendors-posture.md) (posture and generic firewall review).
 
 ## Honesty about sources
 
@@ -39,4 +39,4 @@ Time and tooling were limited. Directly fetched and read in this pass: the Palo 
 
 ## Boundaries checked
 
-Nothing here calls a device, controller, cloud, identity provider or threat feed, scans a host, fetches a link or changes a configuration. XML with a DOCTYPE or entity declaration is refused before parsing; the decoder never loads external entities. See [netcfg-posture.md](netcfg-posture.md) for limits and the tests.
+Nothing here calls a device, controller, cloud, identity provider or threat feed, scans a host, fetches a link or changes a configuration. XML with a DOCTYPE or entity declaration is refused before parsing; the decoder never loads external entities. See [netcfg-posture.md](../netcfg-posture.md) for limits and the tests.

@@ -1,6 +1,6 @@
 # Ransomware indicators from file-activity and backup-job logs
 
-Offline analytics over file-activity logs (file-server audit, EDR file events, Sysmon-style exports) and backup-job logs (Veeam-style events, other backup products) that you send. Kavach is observation only: it never stops a process, restores a file, locks a share or changes a backup job, and it reads no file content, so an entropy value or flag is whatever your tool wrote. Research and sources: [RESEARCH-vendors-identity-intel.md](RESEARCH-vendors-identity-intel.md). The agent-fed process-event detector is described in [research-ransomware.md](research-ransomware.md); this is the log-upload counterpart.
+Offline analytics over file-activity logs (file-server audit, EDR file events, Sysmon-style exports) and backup-job logs (Veeam-style events, other backup products) that you send. Kavach is observation only: it never stops a process, restores a file, locks a share or changes a backup job, and it reads no file content, so an entropy value or flag is whatever your tool wrote. Research and sources: [RESEARCH-vendors-identity-intel.md](research/RESEARCH-vendors-identity-intel.md). The agent-fed process-event detector is described in [research-ransomware.md](research/research-ransomware.md); this is the log-upload counterpart.
 
 ## Endpoints
 

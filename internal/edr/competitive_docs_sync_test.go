@@ -9,13 +9,13 @@ import (
 )
 
 // TestCompetitiveDocsMatchMatrix keeps the backlog status in
-// docs/competitive-analysis.md in step with competitive_matrix.json.
+// docs/research/competitive-analysis.md in step with competitive_matrix.json.
 func TestCompetitiveDocsMatchMatrix(t *testing.T) {
 	m, err := LoadCompetitiveMatrix()
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../docs/competitive-analysis.md")
+	raw, err := os.ReadFile("../../docs/research/competitive-analysis.md")
 	if err != nil {
 		t.Fatal(err)
 	}

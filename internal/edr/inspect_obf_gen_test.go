@@ -6,7 +6,7 @@ package edr
 // written for this repo, and our own obfuscators (NOT the published
 // Invoke-Obfuscation / DOSfuscation tools). The same generators are used for
 // calibration and for evaluation (with different seeds), so reported accuracy
-// is optimistic; see docs/research-obfuscation.md.
+// is optimistic; see docs/research/research-obfuscation.md.
 
 import (
 	"encoding/base64"

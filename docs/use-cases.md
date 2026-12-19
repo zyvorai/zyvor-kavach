@@ -328,7 +328,7 @@ kavachctl regression gate --max-regressions 0 --max-false-positives 0 || echo "g
 
 `regression gate` exits non-zero when the server answers HTTP 412, so a pipeline can stop. The corpus is synthetic
 (one variant per technique) and the measured percentage is not a guarantee against real attacks. See
-[regression-tracking.md](regression-tracking.md), [research-validation-lab.md](research-validation-lab.md) and
+[regression-tracking.md](regression-tracking.md), [research-validation-lab.md](research/research-validation-lab.md) and
 [content-framework.md](content-framework.md).
 
 ---

@@ -1,6 +1,6 @@
 # Declared tripwires: honey accounts, decoy values, hosts, IPs and paths
 
-You declare decoys that already exist in your environment, and Kavach matches them against the logs you send. Any appearance of a decoy is worth a look. Kavach is observation only: it opens no listener for these decoys, never contacts them and never blocks anyone. This is separate from Kavach-generated canaries ([`/v1/deception/canaries`](observability.md), which trip over an HTTP callback or an agent report). Research: [RESEARCH-vendors-identity-intel.md](RESEARCH-vendors-identity-intel.md).
+You declare decoys that already exist in your environment, and Kavach matches them against the logs you send. Any appearance of a decoy is worth a look. Kavach is observation only: it opens no listener for these decoys, never contacts them and never blocks anyone. This is separate from Kavach-generated canaries ([`/v1/deception/canaries`](observability.md), which trip over an HTTP callback or an agent report). Research: [RESEARCH-vendors-identity-intel.md](research/RESEARCH-vendors-identity-intel.md).
 
 Decoy values must be non-functional. Do not register a real credential: values are stored in `<store>.tripwires.json` (mode 0600), masked in API output (`akia******`) and never written into findings, but they are kept so that matching works.
 

@@ -37,7 +37,7 @@ Worked example (illustrative; not shipped):
 
 Steps: copy each technique id from the cited report (not from memory), keep `confidence` at `medium` unless a primary source lists the technique for the actor, run the test command above, then check `kavachctl adversary show example-group` for the per-technique status. A `gap` means no Kavach rule maps to that technique: add a rule (see [content-framework.md](content-framework.md)) rather than editing the profile.
 
-The similarity feature ([research-ttp.md](research-ttp.md)) is built from the same profiles, so adding a profile changes its idf weights and can move rankings; re-run `go test ./internal/edr/ -run TTP -v` after a change.
+The similarity feature ([research-ttp.md](research/research-ttp.md)) is built from the same profiles, so adding a profile changes its idf weights and can move rankings; re-run `go test ./internal/edr/ -run TTP -v` after a change.
 
 ## API
 

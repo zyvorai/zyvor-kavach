@@ -16,7 +16,7 @@ Every document in `docs/`, grouped by area. Kavach is observation-only: it recor
 | Adversary profile files / profiles | 3 / 101 |
 | Validation scenarios (plus 18 declared not testable) | 567 |
 | Competitive backlog items implemented / partial / total | 4 / 13 / 31 |
-| Markdown docs in `docs/` | 102 |
+| Markdown docs in `docs/` | 87 |
 | Binaries in `cmd/` | 4 (kavach, kavach-mcp, kavachctl, netra-bridge) |
 
 Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the files, not typed by hand.
@@ -69,9 +69,9 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 - [cloud-audit.md](cloud-audit.md): cloud and SaaS audit-log ingest, normalizers and the cld- rule pack.
 - [web-detection.md](web-detection.md): offline web access-log and authentication-log detection: web- rules, API discovery and shadow-API check, flood and credential-stuffing summaries.
-- [RESEARCH-vendors-detection.md](RESEARCH-vendors-detection.md): what endpoint, WAF, NDR vendors and open content detect, mapped to Kavach, with ranked ideas.
-- [RESEARCH-vendors-identity-intel.md](RESEARCH-vendors-identity-intel.md): what identity, e-mail, threat-intelligence, SIEM, deception, ransomware and data-security vendors detect, mapped to Kavach, with ranked ideas.
-- [network-detection.md](network-detection.md): offline Zeek, Suricata EVE, DNS, cloud flow, NetFlow CSV and firewall log analytics (`net-an-*`, `net-eve-*`), with research in [RESEARCH-vendors-network.md](RESEARCH-vendors-network.md).
+- [RESEARCH-vendors-detection.md](research/RESEARCH-vendors-detection.md): what endpoint, WAF, NDR vendors and open content detect, mapped to Kavach, with ranked ideas.
+- [RESEARCH-vendors-identity-intel.md](research/RESEARCH-vendors-identity-intel.md): what identity, e-mail, threat-intelligence, SIEM, deception, ransomware and data-security vendors detect, mapped to Kavach, with ranked ideas.
+- [network-detection.md](network-detection.md): offline Zeek, Suricata EVE, DNS, cloud flow, NetFlow CSV and firewall log analytics (`net-an-*`, `net-eve-*`), with research in [RESEARCH-vendors-network.md](research/RESEARCH-vendors-network.md).
 - [identity-detection.md](identity-detection.md): offline Okta and Microsoft Entra sign-in and audit log analytics (`idp-an-*`).
 - [ransomware-logs.md](ransomware-logs.md): ransomware indicators from file-activity and backup-job logs (`rwlog-an-*`).
 - [content-testing.md](content-testing.md): detection as code: fixture-driven rule tests (`kavachctl content test`), per-rule self-test examples, benign-corpus false-positive report and ATT&CK coverage by tested rule.
@@ -90,13 +90,13 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [artifact-analyzers.md](artifact-analyzers.md): LNK, ISO, VBA macro, script and CI/config inspector analyzers.
 - [config-assessment.md](config-assessment.md): configuration assessment policies via the inspector.
 - [appliance-config-review.md](appliance-config-review.md): offline F5 BIG-IP and extra nginx configuration checks plus the versioned advisory table.
-- [netcfg-posture.md](netcfg-posture.md): offline posture review of PAN-OS XML, FortiGate, Cisco ASA, iptables and nftables configuration exports (`netcfg-*` rules, score, diff), with research in [RESEARCH-network-posture.md](RESEARCH-network-posture.md).
+- [netcfg-posture.md](netcfg-posture.md): offline posture review of PAN-OS XML, FortiGate, Cisco ASA, iptables and nftables configuration exports (`netcfg-*` rules, score, diff), with research in [RESEARCH-network-posture.md](research/RESEARCH-network-posture.md).
 - [zscaler-analytics.md](zscaler-analytics.md): offline analytics over exported Zscaler ZIA NSS web, firewall and DNS logs and ZPA LSS user-activity logs (`zs-an-*`), an exported policy review (`zspol-*`) and a ZDX-style experience score (`zdx-an-*`), with per-user and per-app risk and the list of unverified field names.
 - [sase-log-analytics.md](sase-log-analytics.md): offline analytics over exported Cloudflare Logpush and Gateway logs (`cf-an-*`), Cisco Umbrella DNS and proxy CSV logs (`umb-an-*`) and a Cloudflare ruleset review (`cfpol-*`), with the list of unverified field names.
 - [firewall-rule-review.md](firewall-rule-review.md): generic firewall/WAF rule export review (any-any, shadowed rules, unused objects).
 - [iac-exposure.md](iac-exposure.md): Terraform plan JSON and CloudFormation exposure checks.
 - [attack-paths.md](attack-paths.md): toxic-combination scoring that ranks exposure, vulnerability, privilege and data signals per asset.
-- [RESEARCH-vendors-posture.md](RESEARCH-vendors-posture.md): posture, cloud and exposure vendor research with ranked gaps and ideas.
+- [RESEARCH-vendors-posture.md](research/RESEARCH-vendors-posture.md): posture, cloud and exposure vendor research with ranked gaps and ideas.
 - [lockfile-inspection.md](lockfile-inspection.md): dependency-file inspection, CycloneDX SBOM and advisory matching.
 - [posture-reports.md](posture-reports.md): posture trend snapshots, executive digest and the auditor evidence bundle.
 - [url-email-inspection.md](url-email-inspection.md): parse-only URL and e-mail analyzers.
@@ -130,16 +130,16 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 ## Research notes and evaluations
 
-- [competitive-analysis.md](competitive-analysis.md): competitor matrix, sources and the prioritised backlog with shipped status.
-- [research-hunt-language.md](research-hunt-language.md): design sources for the kavach-seq hunt language.
-- [research-validation-lab.md](research-validation-lab.md): the detection validation lab and honest findings.
-- [research-vuln-priority.md](research-vuln-priority.md): evidence behind the prioritisation model.
-- [research-feedback.md](research-feedback.md): the analyst feedback loop and per-rule precision.
-- [research-provenance.md](research-provenance.md): provenance-graph analysis and evaluation.
-- [research-ransomware.md](research-ransomware.md): the metadata-only ransomware behaviour detector.
-- [research-ttp.md](research-ttp.md): TTP similarity and attack-chain analytics.
-- [research-similarity.md](research-similarity.md): similarity hashing for the artifact inspector.
-- [research-obfuscation.md](research-obfuscation.md): statistical script and command-line obfuscation scoring.
+- [competitive-analysis.md](research/competitive-analysis.md): competitor matrix, sources and the prioritised backlog with shipped status.
+- [research-hunt-language.md](research/research-hunt-language.md): design sources for the kavach-seq hunt language.
+- [research-validation-lab.md](research/research-validation-lab.md): the detection validation lab and honest findings.
+- [research-vuln-priority.md](research/research-vuln-priority.md): evidence behind the prioritisation model.
+- [research-feedback.md](research/research-feedback.md): the analyst feedback loop and per-rule precision.
+- [research-provenance.md](research/research-provenance.md): provenance-graph analysis and evaluation.
+- [research-ransomware.md](research/research-ransomware.md): the metadata-only ransomware behaviour detector.
+- [research-ttp.md](research/research-ttp.md): TTP similarity and attack-chain analytics.
+- [research-similarity.md](research/research-similarity.md): similarity hashing for the artifact inspector.
+- [research-obfuscation.md](research/research-obfuscation.md): statistical script and command-line obfuscation scoring.
 
 ## Design and tooling
 

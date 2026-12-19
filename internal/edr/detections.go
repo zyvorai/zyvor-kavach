@@ -49,7 +49,7 @@ var ruleMITRE = map[string]struct{ Tactic, Technique, ID string }{
 	"identity-password-spray":    {"Credential Access", "Brute Force: Password Spraying", "T1110.003"},
 	"identity-impossible-travel": {"Defense Evasion", "Use Alternate Authentication Material", "T1550"},
 	// Rules that previously fell through MapDetection's silent T1082 default. Each mapping is the
-	// technique the rule's trigger actually describes (see docs/research-validation-lab.md).
+	// technique the rule's trigger actually describes (see docs/research/research-validation-lab.md).
 	// chmod 777 on /etc/ paths: loosening permissions on sensitive config.
 	"unsafe-permissions": {"Defense Evasion", "File and Directory Permissions Modification: Linux and Mac File and Directory Permissions Modification", "T1222.002"},
 	// crontab / at / systemctl enable. T1053 (Scheduled Task/Job) is the parent covering cron and at;

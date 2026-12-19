@@ -180,7 +180,7 @@ func TestFeedbackNotEnoughVerdicts(t *testing.T) {
 }
 
 // Synthetic evaluation. Labels are drawn from a known precision with no analyst
-// noise, so these numbers are optimistic; see docs/research-feedback.md.
+// noise, so these numbers are optimistic; see docs/research/research-feedback.md.
 func TestFeedbackEvalWilsonCoverage(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	const trials = 20000

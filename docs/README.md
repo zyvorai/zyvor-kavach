@@ -51,12 +51,12 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [syslog-listener.md](syslog-listener.md) | Agentless syslog from network gear |
 | [cloud-audit.md](cloud-audit.md) | CloudTrail, Azure, GCP, Okta and M365 audit-log detection |
 | [web-detection.md](web-detection.md) | Web access-log and auth-log detection, API discovery, flood and credential-stuffing summaries |
-| [RESEARCH-vendors-detection.md](RESEARCH-vendors-detection.md) | Vendor and open-content detection survey with ranked ideas |
-| [RESEARCH-vendors-identity-intel.md](RESEARCH-vendors-identity-intel.md) | Identity, e-mail, threat-intel, SIEM, deception, ransomware and DSPM vendor survey with ranked ideas |
-| [netcfg-posture.md](netcfg-posture.md) | Network-device configuration posture review (PAN-OS, FortiGate, ASA, iptables, nftables); research in [RESEARCH-network-posture.md](RESEARCH-network-posture.md) |
+| [RESEARCH-vendors-detection.md](research/RESEARCH-vendors-detection.md) | Vendor and open-content detection survey with ranked ideas |
+| [RESEARCH-vendors-identity-intel.md](research/RESEARCH-vendors-identity-intel.md) | Identity, e-mail, threat-intel, SIEM, deception, ransomware and DSPM vendor survey with ranked ideas |
+| [netcfg-posture.md](netcfg-posture.md) | Network-device configuration posture review (PAN-OS, FortiGate, ASA, iptables, nftables); research in [RESEARCH-network-posture.md](research/RESEARCH-network-posture.md) |
 | [zscaler-analytics.md](zscaler-analytics.md) | Offline analytics over exported Zscaler ZIA NSS and ZPA LSS logs, policy-export review and a ZDX-style experience score (35 rules); field assumptions and what was not added |
 | [sase-log-analytics.md](sase-log-analytics.md) | Offline analytics over exported Cloudflare (Logpush HTTP, firewall events, Gateway DNS and HTTP) and Cisco Umbrella (DNS and proxy CSV) logs and a Cloudflare ruleset-export review (24 rules); verified and unverified field names |
-| [network-detection.md](network-detection.md) | Zeek, Suricata, DNS, flow and firewall log analytics; research in [RESEARCH-vendors-network.md](RESEARCH-vendors-network.md) |
+| [network-detection.md](network-detection.md) | Zeek, Suricata, DNS, flow and firewall log analytics; research in [RESEARCH-vendors-network.md](research/RESEARCH-vendors-network.md) |
 | [identity-detection.md](identity-detection.md) | Okta and Entra sign-in and audit log analytics |
 | [ransomware-logs.md](ransomware-logs.md) | Ransomware indicators from file-activity and backup-job logs |
 | [content-testing.md](content-testing.md) | Detection as code: rule test files, self-test examples, benign-corpus false-positive report, ATT&CK coverage by tested rule |
@@ -74,9 +74,9 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [content-framework.md](content-framework.md) | JSON rule packs and the harness gate |
 | [custom-content.md](custom-content.md), [content-tuning.md](content-tuning.md), [rule-health.md](rule-health.md) | Custom rules, benign guard, lifecycle and health |
 | [sigma-import.md](sigma-import.md) | Sigma import and export |
-| [research-validation-lab.md](research-validation-lab.md), [regression-tracking.md](regression-tracking.md) | Validation scenarios and continuous control validation |
+| [research-validation-lab.md](research/research-validation-lab.md), [regression-tracking.md](regression-tracking.md) | Validation scenarios and continuous control validation |
 | [local-models.md](local-models.md), [local-models-net.md](local-models-net.md) | Learned local behaviour, DNS, user, peer and beacon models |
-| [research-hunt-language.md](research-hunt-language.md), [research-ttp.md](research-ttp.md), [research-provenance.md](research-provenance.md), [research-ransomware.md](research-ransomware.md), [research-obfuscation.md](research-obfuscation.md), [research-similarity.md](research-similarity.md), [research-feedback.md](research-feedback.md), [research-vuln-priority.md](research-vuln-priority.md) | Research notes with evaluation and honest limits |
+| [research-hunt-language.md](research/research-hunt-language.md), [research-ttp.md](research/research-ttp.md), [research-provenance.md](research/research-provenance.md), [research-ransomware.md](research/research-ransomware.md), [research-obfuscation.md](research/research-obfuscation.md), [research-similarity.md](research/research-similarity.md), [research-feedback.md](research/research-feedback.md), [research-vuln-priority.md](research/research-vuln-priority.md) | Research notes with evaluation and honest limits |
 | [adversary-profiles.md](adversary-profiles.md), [regional-threats.md](regional-threats.md) | Public adversary profiles and regional content (resemblance, not attribution) |
 
 ## Inspectors and search
@@ -99,7 +99,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 |-----|----------|
 | [security-review.md](security-review.md) | Security review of Kavach itself, accepted risks and what was not reviewed |
 | [verification-log.md](verification-log.md) | Which research claims were verified against sources, and which are still unverified |
-| [competitive-analysis.md](competitive-analysis.md) | Capability comparison from public documentation (may be out of date) |
+| [competitive-analysis.md](research/competitive-analysis.md) | Capability comparison from public documentation (may be out of date) |
 
 ## Reference material
 

@@ -105,7 +105,7 @@ Policies: `internal/edr/configpolicies/*.json`. New optional fields `absence_sou
 
 ## 4. Other UNVERIFIED markers in the repository (not part of this task, untouched)
 
-- `internal/edr/competitive_matrix.json` (11 notes, vendor pages blocked with HTTP 429), `docs/competitive-analysis.md`.
+- `internal/edr/competitive_matrix.json` (11 notes, vendor pages blocked with HTTP 429), `docs/research/competitive-analysis.md`.
 - `docs/regional-threats.md` "Unverified or heuristic items" (detection-rule artefact names).
 - Syslog format notes (`internal/edr/syslog_parse.go`, `docs/syslog-listener.md`: RFC 3164 rsyslog timestamps, LEEF, PAN-OS field positions), `docs/url-email-inspection.md`, `docs/lockfile-inspection.md`, `docs/evidence-import.md`, the runtime `UNVERIFIED` evidence string in `internal/edr/inspect_lockfile_analyzer.go` (a behaviour marker, not a research claim).
 - `docs/config-assessment.md` frameworks hints (NIST 800-53 CM-6 on every policy, ATT&CK ids) were not checked against NIST or MITRE.
