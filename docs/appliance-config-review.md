@@ -4,7 +4,7 @@ Kavach stays observation-only and offline here. It reads configuration text an a
 
 ## F5 BIG-IP (`bigip` format)
 
-Input: `bigip.conf`, `bigip_base.conf`, the output of `tmsh list`, or a config file taken from a qkview that the analyst extracted and pasted. The format is sniffed from the name (`bigip*.conf`, `*.scf`) or from the content (`#TMSH-VERSION:` header or tmsh stanzas such as `ltm virtual ... {`). The qkview archive itself is not opened (a bounded archive reader plus manifest format was judged out of scope for this round; see [RESEARCH-vendors-posture.md](RESEARCH-vendors-posture.md)).
+Input: `bigip.conf`, `bigip_base.conf`, the output of `tmsh list`, or a config file taken from a qkview that the analyst extracted and pasted. The format is sniffed from the name (`bigip*.conf`, `*.scf`) or from the content (`#TMSH-VERSION:` header or tmsh stanzas such as `ltm virtual ... {`). The qkview archive itself is not opened (a bounded archive reader plus manifest format was judged out of scope for this round; see [RESEARCH-vendors-posture.md](research/RESEARCH-vendors-posture.md)).
 
 Parser (`inspect_config_bigip.go`): hand-written, bounded (24 levels of nesting, 60,000 statements, 4 KiB tokens, 20,000 settings), tolerant of unbalanced braces (reported as a parse note). Keys are `<class>.<kind>.<property>` such as `sys.httpd.allow` or `net.self.allow-service`; `ltm profile client-ssl NAME` is keyed `ltm.profile.client-ssl.*`. Object-level findings are computed while parsing and emitted as `risk.bigip-*` settings. iRule (Tcl) bodies are tokenised like any other braces and are not analysed.
 

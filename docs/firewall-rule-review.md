@@ -39,4 +39,4 @@ One finding is emitted per check with the count in the title and up to 10 exampl
 
 First match wins in the listed order. Zones, interfaces, users, applications, schedules, negated matches, NAT and WAF signature policies are not modelled, and unknown named objects compare by name only, so shadowing is a review aid that can miss or over-report on rule bases that depend on those. Caps: 5,000 rules, 64 addresses or services per field after expansion (a note names the rule), 3,000 enabled rules for shadow analysis (otherwise skipped, status in the summary), a 20-million-comparison budget with the context polled between rules.
 
-Vendor ideas behind the checks (Palo Alto rule order and Policy Optimizer, Fortinet administrative-access guidance) are summarised, with their sources and what was not verified, in [RESEARCH-vendors-posture.md](RESEARCH-vendors-posture.md).
+Vendor ideas behind the checks (Palo Alto rule order and Policy Optimizer, Fortinet administrative-access guidance) are summarised, with their sources and what was not verified, in [RESEARCH-vendors-posture.md](research/RESEARCH-vendors-posture.md).

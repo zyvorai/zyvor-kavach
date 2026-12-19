@@ -1,6 +1,6 @@
 # Evidence-based vulnerability prioritisation
 
-Kavach is observation-only. These endpoints rank the CVEs already matched on your hosts using the CISA SSVC decision tree plus optional EPSS evidence. They give advice; nothing is patched. `/v1/vulns/top` and all other existing endpoints are unchanged. Research and citations: `docs/research-vuln-priority.md`.
+Kavach is observation-only. These endpoints rank the CVEs already matched on your hosts using the CISA SSVC decision tree plus optional EPSS evidence. They give advice; nothing is patched. `/v1/vulns/top` and all other existing endpoints are unchanged. Research and citations: `docs/research/research-vuln-priority.md`.
 
 ## Endpoints (all require auth)
 
@@ -76,7 +76,7 @@ The CVE id is upper-cased and must match the CVE pattern (400 `invalid CVE id`);
 
 ## Evaluation
 
-There is no accuracy evaluation of the ranking, because the output is a categorical SSVC decision and not a probability. What is tested (`vuln_prio_test.go`): all 3 x 2 x 2 x 3 x 3 = 108 input combinations map to exactly one of the 36 rows of Table 9 and agree with an independent copy of the table; unknown inputs take the documented defaults and widen the best/worst range; KEV always beats EPSS; ranking is deterministic; with the feed off no network traffic is generated; with it on only the one allowed host is contacted and no inventory data is sent; size limits hold. The 0.10 EPSS cut-off, the CVSS-vector approximations and the mission-prevalence mapping are policy choices that were not validated against outcomes. Sources and what was and was not read are in [research-vuln-priority.md](research-vuln-priority.md); upstream matching and KEV/OSV feeds are in [vuln-feeds.md](vuln-feeds.md).
+There is no accuracy evaluation of the ranking, because the output is a categorical SSVC decision and not a probability. What is tested (`vuln_prio_test.go`): all 3 x 2 x 2 x 3 x 3 = 108 input combinations map to exactly one of the 36 rows of Table 9 and agree with an independent copy of the table; unknown inputs take the documented defaults and widen the best/worst range; KEV always beats EPSS; ranking is deterministic; with the feed off no network traffic is generated; with it on only the one allowed host is contacted and no inventory data is sent; size limits hold. The 0.10 EPSS cut-off, the CVSS-vector approximations and the mission-prevalence mapping are policy choices that were not validated against outcomes. Sources and what was and was not read are in [research-vuln-priority.md](research/research-vuln-priority.md); upstream matching and KEV/OSV feeds are in [vuln-feeds.md](vuln-feeds.md).
 
 ## Limits at a glance
 

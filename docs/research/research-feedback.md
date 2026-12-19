@@ -75,6 +75,6 @@ kavachctl feedback export --redact --out feedback.json
 
 HTTP: `POST /v1/feedback` (`{"finding_id","verdict","note"}`), `GET /v1/feedback`, `/v1/feedback/rules`, `/v1/feedback/summary`, `/v1/feedback/verify`, `POST /v1/feedback/export`. Retained history is capped at 100,000 entries (`maxFeedbackKept`).
 
-A practical loop: triage a finding, record the verdict, and once a rule has at least 5 decided verdicts review `feedback rules` next to `kavachctl rules health --noisy` ([rule-health.md](rule-health.md)); a rule that is both noisy and a review candidate is the best tuning target ([content-tuning.md](content-tuning.md)). The two features are independent: health uses finding volume only and feedback uses verdicts only, and nothing in either changes a rule automatically.
+A practical loop: triage a finding, record the verdict, and once a rule has at least 5 decided verdicts review `feedback rules` next to `kavachctl rules health --noisy` ([rule-health.md](../rule-health.md)); a rule that is both noisy and a review candidate is the best tuning target ([content-tuning.md](../content-tuning.md)). The two features are independent: health uses finding volume only and feedback uses verdicts only, and nothing in either changes a rule automatically.
 
 Run the evaluation tests with `go test ./internal/edr/ -run 'TestFeedback' -v` (Wilson coverage, shrinkage versus raw, review-flag rates). Only two actors exist (`admin`, `session`), so "several analysts" is not yet modelled.

@@ -13,7 +13,7 @@ import (
 
 // Provenance-graph analysis (observation only). The graph is rebuilt from the retained
 // store on every request; nothing is persisted and nothing is acted upon. See
-// docs/research-provenance.md for the literature this follows and where it diverges.
+// docs/research/research-provenance.md for the literature this follows and where it diverges.
 
 const (
 	provInputCap  = 50000 // newest events of each kind considered

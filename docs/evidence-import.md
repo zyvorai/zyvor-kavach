@@ -1,6 +1,6 @@
 # Offline evidence import
 
-Backlog item 16 in `docs/competitive-analysis.md` asks for an offline evidence collector. Kavach is observation-only and cannot reach a host that has no agent, so it does not ship a collector. It ships the import side: an analyst runs standard read-only commands on the host (by hand or with their own tooling), uploads the text, and Kavach parses it into events and replays them through the same detection engines in an isolated import case. Nothing is executed, and the live store is never touched unless an admin explicitly promotes the case.
+Backlog item 16 in `docs/research/competitive-analysis.md` asks for an offline evidence collector. Kavach is observation-only and cannot reach a host that has no agent, so it does not ship a collector. It ships the import side: an analyst runs standard read-only commands on the host (by hand or with their own tooling), uploads the text, and Kavach parses it into events and replays them through the same detection engines in an isolated import case. Nothing is executed, and the live store is never touched unless an admin explicitly promotes the case.
 
 ## Endpoints
 

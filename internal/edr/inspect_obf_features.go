@@ -3,7 +3,7 @@ package edr
 
 // Statistical obfuscation features for the "obfuscation-stats" inspector
 // analyzer. Every feature is a plain, documented measurement (no hidden
-// state); see docs/research-obfuscation.md for the literature they follow.
+// state); see docs/research/research-obfuscation.md for the literature they follow.
 // Nothing here executes or decodes input.
 
 import (

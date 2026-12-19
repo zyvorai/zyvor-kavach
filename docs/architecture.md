@@ -119,11 +119,11 @@ Bootstrap on empty stores seeds live inventory so demos are never blank (`Bootst
 | Layer | What | Docs |
 |-------|------|------|
 | Content packs | Embedded JSON detection, byte-pattern, adversary, scenario, hunt and compliance packs; custom rules; lifecycle (draft, testing, production, retired); exceptions | [content-framework.md](content-framework.md), [custom-content.md](custom-content.md), [rule-health.md](rule-health.md), [sigma-import.md](sigma-import.md) |
-| Validation | Detection-as-code lab, validation scenarios, daily regression tracking and gate | [research-validation-lab.md](research-validation-lab.md), [regression-tracking.md](regression-tracking.md) |
+| Validation | Detection-as-code lab, validation scenarios, daily regression tracking and gate | [research-validation-lab.md](research/research-validation-lab.md), [regression-tracking.md](regression-tracking.md) |
 | Local models | Lineage, command-vector, beacon, DNS, user, peer and fatigue models, learned on this install only | [local-models.md](local-models.md), [local-models-net.md](local-models-net.md) |
 | Inspectors | Parse-only static analyzers for files, scripts, command lines, URLs, domains, e-mail, lockfiles and configs (never execute or fetch) | [artifact-analyzers.md](artifact-analyzers.md), [url-email-inspection.md](url-email-inspection.md) |
 
-All corpora and scores are **synthetic or heuristic**; detection rates measured in the lab are not a guarantee of coverage on real attacks ([research-validation-lab.md](research-validation-lab.md)).
+All corpora and scores are **synthetic or heuristic**; detection rates measured in the lab are not a guarantee of coverage on real attacks ([research-validation-lab.md](research/research-validation-lab.md)).
 
 ### Cloud, exposure and e-mail (overview)
 

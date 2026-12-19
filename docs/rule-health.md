@@ -55,7 +55,7 @@ kavachctl rules history acme-backup-tool-from-shell  # who changed what, and cha
 
 1. Start from `--noisy`. A high score from a single host with a repeating hit often means a scheduled job: add a `not` clause on its parent or path (see [content-tuning.md](content-tuning.md) for the workflow and for the corpus-based list of low-severity rules that already fire on benign activity).
 2. Move the rule to `testing` while you change it. Its hits become `shadow_hits`, so the next review shows the effect of the edit without alerting anyone.
-3. Treat `--silent` with suspicion rather than relief. A rule that never fires may be broken (a log format change), may target telemetry you do not collect, or may simply have had no occasion. Compare against the validation lab: of 1,475 embedded rules, 666 fire in at least one non-benign scenario, so many rules are never exercised by anything but their own samples ([research-validation-lab.md](research-validation-lab.md)).
+3. Treat `--silent` with suspicion rather than relief. A rule that never fires may be broken (a log format change), may target telemetry you do not collect, or may simply have had no occasion. Compare against the validation lab: of 1,475 embedded rules, 666 fire in at least one non-benign scenario, so many rules are never exercised by anything but their own samples ([research-validation-lab.md](research/research-validation-lab.md)).
 4. Promote with `--set production` once the shadow window looks right. The history records the transition.
 
 Which rules are expected to be noisy is not guessed here: the 40 low-severity rules that fire on the benign corpus are listed in [content-tuning.md](content-tuning.md), and a rule on that list showing up at the top of `--noisy` is the expected result, not a bug.
@@ -64,7 +64,7 @@ Which rules are expected to be noisy is not guessed here: the 40 low-severity ru
 
 - Counts come from the retained store (default 1000 findings), so 30-day numbers are only as deep as retention; `silent` means "no hit in retained findings", not "never fired ever".
 - Findings counted in the main list exclude `testing` hits; the ingest endpoints' returned counts still include them.
-- Analyst verdicts live in a separate feature ([research-feedback.md](research-feedback.md)); this page's score is volume only and does not use them, so it cannot compute precision or recall; the noisy score is a volume heuristic, and its weights are a judgement call.
+- Analyst verdicts live in a separate feature ([research-feedback.md](research/research-feedback.md)); this page's score is volume only and does not use them, so it cannot compute precision or recall; the noisy score is a volume heuristic, and its weights are a judgement call.
 - Embedded rule edits arrive with new releases, so only custom rule edits and lifecycle changes are journaled.
 - History is capped at 5000 entries; after trimming, the oldest retained entry is the chain anchor.
 - Tamper evidence only: a writer of the file can rewrite the whole chain.

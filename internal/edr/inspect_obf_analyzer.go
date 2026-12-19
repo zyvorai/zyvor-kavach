@@ -11,7 +11,7 @@ package edr
 // findings can never sum to the contract's 40 "suspicious" threshold on their
 // own (obfWeightBudget). It decodes nothing, executes nothing and keeps no
 // state. Synthetic calibration overstates real accuracy; see
-// docs/research-obfuscation.md.
+// docs/research/research-obfuscation.md.
 
 import (
 	"context"

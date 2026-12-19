@@ -1,6 +1,6 @@
 # Web access-log and authentication-log detection
 
-Kavach analyses web access logs and authentication logs that you SEND it, offline. It is observation only: it raises findings and reports, and never blocks a request, throttles a client, locks an account or contacts a server. It does not fetch logs, scan a host, follow a link, call a cloud API or look an IP address up (geolocation, if you want impossible-travel detection, must already be in your log). Research behind the choices is in [RESEARCH-vendors-detection.md](RESEARCH-vendors-detection.md).
+Kavach analyses web access logs and authentication logs that you SEND it, offline. It is observation only: it raises findings and reports, and never blocks a request, throttles a client, locks an account or contacts a server. It does not fetch logs, scan a host, follow a link, call a cloud API or look an IP address up (geolocation, if you want impossible-travel detection, must already be in your log). Research behind the choices is in [RESEARCH-vendors-detection.md](research/RESEARCH-vendors-detection.md).
 
 Four capabilities, one pipeline:
 

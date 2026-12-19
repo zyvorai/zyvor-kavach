@@ -179,7 +179,7 @@ func TestValScoring(t *testing.T) {
 }
 
 // Regression gate: the Detected rate over non-benign scenarios must not fall below the documented
-// floor (docs/research-validation-lab.md), and no benign control may fire.
+// floor (docs/research/research-validation-lab.md), and no benign control may fire.
 func TestValDetectedRateFloor(t *testing.T) {
 	scs, nt := mustScenarios(t)
 	res := RunValidation(scs, ValOptions{})
@@ -196,7 +196,7 @@ func TestValDetectedRateFloor(t *testing.T) {
 }
 
 // TestValPinnedScenariosPass pins scenarios that were once Missed or Partial (see
-// docs/research-validation-lab.md, "Scenarios that did not pass"). They are fixed by the labfix
+// docs/research/research-validation-lab.md, "Scenarios that did not pass"). They are fixed by the labfix
 // content pack; the benign corpus guard keeps them honest from the other side.
 func TestValPinnedScenariosPass(t *testing.T) {
 	pinned := map[string]bool{}

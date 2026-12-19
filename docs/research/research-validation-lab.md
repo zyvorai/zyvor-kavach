@@ -67,11 +67,11 @@ kavachctl validate run --all [--include-custom]       # or --ids A,B
 kavachctl validate coverage [--include-custom]        # per technique and per tactic
 ```
 
-HTTP: `GET /v1/validate/scenarios`, `GET /v1/validate/scenarios/{id}`, `POST /v1/validate/run` with `{"all":true}` or `{"ids":[...]}` (optional `include_custom`), `GET /v1/validate/coverage`. All require auth; the POST computes in memory and records nothing. The scheduled re-run and gate are in [regression-tracking.md](regression-tracking.md).
+HTTP: `GET /v1/validate/scenarios`, `GET /v1/validate/scenarios/{id}`, `POST /v1/validate/run` with `{"all":true}` or `{"ids":[...]}` (optional `include_custom`), `GET /v1/validate/coverage`. All require auth; the POST computes in memory and records nothing. The scheduled re-run and gate are in [regression-tracking.md](../regression-tracking.md).
 
 ## Authoring a scenario
 
-Worked example (illustrative; checked against the scenario loader and the example rule from [content-framework.md](content-framework.md), not shipped):
+Worked example (illustrative; checked against the scenario loader and the example rule from [content-framework.md](../content-framework.md), not shipped):
 
 ```json
 { "scenarios": [ {
@@ -94,7 +94,7 @@ Worked example (illustrative; checked against the scenario loader and the exampl
 6. Run `go test ./internal/edr/ -run TestVal -v`. A missing technique shows up in the `missed` or `partial` list; decide whether the rule is wrong, the scenario is wrong or the technique cannot be seen with the available telemetry. If the last, add it to `not_testable.json` with the reason, instead of loosening the scenario.
 7. Record the result honestly: if a miss is a deliberate precision trade-off, say so here (see "Still Missed" in section 9), and never lower `valDetectedFloor` without a recorded reason.
 
-The benign guard for rules (not scenarios) is `TestContentBenignCorpus`; see [content-tuning.md](content-tuning.md).
+The benign guard for rules (not scenarios) is `TestContentBenignCorpus`; see [content-tuning.md](../content-tuning.md).
 
 ## 1. Research
 

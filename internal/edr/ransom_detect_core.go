@@ -10,7 +10,7 @@ package edr
 //
 // It CANNOT see file contents, entropy, file-type similarity, or the writing
 // process, so it cannot reproduce CryptoDrop's content indicators. See
-// docs/research-ransomware.md.
+// docs/research/research-ransomware.md.
 
 import (
 	"math"

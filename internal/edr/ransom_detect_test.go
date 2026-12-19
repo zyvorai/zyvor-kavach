@@ -322,7 +322,7 @@ func TestRansomKnownEvasions(t *testing.T) {
 	per, hit, tot := rdRate(t, rdEvasionScenarios())
 	t.Logf("documented-evasion alerts %d/%d per=%v", hit, tot, per)
 	if per["slow_and_low"] != 0 {
-		t.Errorf("slow_and_low unexpectedly alerts; update docs/research-ransomware.md")
+		t.Errorf("slow_and_low unexpectedly alerts; update docs/research/research-ransomware.md")
 	}
 }
 

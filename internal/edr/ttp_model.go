@@ -3,7 +3,7 @@ package edr
 
 // TTP similarity model: a document-frequency weighted (TF-IDF style) technique model built from the
 // embedded adversary profiles at init() time. Read-only analytics; a similarity score is a hunting
-// aid and is NOT attribution. See docs/research-ttp.md for sources, evaluation and limits.
+// aid and is NOT attribution. See docs/research/research-ttp.md for sources, evaluation and limits.
 
 import (
 	"math"

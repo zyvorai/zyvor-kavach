@@ -133,7 +133,7 @@ go test ./internal/edr/ -run 'TestContentHarness|TestContentValidationRejects|Te
 ```
 
 5. If `TestContentBenignCorpus` reports your rule, read the three offending events it prints, then tighten the pattern, add a `not` clause or lower severity to `low` (the accepted resolution for activity that is routine for admins; see [content-tuning.md](content-tuning.md)). Do not edit the corpus to hide a hit. Add a corpus event only when you find a realistic everyday event the rule family should be checked against.
-6. Add an independent scenario so the rule is measured, not just self-tested. Write it from the public ATT&CK procedure description, not from your own positive sample, in `internal/edr/scenarios/<file>.json` (full walk-through in [research-validation-lab.md](research-validation-lab.md), section "Authoring a scenario"). Then run `go test ./internal/edr/ -run 'TestVal'`.
+6. Add an independent scenario so the rule is measured, not just self-tested. Write it from the public ATT&CK procedure description, not from your own positive sample, in `internal/edr/scenarios/<file>.json` (full walk-through in [research-validation-lab.md](research/research-validation-lab.md), section "Authoring a scenario"). Then run `go test ./internal/edr/ -run 'TestVal'`.
 7. Commit the pack, the scenario and any corpus event together, and run `go test ./internal/edr/ -run 'Docs|OpenAPI|Content|Lab'` before pushing. The rule-count row in `index.md` is generated; do not hand-edit it.
 
 Rules you author at run time (without rebuilding) use the same schema and harness through the custom-content API; see [custom-content.md](custom-content.md).
@@ -195,11 +195,11 @@ The filter is a necessary condition only, so results are identical to unfiltered
 
 ## The gap2 pack
 
-`internal/edr/content/gap2.json` (batch `gap2-v1`, ids `gp2-*`) ships 105 original rules (97 at first, later extended by the fixes recorded in section 9) for ATT&CK techniques the validation lab originally reported as untested; see sections 8 and 9 of [research-validation-lab.md](research-validation-lab.md) for scope, the independent scenarios (`val2-*`) and caveats.
+`internal/edr/content/gap2.json` (batch `gap2-v1`, ids `gp2-*`) ships 105 original rules (97 at first, later extended by the fixes recorded in section 9) for ATT&CK techniques the validation lab originally reported as untested; see sections 8 and 9 of [research-validation-lab.md](research/research-validation-lab.md) for scope, the independent scenarios (`val2-*`) and caveats.
 
 ## The unix2 pack
 
-`internal/edr/content/unix2.json` (batch `unix2-v1`, ids `ux2-*`) deepens Linux, macOS, container and Kubernetes coverage: systemd/cron/ld.so.preload/rc.local/PAM/udev/XDG/authorized_keys persistence, shadow and key and cloud-credential theft, macOS keychain/dscl/osascript abuse, history/log/audit tampering and timestomping, hidden directories, TCC/Gatekeeper/quarantine/profile abuse, launchd persistence, and container escape and abuse (docker.sock, privileged runs, nsenter, cgroup release_agent, core_pattern, kubectl secret and exec use, kubelet and etcd access, cloud metadata, miner pools). Every rule carries an ATT&CK technique and has positive and near-miss negative samples. Count and per-OS and per-tactic split: `GET /v1/content/coverage` (filter `batch=unix2-v1` on `GET /v1/content/rules`). Validation: `scenarios/unix2.json` (ids `val3-*`) and `scenarios/benign3.json`, see section 10 of [research-validation-lab.md](research-validation-lab.md).
+`internal/edr/content/unix2.json` (batch `unix2-v1`, ids `ux2-*`) deepens Linux, macOS, container and Kubernetes coverage: systemd/cron/ld.so.preload/rc.local/PAM/udev/XDG/authorized_keys persistence, shadow and key and cloud-credential theft, macOS keychain/dscl/osascript abuse, history/log/audit tampering and timestomping, hidden directories, TCC/Gatekeeper/quarantine/profile abuse, launchd persistence, and container escape and abuse (docker.sock, privileged runs, nsenter, cgroup release_agent, core_pattern, kubectl secret and exec use, kubelet and etcd access, cloud metadata, miner pools). Every rule carries an ATT&CK technique and has positive and near-miss negative samples. Count and per-OS and per-tactic split: `GET /v1/content/coverage` (filter `batch=unix2-v1` on `GET /v1/content/rules`). Validation: `scenarios/unix2.json` (ids `val3-*`) and `scenarios/benign3.json`, see section 10 of [research-validation-lab.md](research/research-validation-lab.md).
 
 ## Honest limits
 

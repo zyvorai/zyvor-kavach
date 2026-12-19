@@ -1,6 +1,6 @@
 # Network-device configuration posture review
 
-Offline analytics over a configuration export that you send to Kavach: PAN-OS XML, FortiGate `show` text, Cisco ASA running-config, `iptables-save` and `nft list ruleset`. Kavach is observation only: it never connects to a firewall, never pulls a configuration, never calls a cloud, identity or threat-intelligence service, never scans a host and never fetches a link. It reads the text you give it. Research and sources: [RESEARCH-network-posture.md](RESEARCH-network-posture.md). Related: [network-detection.md](network-detection.md) (network logs), [firewall-rule-review.md](firewall-rule-review.md) (generic JSON/CSV rule export), [content-testing.md](content-testing.md).
+Offline analytics over a configuration export that you send to Kavach: PAN-OS XML, FortiGate `show` text, Cisco ASA running-config, `iptables-save` and `nft list ruleset`. Kavach is observation only: it never connects to a firewall, never pulls a configuration, never calls a cloud, identity or threat-intelligence service, never scans a host and never fetches a link. It reads the text you give it. Research and sources: [RESEARCH-network-posture.md](research/RESEARCH-network-posture.md). Related: [network-detection.md](network-detection.md) (network logs), [firewall-rule-review.md](firewall-rule-review.md) (generic JSON/CSV rule export), [content-testing.md](content-testing.md).
 
 ## What it is and is not
 
