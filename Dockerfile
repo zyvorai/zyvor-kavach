@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-FROM golang:1.27-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod ./
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' -o /kavach ./cmd/kavach
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags='-s -w' -o /kavach ./cmd/kavach
 
 FROM alpine:3.24
 RUN addgroup -S kavach && adduser -S -G kavach kavach \

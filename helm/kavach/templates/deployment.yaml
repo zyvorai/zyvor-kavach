@@ -22,6 +22,10 @@ spec:
         {{- include "kavach.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 20
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsUser: 65532
         runAsGroup: 65532
