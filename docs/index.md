@@ -16,7 +16,7 @@ Every document in `docs/`, grouped by area. Kavach is observation-only: it recor
 | Adversary profile files / profiles | 3 / 101 |
 | Validation scenarios (plus 18 declared not testable) | 567 |
 | Competitive backlog items implemented / partial / total | 4 / 13 / 31 |
-| Markdown docs in `docs/` | 87 |
+| Markdown docs in `docs/` | 88 |
 | Binaries in `cmd/` | 4 (kavach, kavach-mcp, kavachctl, netra-bridge) |
 
 Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the files, not typed by hand.
@@ -51,6 +51,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 - [deploy-remote.md](deploy-remote.md): remote deploy over SSH and Kubernetes.
 - [run-modes.md](run-modes.md): run Kavach as a systemd service, in Docker, Podman or Kubernetes.
+- [aws-eks.md](aws-eks.md): run Kavach on AWS EKS (image, secrets, storage, load balancer; not yet run on a live cluster).
 - [setura-gateway.md](setura-gateway.md): Setura Gateway (Gateway API) in front of Kavach.
 - [agent-mtls.md](agent-mtls.md): mutual TLS between agents and the controller.
 - [persistence-files.md](persistence-files.md): every on-disk state file next to the findings store.

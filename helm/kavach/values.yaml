@@ -8,10 +8,15 @@ image:
   tag: "0.1.1"
   pullPolicy: IfNotPresent
 
+# The node agent is the same binary as the controller (-mode agent), so it uses the same image.
+# (deploy/kubernetes/agent-daemonset.yaml does the same.) Override only to mirror it, e.g. to ECR.
 agentImage:
-  repository: ghcr.io/zyvorai/kavach-agent
+  repository: ghcr.io/zyvorai/kavach
   tag: "0.1.1"
   pullPolicy: IfNotPresent
+
+# Pull secrets for a private registry. On EKS, pulling from ECR needs none: the node role does it.
+imagePullSecrets: []
 
 replicaCount: 1
 
@@ -27,6 +32,8 @@ auth:
 
 service:
   type: NodePort
+  # Annotations on the Service, e.g. for an AWS Load Balancer Controller NLB when type is LoadBalancer.
+  annotations: {}
   # Service port exposed in-cluster / via NodePort.
   port: 30899
   nodePort: 30899
@@ -184,6 +191,19 @@ agent:
     - operator: Exists
   # hostPID so the agent can observe host /proc.
   hostPID: true
+  # Root plus exactly the two capabilities the /proc poll needs. As the image user with no
+  # capabilities the agent reads only its own processes (measured on a real host: 1 of 364 exe
+  # links). Helm merges maps, so to drop the defaults set it to null (--set agent.securityContext=null)
+  # and keep the image's own user, at the cost of seeing almost no host processes.
+  securityContext:
+    runAsUser: 0
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: {drop: ["ALL"], add: ["DAC_READ_SEARCH", "SYS_PTRACE"]}
+  # The runtime-default AppArmor profile blocks reading other processes' /proc/<pid>/exe even with
+  # those capabilities (measured: 1 of 371 readable with it, 168 without). Needs Kubernetes 1.30+
+  # (securityContext.appArmorProfile). Set false on older clusters or where AppArmor is not in use.
+  appArmorUnconfined: true
   watchFiles: ""
   interval: 3s
   queuePath: /var/lib/kavach/outbox

@@ -21,6 +21,10 @@ spec:
         app.kubernetes.io/component: agent
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if .Values.agent.hostPID }}
       hostPID: true
       {{- end }}
@@ -80,10 +84,15 @@ spec:
           readOnly: true
         {{- end }}
         resources: {{- toYaml .Values.agent.resources | nindent 10 }}
+        {{- if or .Values.agent.securityContext .Values.agent.appArmorUnconfined }}
         securityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities: {drop: ["ALL"]}
+          {{- with .Values.agent.securityContext }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
+          {{- if .Values.agent.appArmorUnconfined }}
+          appArmorProfile: {type: Unconfined}
+          {{- end }}
+        {{- end }}
       volumes:
       - {name: outbox, emptyDir: {}}
       {{- if ne $mtls "off" }}

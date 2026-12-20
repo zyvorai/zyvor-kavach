@@ -1,0 +1,55 @@
+name: Release image
+# Builds the container image for linux/amd64 and linux/arm64 and pushes it to GHCR when a version
+# tag is pushed (v0.1.2 -> ghcr.io/zyvorai/kavach:0.1.2 and :0.1). Manual runs build only
+# (nothing is pushed), to check that the multi-arch build works.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  # The chart (helm/kavach/values.yaml) and the raw manifests pull ghcr.io/zyvorai/kavach.
+  IMAGE: ghcr.io/zyvorai/kavach
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - uses: actions/checkout@v4
+    - uses: docker/setup-qemu-action@v3
+    - uses: docker/setup-buildx-action@v3
+    - name: Check the tag matches the chart
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        tag="${GITHUB_REF_NAME#v}"
+        app="$(sed -n 's/^appVersion: "\(.*\)"/\1/p' helm/kavach/Chart.yaml)"
+        if [ "$tag" != "$app" ]; then echo "tag $tag != chart appVersion $app" >&2; exit 1; fi
+    - id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.IMAGE }}
+        tags: |
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+    - if: startsWith(github.ref, 'refs/tags/v')
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    - uses: docker/build-push-action@v6
+      with:
+        context: .
+        platforms: linux/amd64,linux/arm64
+        push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        provenance: true
+        sbom: true
