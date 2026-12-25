@@ -113,7 +113,7 @@ Kubernetes (Helm), console passwords per install type and remote deploy: [docs/g
 
 ## Pricing
 
-A commercial licence is required to run Kavach in production; a 30-day trial key is available for evaluation. A production licence is priced per endpoint per year: INR including 18% GST in India, US dollars excluding tax elsewhere:
+Kavach is free to evaluate for 60 days (no production use), and free for your own internal operations on up to 3 nodes, production included, under the [Free Use Addendum](FREE-USE-ADDENDUM.md). Beyond that, a commercial licence is required. A production licence is priced per endpoint per year: INR including 18% GST in India, US dollars excluding tax elsewhere:
 
 | Plan | India (INR incl. 18% GST) | Worldwide (USD excl. tax) | Minimum |
 |---|---|---|---|
