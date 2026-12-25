@@ -50,11 +50,10 @@ export KAVACH_TOKEN="$(cat ~/.kavach/api-key)"
 go run ./cmd/kavach -mode agent -url http://127.0.0.1:8099
 go build -o bin/kavachctl ./cmd/kavachctl
 KAVACH_URL=http://127.0.0.1:8099 ./bin/kavachctl status
-open http://127.0.0.1:8099/   # sign in: username admin, password = the token (or a console user, see docs/auth.md)
 cat ~/.kavach/api-key         # prints the token
 ```
 
-The password is the console token; for this setup, `cat ~/.kavach/api-key`. Check it with `./bin/kavachctl doctor`.
+Open <http://127.0.0.1:8099/> and sign in as `admin` with the token as the password (or as a [console user](docs/auth.md)). Check the setup with `./bin/kavachctl doctor`.
 
 Kubernetes (Helm), console passwords per install type and remote deploy: [docs/guide.md](docs/guide.md#install-on-kubernetes-helm).
 
