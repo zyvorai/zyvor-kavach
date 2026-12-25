@@ -5,7 +5,7 @@ title: Pricing
 
 # Pricing
 
-A commercial licence is required to run Kavach in production; a 30-day trial key is available for evaluation. A production licence is per endpoint per year: INR including 18% GST in India, US dollars excluding tax elsewhere.
+A commercial licence is required beyond the free grants of the [Free Use Addendum](https://github.com/zyvorai/zyvor-kavach/blob/main/FREE-USE-ADDENDUM.md) to run Kavach in production; a 30-day trial key is available for evaluation. A production licence is per endpoint per year: INR including 18% GST in India, US dollars excluding tax elsewhere.
 
 | Plan | India (INR incl. 18% GST) | Worldwide (USD excl. tax) | Minimum |
 |---|---|---|---|
