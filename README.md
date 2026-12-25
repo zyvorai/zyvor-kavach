@@ -2,6 +2,8 @@
 
 <img src="docs/assets/hero.svg" width="100%" alt="Kavach: detect and report, never contain. Endpoint, cloud and AI security.">
 
+<p align="center"><b>Security you can deploy without fearing it: it observes and reports, and never blocks or kills.</b></p>
+
 [![CI](https://github.com/zyvorai/zyvor-kavach/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-kavach/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-kavach?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-kavach/releases)
 [![License: Zyvor Production Licence v2.0](https://img.shields.io/badge/license-Zyvor_Production_Licence_v2.0-0071e3)](LICENSE)
@@ -61,34 +63,62 @@ Kubernetes (Helm), console passwords per install type and remote deploy: [docs/g
 
 ## What you get
 
-| Feature | What it does |
-|---|---|
-| **Observation only** | Findings, fleet, hunt and AI assist. [Use cases](docs/use-cases.md) |
-| **Console, CLI and agents** | A quiet investigate console, `kavachctl`, and an MCP server for agents. Shared token, or a login and role per person. [Auth](docs/auth.md) |
-| **Linux agent** | Opt-in signals including process exits, unusual libraries, connection five-tuples, and AI agents and MCP servers on the host. [Telemetry](docs/telemetry-types.md) |
-| **Cloud, exposure, e-mail** | You send audit logs, SBOMs and messages; Kavach reads them offline and reports. It never calls a cloud API, scans a host or fetches a link. |
-| **Finance and sectors** | Banks, insurance, public fleets, industry, space and eBPF. Observe only. [Finance](docs/finance.md) · [Sectors](docs/sectors.md) |
-| **SIEM export** | OCSF, ECS, CEF, LEEF, Splunk HEC, STIX and Navigator. [Export](docs/siem-export.md) |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Observation only**<br>
+Findings, fleet, hunt and AI assist. [Use cases](docs/use-cases.md)
+
+</td>
+<td width="50%" valign="top">
+
+**Console, CLI and agents**<br>
+A quiet investigate console, `kavachctl`, and an MCP server for agents. Shared token, or a login and role per person. [Auth](docs/auth.md)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Linux agent**<br>
+Opt-in signals including process exits, unusual libraries, connection five-tuples, and AI agents and MCP servers on the host. [Telemetry](docs/telemetry-types.md)
+
+</td>
+<td width="50%" valign="top">
+
+**Cloud, exposure, e-mail**<br>
+You send audit logs, SBOMs and messages; Kavach reads them offline and reports. It never calls a cloud API, scans a host or fetches a link.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Finance and sectors**<br>
+Banks, insurance, public fleets, industry, space and eBPF. Observe only. [Finance](docs/finance.md) · [Sectors](docs/sectors.md)
+
+</td>
+<td width="50%" valign="top">
+
+**SIEM export**<br>
+OCSF, ECS, CEF, LEEF, Splunk HEC, STIX and Navigator. [Export](docs/siem-export.md)
+
+</td>
+</tr>
+</table>
 
 ## How it works
 
-```text
-  Browser / kavachctl / MCP / SIEM
-              │
-              ▼
-     ┌───────────────────┐
-     │  kavach controller │  HTTPS :30899 / Setura :30943
-     │  findings · AI Hub │  Apple.com console · /v1/*
-     │  eBPF platform API │
-     └─────────┬──────────┘
-               │ bearer / session / optional mTLS
-     ┌─────────▼──────────┐      ┌────────────────┐
-     │  kavach agent      │      │ Netra poller /  │
-     │  /proc · eBPF pins │      │ netra-bridge    │
-     └───────────────────┘      └────────────────┘
+```mermaid
+flowchart TB
+  C["browser, kavachctl,<br/>MCP, SIEM"] <--> K["kavach controller<br/>findings, AI Hub, /v1/*"]
+  A["kavach agent<br/>/proc, eBPF pins"] -- "bearer / session / optional mTLS" --> K
+  N["Netra poller /<br/>netra-bridge"] --> K
+  K --> R["reports, exports,<br/>containment request ledger"]
 ```
 
-→ [architecture.md](docs/architecture.md)
+The controller serves HTTPS on `:30899` (Setura `:30943`). [architecture.md](docs/architecture.md)
 
 ## Honest limits
 
