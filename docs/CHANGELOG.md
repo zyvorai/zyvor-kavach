@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Fix:** in Kubernetes the controller records its own inventory as `kavach-controller`, not the pod name, and removes rows left by former pods, so restarts no longer add stale hosts.
 - **Helm: optional bundled Postgres** (`store.postgres.bundled.enabled`), one pod with no replication or backups, and Postgres backup, upgrade and restore notes in `docs/operations.md`.
 - **All server state in Postgres.** Detection content and tuning, intel, posture, exposure, offline VM assets and scheduled reports join `KAVACH_STORE=postgres`. Still one controller: no high availability.
 - **Fixes.**

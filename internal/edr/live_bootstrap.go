@@ -95,9 +95,10 @@ func BootstrapLivePlatform(store *Store, registry *CredentialRegistry, statePath
 		log.Printf("inventory load: %v", err)
 	}
 
-	host, _ := os.Hostname()
-	if host == "" {
-		host = "kavach-controller"
+	podName, _ := os.Hostname()
+	host := controllerHost(podName, os.Getenv("KUBERNETES_SERVICE_HOST") != "")
+	if host != podName {
+		Live.dropFormerPods(podName)
 	}
 
 	// Self-collect host inventories (works on Linux nodes; no-ops gracefully elsewhere).
