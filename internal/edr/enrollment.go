@@ -38,7 +38,10 @@ var hostPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func OpenCredentialRegistry(path string) (*CredentialRegistry, error) {
 	r := &CredentialRegistry{path: path, agents: map[string]AgentCredential{}}
-	b, err := os.ReadFile(path)
+	if p := activeState.Load(); p != nil {
+		p.setAlias(path, credentialsState)
+	}
+	b, err := stateReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return r, nil
 	}
@@ -57,6 +60,9 @@ func (r *CredentialRegistry) save() error {
 	b, err := json.MarshalIndent(r.agents, "", "  ")
 	if err != nil {
 		return err
+	}
+	if p, name, ok := inDatabase(r.path); ok {
+		return p.write(name, r.path, b)
 	}
 	f, err := os.CreateTemp(filepathDir(r.path), ".credentials-*")
 	if err != nil {

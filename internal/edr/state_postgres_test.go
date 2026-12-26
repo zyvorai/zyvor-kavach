@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+package edr
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// openState starts the database backend for a controller whose files are in dir.
+func openState(t *testing.T, dsn, dir string) *pgState {
+	t.Helper()
+	pg, err := openPostgresFindings(dsn, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := openPostgresState(pg.db, filepath.Join(dir, "findings.jsonl"), 0)
+	if err != nil {
+		_ = pg.Close()
+		t.Fatal(err)
+	}
+	activeState.Store(p)
+	t.Cleanup(func() {
+		activeState.CompareAndSwap(p, nil)
+		p.close()
+		_ = pg.Close()
+	})
+	return p
+}
+
+func stopState(p *pgState) {
+	activeState.CompareAndSwap(p, nil)
+	p.close()
+}
+
+func TestStateDocumentsAndLedgers(t *testing.T) {
+	dsn, _ := testPostgresDSN(t)
+	dir := t.TempDir()
+	base := filepath.Join(dir, "findings.jsonl")
+	p := openState(t, dsn, dir)
+
+	doc := base + ".users.json"
+	if _, err := stateReadFile(doc); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing document: %v", err)
+	}
+	if err := stateWriteFile(doc, []byte(`[1]`)); err != nil {
+		t.Fatal(err)
+	}
+	ledger := base + ".audit.jsonl"
+	for _, v := range []int{1, 2, 3} {
+		if err := appendRecord(ledger, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(doc); !os.IsNotExist(err) {
+		t.Fatal("the document was also written to a file")
+	}
+	if _, kept, err := govRewrite(ledger, false, func(l []byte) bool { return string(l) == "2" }); err != nil || kept != 1 {
+		t.Fatalf("rewrite dropped %d, %v", kept, err)
+	}
+	if n, ok := stateSize(ledger); !ok || n != 4 {
+		t.Fatalf("size %d %v", n, ok)
+	}
+	if err := stateRename(ledger, ledger+".1"); err != nil {
+		t.Fatal(err)
+	}
+	stopState(p)
+
+	// A restarted controller, with an empty disk, sees the same state.
+	openState(t, dsn, dir)
+	if b, err := stateReadFile(doc); err != nil || string(b) != `[1]` {
+		t.Fatalf("after restart: %q %v", b, err)
+	}
+	var got []string
+	if err := stateEachLine(ledger+".1", func(l []byte) { got = append(got, string(l)) }); err != nil || strings.Join(got, ",") != "1,3" {
+		t.Fatalf("ledger %v %v", got, err)
+	}
+	// Only listed files move to the database.
+	other := filepath.Join(dir, "findings.jsonl.something-else")
+	if err := stateWriteFile(other, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStateImportsFilesOnce(t *testing.T) {
+	dsn, _ := testPostgresDSN(t)
+	dir := t.TempDir()
+	base := filepath.Join(dir, "findings.jsonl")
+	doc, ledger := base+".tokens.json", base+".audit.jsonl"
+	_ = os.WriteFile(doc, []byte(`["from-file"]`), 0o600)
+	_ = os.WriteFile(ledger, []byte("a\nb\n"), 0o600)
+
+	p := openState(t, dsn, dir)
+	if err := appendRecord(ledger, "c"); err != nil { // the file's lines come first even when the first use writes
+		t.Fatal(err)
+	}
+	if b, err := stateReadFile(doc); err != nil || string(b) != `["from-file"]` {
+		t.Fatalf("not imported: %q %v", b, err)
+	}
+	if err := stateWriteFile(doc, []byte(`[]`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := govRewrite(ledger, false, func([]byte) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	stopState(p)
+
+	openState(t, dsn, dir)
+	if b, _ := stateReadFile(doc); string(b) != `[]` {
+		t.Fatalf("the file was imported again: %q", b)
+	}
+	n := 0
+	if err := stateEachLine(ledger, func([]byte) { n++ }); err != nil || n != 0 {
+		t.Fatalf("purged lines came back: %d %v", n, err)
+	}
+	if b, _ := os.ReadFile(doc); string(b) != `["from-file"]` {
+		t.Fatalf("the file was changed: %q", b)
+	}
+}
+
+func TestStateOneWriterAndFencing(t *testing.T) {
+	dsn, db := testPostgresDSN(t)
+	dir := t.TempDir()
+	p := openState(t, dsn, dir)
+
+	pg, err := openPostgresFindings(dsn, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pg.Close()
+	if _, err := openPostgresState(pg.db, filepath.Join(dir, "x"), 0); err == nil {
+		t.Fatal("a second controller took the writer lock")
+	}
+
+	// The first controller loses its connection, another one runs for a while, then the first comes back.
+	kill := func() {
+		t.Helper()
+		var pid int
+		if err := p.conn.QueryRowContext(t.Context(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`SELECT pg_terminate_backend($1)`, pid); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	users := filepath.Join(dir, "findings.jsonl.users.json")
+	kill()
+	if err := stateWriteFile(users, []byte(`"queued"`)); err == nil {
+		t.Fatal("write on a dead connection succeeded")
+	}
+	if b, err := stateReadFile(users); err != nil || string(b) != `"queued"` {
+		t.Fatalf("queued version not visible: %q %v", b, err)
+	}
+	if err, _ := stateDatabaseHealth(); err != nil { // reconnects and writes what waited
+		t.Fatal(err)
+	}
+	var body string
+	if err := db.QueryRow(`SELECT convert_from(body, 'UTF8') FROM kavach_documents WHERE name = '.users.json'`).Scan(&body); err != nil || body != `"queued"` {
+		t.Fatalf("queued write: %q %v", body, err)
+	}
+
+	kill()
+	_ = stateWriteFile(users, []byte(`"stale"`))
+	other, err := openPostgresState(pg.db, filepath.Join(dir, "x"), 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.close()
+	if err, fenced := stateDatabaseHealth(); err == nil || !fenced {
+		t.Fatalf("not fenced: %v %v", err, fenced)
+	}
+	mux := http.NewServeMux()
+	RegisterHealth(mux, nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/livez", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("livez %d", rec.Code)
+	}
+	if err := db.QueryRow(`SELECT convert_from(body, 'UTF8') FROM kavach_documents WHERE name = '.users.json'`).Scan(&body); err != nil || body != `"queued"` {
+		t.Fatalf("a fenced controller wrote: %q %v", body, err)
+	}
+}
+
+// Users, tokens, sessions and agent credentials survive the move from files and a lost data volume.
+func TestStateIdentityThroughStores(t *testing.T) {
+	dsn, _ := testPostgresDSN(t)
+	dir := t.TempDir()
+	base, creds := filepath.Join(dir, "findings.jsonl"), filepath.Join(dir, "agents.json")
+
+	users, err := NewUserStore(base + ".users.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := passwordIterations
+	passwordIterations = 1000
+	t.Cleanup(func() { passwordIterations = work })
+	if err := users.Add("ana", "correct horse battery", "analyst"); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := OpenCredentialRegistry(creds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := registry.Issue("web1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("KAVACH_STORE", "postgres")
+	t.Setenv("KAVACH_POSTGRES_DSN", dsn)
+	open := func(wipe bool) {
+		t.Helper()
+		if wipe {
+			_ = os.Remove(creds)
+			_ = os.Remove(base + ".users.json")
+		}
+		store, err := OpenStore(base, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := activeState.Load()
+		defer func() { stopState(p); _ = store.db().Close() }()
+		reg, err := OpenCredentialRegistry(creds)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reg.Verify("web1", token) {
+			t.Fatalf("agent credential lost (wipe=%v)", wipe)
+		}
+		us, err := NewUserStore(base + ".users.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := us.users["ana"]; !ok {
+			t.Fatalf("user lost (wipe=%v)", wipe)
+		}
+	}
+	open(false)
+	open(true)
+}

@@ -41,7 +41,7 @@ func NewUserStore(path string) (*UserStore, error) {
 	if path == "" {
 		return us, nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return us, nil
@@ -71,11 +71,7 @@ func (us *UserStore) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := us.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, us.path)
+	return stateWriteFile(us.path, b)
 }
 
 // passwordIterations is the PBKDF2-HMAC-SHA256 work factor (OWASP's 2023 figure). It is stored in each hash, so it

@@ -65,7 +65,7 @@ func NewUserTokenStore(path string) (*UserTokenStore, error) {
 	if path == "" {
 		return ts, nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return ts, nil
@@ -86,11 +86,7 @@ func (ts *UserTokenStore) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := ts.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, ts.path)
+	return stateWriteFile(ts.path, b)
 }
 
 func tokenSecretHash(secret string) string {

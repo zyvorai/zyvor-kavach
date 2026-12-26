@@ -1,8 +1,9 @@
 # External state store and high availability
 
-**Kavach does not yet run with more than one controller replica.** What exists today is the first step: findings can be kept in Postgres. Everything else is still in files next to `-state`.
+**Kavach does not run with more than one controller replica.** With `KAVACH_STORE=postgres` some of its state is kept
+in Postgres; the rest is still in files next to `-state`, and a second controller on the same database is refused.
 
-## Keeping findings in Postgres
+## Using Postgres
 
 | Variable | Meaning |
 |---|---|
@@ -17,29 +18,58 @@ helm upgrade --install kavach ./helm/kavach -n kavach-system \
   --set store.backend=postgres --set store.postgres.existingSecret=kavach-db
 ```
 
-The chart does not install a database. Use one you run and back up. It can be on the same private network with no outbound access.
+The chart does not install a database. Use one you run and back up. It can be on the same private network with no
+outbound access. Connect directly or through a session-mode pooler: the writer lock needs a session of its own.
 
 The data volume is still needed: keep the PVC and `replicaCount: 1`.
 
+## What is in the database
+
+| Domain | State |
+|---|---|
+| findings | findings |
+| identity | console users, sessions, personal API tokens, agent enrolment credentials, the action audit record |
+
+Everything else is still a file.
+
 ## What happens
 
-- **Schema.** Created and upgraded at start, one numbered migration at a time, each in a transaction, under an advisory lock. Applied versions are in `kavach_schema_migrations`. A binary that is older than the schema refuses to start. There are no down migrations: back up before upgrading. The role needs `CREATE` in its schema.
-- **Start.** The server waits up to 30 seconds for the database, then exits.
-- **Reads.** The newest 1000 findings are held in memory, as with the file, and re-read every two seconds.
-- **Duplicates.** A finding whose id is already stored is not stored again.
-- **Database down.** `/readyz` answers 503. A request that would have stored a finding returns an error, and the finding is also held in memory (at most 10,000) and written when the database returns. Findings still waiting when the process stops are lost. Ingestion waits up to five seconds on a database that does not answer, so a slow database slows ingestion.
+- **Schema.** Created and upgraded at start, one numbered migration at a time, each in a transaction, under an
+  advisory lock. Applied versions are in `kavach_schema_migrations`. A binary that is older than the schema refuses to
+  start. There are no down migrations: back up before upgrading. The role needs `CREATE` in its schema.
+- **Start.** The server waits up to 30 seconds for the database, then as long again for another controller to let go
+  of it, then exits.
+- **Import from files.** The first time the database needs something it does not have, an existing file is copied in
+  (findings only into an empty table), and logged. The file is left as it is and is never read for that again, so what
+  you delete later stays deleted. Switching back to `file` does not copy anything out: the files are as they were when
+  imported.
+- **One writer.** A controller holds an advisory lock and sends every write of the state above, other than findings,
+  through that connection. If it loses the connection and another controller ran meanwhile, it stops writing and fails
+  `/livez` so that it is restarted.
+- **Findings.** The newest 1000 are held in memory, as with the file, and re-read every two seconds. A finding whose
+  id is already stored is not stored again.
+- **Database down.** `/readyz` answers 503. Requests that store findings or ledger records return an error. Findings
+  (at most 10,000), changed documents and audit records are held in memory and written when the database returns; what
+  is still waiting when the process stops is lost, including a revoked session or a changed password. Ingestion waits
+  up to five seconds on a database that does not answer, so a slow database slows ingestion.
 - **Retention, governance inventory and subject search** read and delete findings in the database.
-- **Switching from `file`.** Findings already in the file are not imported; the file is left as it is and the server logs how many there are. Switching back to `file` likewise does not copy them out.
 
-Tested against PostgreSQL 14 locally; CI uses PostgreSQL 17.
+Tested against PostgreSQL 14 locally; CI uses PostgreSQL 17. Not tested with a connection pooler or a managed
+database, or with large imports.
 
 ## What remains
 
 Until all of this is done, run one replica.
 
-- **State still in files** (see [persistence-files.md](persistence-files.md)): the process, network, file and telemetry event ledgers (and so replay de-duplication and process/network correlation), the incident ledger, cases, notes and the analyst journal, exceptions, custom content and versions, content snapshots, rule health and tuning, alert rules, scheduled detections and reports, intel feeds and indicators, exposure (SBOMs, advisories) and vulnerability caches, agent enrolment credentials, console users, sessions, personal tokens, the action audit record, evidence cases, deception canaries and tripwires, posture and compliance trends, and the other sidecars.
-- **In-memory state** that replicas would not share: rate limits, sign-in lockouts, live stream subscribers, and the lists that are not persisted at all.
-- **Background jobs** (scheduled detections and reports, digests, feed refresh, pollers) have no leader election, so two replicas would run each twice.
-- A bundled Postgres option in the chart, an import from the file store, and deployment docs.
+- **State still in files** (see [persistence-files.md](persistence-files.md)): the process, network, file and telemetry
+  event ledgers (and so replay de-duplication and process/network correlation), the incident ledger, cases, notes and
+  the analyst journal, exceptions, custom content and versions, content snapshots, rule health and tuning, alert
+  rules, scheduled detections and reports, intel feeds and indicators, exposure (SBOMs, advisories) and vulnerability
+  caches, evidence cases, deception canaries and tripwires, posture and compliance trends, and the other sidecars.
+- **In-memory state** that replicas would not share: rate limits, sign-in lockouts, live stream subscribers, and the
+  lists that are not persisted at all.
+- **Background jobs** (scheduled detections and reports, digests, feed refresh, pollers) have no leader election. The
+  writer lock refuses a second controller outright; there is no standby.
+- A bundled Postgres option in the chart and deployment docs.
 
 See [ROADMAP.md](ROADMAP.md#2-external-state-store-option-postgres).

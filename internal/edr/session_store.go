@@ -55,7 +55,7 @@ func NewSessionStore(path string) (*SessionStore, error) {
 	if path == "" {
 		return s, nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return s, nil
@@ -92,10 +92,7 @@ func (s *SessionStore) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, b, 0600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
+	_ = stateWriteFile(s.path, b)
 }
 
 // Create records a new sign-in and returns its id (128 random bits). The oldest sessions of a user, or overall, are

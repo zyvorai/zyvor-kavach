@@ -15,8 +15,8 @@ import (
 )
 
 // FindingStore is where findings are kept. The file implementation is the default and behaves as Kavach always has;
-// the Postgres one (KAVACH_STORE=postgres, findings_postgres.go) lets the findings live in a database. Only findings
-// go through it: every other piece of state is still a file next to -state. See docs/ha.md.
+// the Postgres one (KAVACH_STORE=postgres, findings_postgres.go) lets the findings live in a database. The other state
+// goes through state.go. See docs/ha.md.
 type FindingStore interface {
 	// Kind is "file" or "postgres".
 	Kind() string
@@ -122,10 +122,24 @@ func OpenStore(path string, max int) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := newSharedStore(path, max, pg)
+	state, err := openPostgresState(pg.db, path, 30*time.Second)
 	if err != nil {
 		_ = pg.Close()
+		return nil, fmt.Errorf("postgres: %w", err)
+	}
+	activeState.Store(state)
+	fail := func(err error) (*Store, error) {
+		activeState.Store(nil)
+		state.close()
+		_ = pg.Close()
 		return nil, err
+	}
+	if err := pg.importFile(path); err != nil {
+		return fail(fmt.Errorf("postgres: importing %s: %w", path, err))
+	}
+	s, err := newSharedStore(path, max, pg)
+	if err != nil {
+		return fail(err)
 	}
 	go s.refreshLoop()
 	RegisterStopper("findings-database", func(context.Context) error {
@@ -135,12 +149,14 @@ func OpenStore(path string, max int) (*Store, error) {
 		if n := len(s.pending); n > 0 {
 			log.Printf("store: %d findings not written to the database are lost at exit", n)
 		}
+		state.close()
+		activeState.CompareAndSwap(state, nil)
 		return pg.Close()
 	})
 	return s, nil
 }
 
-// newSharedStore builds a Store whose findings live in b. The event ledgers stay in files next to path.
+// newSharedStore builds a Store whose findings live in b.
 func newSharedStore(path string, max int, b FindingStore) (*Store, error) {
 	s, err := NewStore(path, max)
 	if err != nil {
@@ -151,7 +167,7 @@ func newSharedStore(path string, max int, b FindingStore) (*Store, error) {
 		return nil, err
 	}
 	if len(latest) == 0 && len(s.findings) > 0 {
-		log.Printf("store: %d findings in %s are not in the database and are not imported; they stay in the file", len(s.findings), path)
+		log.Printf("store: %d findings in %s are not in the database and are not shown", len(s.findings), path)
 	}
 	s.backend, s.findings, s.synced = b, latest, time.Now()
 	return s, nil

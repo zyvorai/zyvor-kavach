@@ -51,7 +51,7 @@ tls:
   # There is deliberately no agent "insecure skip verify" switch: the agent binary never
   # skips verification. To trust a self-signed controller cert, use mtls.secretName (ca.crt).
 
-# Where findings are kept: file (default, on the data volume) or postgres. Everything else stays on the data volume,
+# Where findings and identity state are kept: file (default, on the data volume) or postgres. The rest stays on the data volume,
 # so replicaCount must stay 1 either way. See docs/ha.md. The database is yours; the chart does not install one.
 store:
   backend: file

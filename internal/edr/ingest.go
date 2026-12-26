@@ -103,6 +103,9 @@ func appendRecord(path string, value any) error {
 	if err != nil {
 		return err
 	}
+	if p, name, ok := inDatabase(path); ok {
+		return p.appendLine(name, path, b, false)
+	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err != nil {
 		return err
