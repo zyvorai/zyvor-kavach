@@ -52,13 +52,25 @@ tls:
   # skips verification. To trust a self-signed controller cert, use mtls.secretName (ca.crt).
 
 # Where server state is kept: file (default, on the data volume) or postgres. Postgres does not make it multi-replica,
-# so replicaCount must stay 1 either way. See docs/ha.md. The database is yours; the chart does not install one.
+# so replicaCount must stay 1 either way. See docs/ha.md. Use a database you run, or the bundled one below.
 store:
   backend: file
   postgres:
     # Secret holding the connection URL, e.g. postgres://kavach:...@db:5432/kavach?sslmode=verify-full
     existingSecret: ""
     secretKey: dsn
+    # A single Postgres pod installed by this chart. No replication and no backups: back it up yourself.
+    bundled:
+      enabled: false
+      image: postgres:17-alpine  # mirror it for air-gapped clusters
+      # Empty: generated on first install and kept in the kavach-postgres Secret. helm template and Argo CD cannot
+      # read that Secret, so set it there. Changing it later does not change the database's password.
+      password: ""
+      size: 8Gi
+      storageClass: ""
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1Gi}
 
 # "Keep me signed in" on the sign-in form. Days a remembered console session lasts; 0 switches it off.
 session:

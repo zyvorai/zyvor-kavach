@@ -51,10 +51,10 @@ Optional Postgres backend so the controller can run multi-replica / HA. File bac
 - [x] Schema migrations are versioned and automatic on start.
 - [x] Helm chart gains optional Postgres values (external database).
 - [x] No behaviour change when `KAVACH_STORE=file`.
-- [ ] Docs: `docs/ha.md`, update architecture and deploy docs. (`ha.md` and architecture done; deploy docs not.)
+- [x] Docs: `docs/ha.md`, update architecture and deploy docs.
 
 **Next steps**
-The list under "What remains" in [ha.md](ha.md).
+Multi-replica safety: leader election for background jobs and no replica-local state. The list is under "What remains" in [ha.md](ha.md).
 
 ---
 

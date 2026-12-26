@@ -9,7 +9,8 @@ metadata:
     {{- include "kavach.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  {{- if .Values.persistence.enabled }}
+  {{- if or .Values.persistence.enabled (eq (.Values.store.backend | default "file") "postgres") }}
+  # With postgres, a second controller cannot start while the first holds the writer lock.
   strategy:
     type: Recreate
   {{- end }}
@@ -96,8 +97,13 @@ spec:
         - name: KAVACH_POSTGRES_DSN
           valueFrom:
             secretKeyRef:
-              name: {{ required "store.postgres.existingSecret is required with store.backend=postgres" .Values.store.postgres.existingSecret | quote }}
+              {{- if .Values.store.postgres.bundled.enabled }}
+              name: kavach-postgres
+              key: dsn
+              {{- else }}
+              name: {{ required "store.postgres.existingSecret (or store.postgres.bundled.enabled) is required with store.backend=postgres" .Values.store.postgres.existingSecret | quote }}
               key: {{ .Values.store.postgres.secretKey | default "dsn" | quote }}
+              {{- end }}
         {{- else if ne (.Values.store.backend | default "file") "file" }}
         {{- fail "store.backend must be file or postgres" }}
         {{- end }}
@@ -215,6 +221,18 @@ spec:
           periodSeconds: 3
           timeoutSeconds: 5
           failureThreshold: 2
+        {{- if eq (.Values.store.backend | default "file") "postgres" }}
+        # The first start imports existing files before the server listens; allow 15 minutes for it.
+        startupProbe:
+          httpGet:
+            path: /livez
+            port: {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}
+            {{- if .Values.tls.enabled }}
+            scheme: HTTPS
+            {{- end }}
+          periodSeconds: 5
+          failureThreshold: 180
+        {{- end }}
         livenessProbe:
           httpGet:
             path: /livez
