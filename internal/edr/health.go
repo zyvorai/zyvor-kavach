@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 package edr
 
-import (
-	"net/http"
-	"os"
-)
+import "net/http"
 
 // RegisterHealth adds unauthenticated /livez and /readyz probes.
 func RegisterHealth(mux *http.ServeMux, store *Store) {
@@ -15,7 +12,7 @@ func RegisterHealth(mux *http.ServeMux, store *Store) {
 			return
 		}
 		if store != nil && store.path != "" {
-			if _, err := os.Stat(store.path); err != nil && !os.IsNotExist(err) {
+			if err := store.db().Ping(); err != nil {
 				http.Error(w, "store unavailable", http.StatusServiceUnavailable)
 				return
 			}

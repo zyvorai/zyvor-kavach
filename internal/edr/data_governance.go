@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -228,16 +229,22 @@ func govEachLine(path string, fn func(line []byte)) {
 func govInventory(store *Store, registry *CredentialRegistry) []govStat {
 	rel := func(p string) string { return filepath.Base(p) }
 	fnd := &govStat{Class: "findings", Where: rel(store.path), Purge: true}
+	if store.shared() {
+		fnd.Where = store.db().Kind()
+	}
 	proc := &govStat{Class: "process_events", Where: rel(store.eventPath), Purge: true, Note: "includes full command lines; may contain personal data"}
 	net := &govStat{Class: "network_events", Where: rel(store.eventPath), Purge: true}
 	file := &govStat{Class: "file_events", Where: rel(store.eventPath), Purge: true, Note: "paths may contain usernames"}
 	store.mu.Lock()
-	govEachLine(store.path, func(l []byte) {
+	if err := store.db().Each(func(l []byte) {
 		var x govTime
 		if json.Unmarshal(l, &x) == nil {
 			fnd.see(x.Time, len(l)+1)
 		}
-	})
+	}); err != nil {
+		log.Printf("governance: reading findings: %v", err)
+		fnd.Note = "the findings store could not be read; this count is incomplete"
+	}
 	govEachLine(store.eventPath, func(l []byte) {
 		var x govLedgerLine
 		if json.Unmarshal(l, &x) != nil {
@@ -324,10 +331,10 @@ func govPurge(store *Store, p govPolicy, now time.Time, dryRun bool) (map[string
 	defer store.mu.Unlock()
 
 	if c, ok := cut["findings"]; ok {
-		_, n, err := govRewrite(store.path, dryRun, func(l []byte) bool {
+		n, err := store.db().Delete(func(l []byte) bool {
 			var x govTime
 			return json.Unmarshal(l, &x) == nil && !x.Time.IsZero() && x.Time.Before(c)
-		})
+		}, dryRun)
 		if err != nil {
 			return nil, err
 		}
@@ -500,8 +507,9 @@ func govSubject(store *Store, q string) map[string]any {
 	}
 	fids, nids := []string{}, []string{}
 	fcount, ncount := 0, 0
+	searchErr := ""
 	store.mu.Lock()
-	govEachLine(store.path, func(l []byte) {
+	if err := store.db().Each(func(l []byte) {
 		var f Finding
 		if json.Unmarshal(l, &f) != nil {
 			return
@@ -512,7 +520,10 @@ func govSubject(store *Store, q string) map[string]any {
 				fids = append(fids, f.ID)
 			}
 		}
-	})
+	}); err != nil {
+		log.Printf("governance: reading findings: %v", err)
+		searchErr = "the findings store could not be read; the finding count is incomplete"
+	}
 	store.mu.Unlock()
 	if b, err := os.ReadFile(store.path + ".workspace.json"); err == nil {
 		var ws workspaceData
@@ -527,13 +538,17 @@ func govSubject(store *Store, q string) map[string]any {
 			}
 		}
 	}
-	return map[string]any{
+	out := map[string]any{
 		"query":    html.EscapeString(q),
 		"findings": map[string]any{"count": fcount, "ids": fids, "truncated": fcount > len(fids)},
 		"notes":    map[string]any{"count": ncount, "ids": nids, "truncated": ncount > len(nids)},
 		"scope":    "findings and analyst notes only (case-insensitive substring); process/network/file ledgers are not searched",
 		"limits":   "ids only; no record bodies. Triage aid, not a complete DSAR response",
 	}
+	if searchErr != "" {
+		out["error"] = searchErr
+	}
+	return out
 }
 
 // ---------------- routes ----------------

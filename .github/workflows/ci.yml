@@ -22,11 +22,19 @@ jobs:
   go-full:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_PASSWORD: kavach-ci}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
     - uses: actions/checkout@v7
     - uses: actions/setup-go@v7
       with: {go-version: '1.27', cache: true}
     - run: go test ./...
+      env:
+        KAVACH_TEST_POSTGRES_DSN: postgres://postgres:kavach-ci@127.0.0.1:5432/postgres?sslmode=disable
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15

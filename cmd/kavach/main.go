@@ -54,7 +54,7 @@ func main() {
 	}
 	switch *mode {
 	case "server":
-		store, err := edr.NewStore(*state, 1000)
+		store, err := edr.OpenStore(*state, 1000)
 		if err != nil {
 			log.Fatal(err)
 		}
