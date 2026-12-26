@@ -39,6 +39,21 @@ Restore needs the whole set of `<store>*` files and the credentials file from th
 
 In containers and Kubernetes, change the image tag and restart; keep the same volume or PVC.
 
+## With Postgres (`KAVACH_STORE=postgres`)
+
+See [ha.md](ha.md) for setup and what is stored where.
+
+- **Backup.** Dump the database and copy the data volume; both hold state. For the bundled Postgres:
+  `kubectl -n kavach-system exec kavach-postgres-0 -- pg_dump -U kavach -Fc kavach > kavach.dump`.
+- **Upgrade.** Take the dump first: schema migrations run at start and have no way back. The controller is stopped
+  before the new one starts, so ingestion pauses; agents queue and resend.
+- **Rollback.** An older binary refuses a newer schema. Restore the dump taken before the upgrade, then roll back.
+  Anything written since is lost.
+- **Restore.** Stop the controller (`kubectl -n kavach-system scale deploy/kavach --replicas=0`), restore with
+  `pg_restore --clean --if-exists`, start it again. Do not restore under a running controller: it caches documents.
+- **First start on Postgres.** Existing files are imported; large event ledgers take a while, and the server is not
+  ready until it finishes. The chart allows 15 minutes before Kubernetes restarts the pod.
+
 ## Rollback
 
 Reinstall the previous binary and restore the state backup from step 2. State written by a newer version may contain files an older one ignores or rejects; the backup is what makes this safe.
