@@ -1125,6 +1125,9 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .login-field > span, .login-go, .login-group { transition: none; }
 }
+.login-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--text-secondary); }
+.login-remember[hidden] { display: none; }
+.login-remember input { width: 16px; height: 16px; margin: 0; flex: none; }
 .login-hint, .login-help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); }
 .login-help summary { cursor: pointer; }
 .login-help p { margin: 8px 0 0; }
@@ -1745,6 +1748,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         </button>
       </label>
     </div>
+    <label class="login-remember" id="remember-row" hidden><input type="checkbox" id="remember"> <span>Keep me signed in on this device <small id="remember-days"></small></span></label>
     <p id="error" class="login-error" role="alert" aria-live="assertive"></p>
     <p class="login-hint" id="sso" hidden><a href="/v1/oidc/login"></a></p>
     <p class="login-hint">Sign in as a console user with your own password. The shared console token signs in as <code>admin</code>: the password is the token (<code>KAVACH_TOKEN</code>).</p>
@@ -2841,7 +2845,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </header>
       <div class="work-panel" id="acct-shared" hidden>
         <h3>Signed in with the shared token</h3>
-        <p class="hint">This session belongs to nobody, so there is no password to change and no list of sign-ins. Account settings are for console users, who sign in with their own name and password.</p>
+        <p class="hint">The shared token has no password to change here; to end every sign-in made with it, rotate the token. Only sign-ins with &ldquo;Keep me signed in&rdquo; are recorded and listed below. A console user, signed in with their own name and password, has the full account page.</p>
       </div>
       <div class="work-panel" id="acct-work">
         <h3>Change password</h3>
@@ -6969,6 +6973,14 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
 
   $('login-host').textContent = location.host || location.hostname || 'localhost';
+  // "Keep me signed in" is offered only when the server allows it. Only the server's cookie remembers: the console
+  // stores neither the password nor the token.
+  fetch('/v1/session/options').then((r) => r.json()).then((o) => {
+    const days = o && o.remember_days;
+    if (!days) return;
+    $('remember-days').textContent = '(' + days + (days === 1 ? ' day)' : ' days)');
+    $('remember-row').hidden = false;
+  }).catch(() => {});
   // Offer single sign-on only when the server has it configured.
   fetch('/v1/oidc/config').then((r) => r.json()).then((c) => {
     if (!c || !c.enabled) return;
@@ -7100,7 +7112,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         await request('/v1/session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify(Object.assign({ remember: !$('remember-row').hidden && $('remember').checked }, body)),
         });
         ok = true;
         break;
@@ -7376,7 +7388,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   function renderAccount() {
     const tbody = $('acct-rows');
     $('acct-count').textContent = acctList.length ? acctList.length + (acctList.length === 1 ? ' sign-in' : ' sign-ins') : '';
-    $('acct-others').disabled = acctList.length < 2;
+    $('acct-others').disabled = !acctList.some((s) => !s.current);
     tbody.replaceChildren();
     for (const s of acctList) {
       const act = document.createElement('div');
@@ -7419,7 +7431,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     $('acct-shared').hidden = true;
     try {
       const r = await wsFetch('/v1/account/sessions');
-      $('acct-work').hidden = false; $('acct-sessions-wrap').hidden = false;
+      const shared = !!(r && r.shared);
+      $('acct-shared').hidden = !shared; $('acct-work').hidden = shared; $('acct-sessions-wrap').hidden = false;
       acctList = (r && r.sessions) || [];
       renderAccount();
     } catch (e) {

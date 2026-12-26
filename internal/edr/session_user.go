@@ -6,17 +6,20 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// A console session is a signed cookie. Two forms are accepted:
+// A console session is a signed cookie. Three forms are accepted:
 //
 //	ts.sig            signed in with the shared token (the only form before console users existed)
 //	ts.hexuser.sid.sig  signed in as a console user; hexuser is the user name in hex, so it can hold any character,
 //	                    including the dots that a name such as ana.k@example.com has, and sid is the id of the
 //	                    server-side record of that sign-in (session_store.go), which is what lets a person end it
+//	r.exp.hexuser.sid.sig  "keep me signed in": exp is when it ends, inside the signature, and there is always a
+//	                    server-side record, also for the shared token (user sharedSessionUser)
 //
 // The role is deliberately not in the cookie. It is looked up in the user store on every request, so changing a
 // user's role, or removing the user, takes effect at once and not when the hour is up. Nothing in the cookie can
@@ -26,6 +29,70 @@ const sessionLifetime = time.Hour
 
 // maxConsoleUserLen keeps the cookie well inside what a browser will store.
 const maxConsoleUserLen = 64
+
+// sharedSessionUser is the name remembered shared-token sign-ins are recorded under. "~" is not allowed in a
+// console user name, so it cannot collide with one.
+const sharedSessionUser = "~token"
+
+const (
+	defaultRememberDays = 30
+	maxRememberDays     = 365
+)
+
+// rememberDays is how long "keep me signed in" lasts: KAVACH_REMEMBER_DAYS, 30 when unset, 0 to switch it off. A
+// value that is not a whole number of days switches it off too: a typo must not give a longer session than asked.
+func rememberDays() int {
+	v := strings.TrimSpace(os.Getenv("KAVACH_REMEMBER_DAYS"))
+	if v == "" {
+		return defaultRememberDays
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return min(n, maxRememberDays)
+}
+
+// credentialStamp ties a remembered sign-in to what it was made with: the shared token and, for a console user,
+// their password hash and role. When any of those changes, or the user is gone, the sign-in no longer matches.
+func credentialStamp(secret, user string) (string, bool) {
+	if user == sharedSessionUser {
+		return sessionSignature(secret, "stamp"), true
+	}
+	u, found := lookupConsoleUser(user)
+	if !found {
+		return "", false
+	}
+	return sessionSignature(secret, "stamp\x00"+strings.ToLower(user)+"\x00"+u.Hash+"\x00"+u.Role), true
+}
+
+// rememberedCookieValue builds the cookie for a "keep me signed in" sign-in that ends at exp.
+func rememberedCookieValue(secret string, exp int64, user, sid string) string {
+	payload := "r." + strconv.FormatInt(exp, 10) + "." + hex.EncodeToString([]byte(user)) + "." + sid
+	return payload + "." + sessionSignature(secret, payload)
+}
+
+func parseRemembered(secret string, parts []string) (user, sid string, ok bool) {
+	days := rememberDays()
+	exp, err := strconv.ParseInt(parts[1], 10, 64)
+	raw, herr := hex.DecodeString(parts[2])
+	if err != nil || herr != nil || len(raw) == 0 || len(raw) > maxSessionUserLen || len(parts[3]) != 32 {
+		return "", "", false
+	}
+	payload := strings.Join(parts[:4], ".")
+	if subtle.ConstantTimeCompare([]byte(parts[4]), []byte(sessionSignature(secret, payload))) != 1 {
+		return "", "", false
+	}
+	user, sid = string(raw), parts[3]
+	stamp, found := credentialStamp(secret, user)
+	if days == 0 || !found || exp <= time.Now().Unix() || globalSessions == nil || !globalSessions.ValidRemembered(sid, user, stamp, exp, time.Duration(days)*24*time.Hour) {
+		return "", "", false
+	}
+	if user == sharedSessionUser {
+		user = ""
+	}
+	return user, sid, true
+}
 
 // sessionCookieValue builds the cookie for the shared token (user "") or for a console user's sign-in sid.
 func sessionCookieValue(secret, ts, user, sid string) string {
@@ -43,7 +110,8 @@ func sessionIdentity(r *http.Request, secret string) (user string, ok bool) {
 	return user, ok
 }
 
-// parseSession is sessionIdentity that also returns the sign-in's id (empty for a shared-token session).
+// parseSession is sessionIdentity that also returns the sign-in's id (empty for a shared-token session that was
+// not remembered).
 func parseSession(r *http.Request, secret string) (user, sid string, ok bool) {
 	if secret == "" {
 		return "", "", false // an empty secret would make the cookie forgeable by anyone
@@ -53,6 +121,9 @@ func parseSession(r *http.Request, secret string) (user, sid string, ok bool) {
 		return "", "", false
 	}
 	parts := strings.Split(c.Value, ".")
+	if len(parts) == 5 && parts[0] == "r" {
+		return parseRemembered(secret, parts)
+	}
 	if len(parts) != 2 && len(parts) != 4 {
 		return "", "", false
 	}

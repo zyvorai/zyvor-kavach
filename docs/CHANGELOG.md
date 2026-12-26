@@ -7,6 +7,12 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 ## Unreleased
 
 - **GuestKit HTML and PDF exports** are accepted by `POST /v1/guestkit/report` as offline VM inventory (they carry nothing to raise findings from).
+
+- **Identity state in Postgres.** With `KAVACH_STORE=postgres`, users, sessions, personal tokens, agent credentials and the action audit record are kept in the database too; existing files (and findings, into an empty table) are imported once. A second controller on the same database is now refused. Schema version 2, so back up before upgrading.
+
+- **Keep me signed in.** An unchecked-by-default box on the sign-in form gives a 30-day session (`KAVACH_REMEMBER_DAYS`, Helm `session.rememberDays`, `0` removes it). Remembered sign-ins, the shared token's included, are recorded on the server and end on sign out, from the Account page, on a role or password change, user removal or token rotation. Single sign-on sessions stay at one hour. See [auth.md](auth.md).
+
+
 - **`kavachctl xdr timeline|edges`.** The Netra XDR timeline and observed edges from the command line.
 - **Containment ledger.** Approve, reject or withdraw requests, with history, on the Hosts page; the ledger now survives a restart; the requester is taken from the credential. Nothing is ever enforced.
 - **Console appearance** follows Zyvor Machina's Liquid Glass tokens (page and surface colours, hairlines, text greys, 20px cards).

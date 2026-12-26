@@ -123,6 +123,9 @@ func govWriteAtomic(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	if p, name, ok := inDatabase(path); ok {
+		return p.write(name, path, b)
+	}
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -214,16 +217,7 @@ type govLedgerLine struct {
 }
 
 func govEachLine(path string, fn func(line []byte)) {
-	f, err := os.Open(path)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 4096), govMaxLine)
-	for sc.Scan() {
-		fn(sc.Bytes())
-	}
+	_ = stateEachLine(path, fn)
 }
 
 func govInventory(store *Store, registry *CredentialRegistry) []govStat {
@@ -302,9 +296,7 @@ func govInventory(store *Store, registry *CredentialRegistry) []govStat {
 			creds.span(a.Created)
 		}
 		registry.mu.Unlock()
-		if fi, err := os.Stat(registry.path); err == nil {
-			creds.Bytes = fi.Size()
-		}
+		creds.Bytes, _ = stateSize(registry.path)
 	}
 	out = append(out, creds)
 	return out
@@ -423,6 +415,9 @@ func govPurge(store *Store, p govPolicy, now time.Time, dryRun bool) (map[string
 // govRewrite streams path, dropping lines for which drop returns true. With
 // dryRun it only counts. Caller holds Store.mu.
 func govRewrite(path string, dryRun bool, drop func([]byte) bool) (kept, dropped int, err error) {
+	if p, name, ok := inDatabase(path); ok {
+		return p.rewrite(name, path, dryRun, drop)
+	}
 	in, err := os.Open(path)
 	if os.IsNotExist(err) {
 		return 0, 0, nil

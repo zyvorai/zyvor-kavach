@@ -23,6 +23,15 @@ var postgresMigrations = []string{
 		doc  TEXT NOT NULL
 	);
 	CREATE UNIQUE INDEX kavach_findings_id ON kavach_findings (id) WHERE id <> '';`,
+	// 2: the other state (state_postgres.go). A document is a JSON file's contents, a ledger row one line of a JSONL
+	// file; names are the file suffixes after -state. kavach_state_names records what the database owns, and
+	// kavach_writer counts controller starts.
+	`CREATE TABLE kavach_documents (name TEXT PRIMARY KEY, body BYTEA NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+	CREATE TABLE kavach_ledger (seq BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, line BYTEA NOT NULL);
+	CREATE INDEX kavach_ledger_name ON kavach_ledger (name, seq);
+	CREATE TABLE kavach_state_names (name TEXT PRIMARY KEY, adopted_at TIMESTAMPTZ NOT NULL DEFAULT now());
+	CREATE TABLE kavach_writer (epoch BIGINT NOT NULL);
+	INSERT INTO kavach_writer VALUES (0);`,
 }
 
 const (
@@ -103,6 +112,53 @@ func migratePostgres(db *sql.DB, migrations []string) error {
 		if err := tx.Commit(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// importFile copies the findings of the file backend into an empty table, once. A table that already has findings is
+// left alone.
+func (p *postgresFindings) importFile(path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), pgImportTime)
+	defer cancel()
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var done, held bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM kavach_state_names WHERE name = 'findings'), EXISTS (SELECT 1 FROM kavach_findings)`).Scan(&done, &held); err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+	n := 0
+	var failed error
+	if !held {
+		govEachLine(path, func(l []byte) {
+			var x Finding
+			if failed != nil || json.Unmarshal(l, &x) != nil {
+				return
+			}
+			_, failed = tx.ExecContext(ctx, `INSERT INTO kavach_findings (id, time, doc) VALUES ($1, $2, $3) ON CONFLICT (id) WHERE id <> '' DO NOTHING`, x.ID, x.Time.UTC(), string(l))
+			n++
+		})
+	}
+	if failed != nil {
+		return failed
+	}
+	// With nothing to copy and an empty table, leave the name free: a file may still be restored before first use.
+	if held || n > 0 {
+		if err := own(ctx, tx, "findings"); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if n > 0 {
+		logAdopted(path, fmt.Sprintf("%d findings", n))
 	}
 	return nil
 }

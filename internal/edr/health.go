@@ -5,14 +5,25 @@ import "net/http"
 
 // RegisterHealth adds unauthenticated /livez and /readyz probes.
 func RegisterHealth(mux *http.ServeMux, store *Store) {
-	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, r *http.Request) {
+		// A controller that has been fenced off its database can only recover by restarting.
+		if p := activeState.Load(); p != nil && p.isFenced() {
+			http.Error(w, "fenced off the database", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("ok\n"))
+	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if ShuttingDown() {
 			http.Error(w, "shutting down", http.StatusServiceUnavailable)
 			return
 		}
 		if store != nil && store.path != "" {
-			if err := store.db().Ping(); err != nil {
+			err := store.db().Ping()
+			if err == nil && store.shared() {
+				err, _ = stateDatabaseHealth()
+			}
+			if err != nil {
 				http.Error(w, "store unavailable", http.StatusServiceUnavailable)
 				return
 			}

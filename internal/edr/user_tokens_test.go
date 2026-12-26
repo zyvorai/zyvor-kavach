@@ -48,7 +48,12 @@ func TestUserTokenCreateListRevokeAndSecrecy(t *testing.T) {
 	if code != 201 || !strings.HasPrefix(tok, "kvt_") || id == "" {
 		t.Fatalf("create: %d %q %q", code, tok, id)
 	}
-	secret := tok[strings.LastIndexByte(tok, '_')+1:]
+	// The secret is what follows kvt_<id>_. It is base64url and may itself hold "_", so it is not "what follows
+	// the last one": that could be a letter or two, which the list is bound to contain.
+	secret := strings.TrimPrefix(tok, "kvt_"+id+"_")
+	if len(secret) < 20 {
+		t.Fatalf("secret %q", secret)
+	}
 	if _, list := send(t, "GET", srv.URL+"/v1/tokens", master, ""); strings.Contains(list, secret) || strings.Contains(list, `"hash"`) || !strings.Contains(list, `"ana"`) {
 		t.Fatalf("list leaks or is empty: %s", list)
 	}
@@ -170,7 +175,7 @@ func TestUserTokenExpiryTamperAndMalformed(t *testing.T) {
 	}
 	for name, bad := range map[string]string{
 		"empty": "", "no prefix": strings.TrimPrefix(tok, "kvt_"), "tampered secret": tok[:len(tok)-1] + flipped(tok[len(tok)-1]),
-		"other id": "kvt_000000000000_" + tok[strings.LastIndexByte(tok, '_')+1:], "short": "kvt_x", "huge": "kvt_" + strings.Repeat("a", 5000),
+		"other id": "kvt_000000000000_" + strings.TrimPrefix(tok, "kvt_"+rec.ID+"_"), "short": "kvt_x", "huge": "kvt_" + strings.Repeat("a", 5000),
 	} {
 		if _, ok := ts.Authenticate(bad); ok {
 			t.Errorf("%s accepted", name)
