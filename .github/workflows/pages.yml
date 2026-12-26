@@ -6,9 +6,11 @@ on:
   push:
     branches: [main]
     paths: ['website/**', 'docs/**', '.github/workflows/pages.yml']
+  # `build` is a required check on main, so it must report on every pull request (no paths filter).
+  pull_request:
   workflow_dispatch: {}
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -22,8 +24,10 @@ jobs:
     - run: npm --prefix website ci
     - run: npm --prefix website run build
     - uses: actions/upload-pages-artifact@v3
+      if: github.event_name != 'pull_request'
       with: {path: website/build}
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment: {name: github-pages, url: "${{ steps.deployment.outputs.page_url }}"}
