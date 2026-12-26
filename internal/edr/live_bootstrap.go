@@ -99,6 +99,7 @@ func BootstrapLivePlatform(store *Store, registry *CredentialRegistry, statePath
 	host := controllerHost(podName, os.Getenv("KUBERNETES_SERVICE_HOST") != "")
 	if host != podName {
 		Live.dropFormerPods(podName)
+		Live.dropFormerAgentPods()
 	}
 
 	// Self-collect host inventories (works on Linux nodes; no-ops gracefully elsewhere).

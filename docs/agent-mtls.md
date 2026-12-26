@@ -43,8 +43,8 @@ Consequences, stated plainly:
 - The agent binary does not read `KAVACH_TLS_INSECURE` and never skips verification. The
   chart no longer sets it (the former `tls.agentInsecureSkipVerify` value was removed
   because it did nothing and implied a bypass that did not exist). An agent trusting the
-  chart's self-signed certificate needs the CA passed with `-ca` (the chart does this
-  when `mtls.secretName` is set).
+  chart's server certificate needs its CA passed with `-ca`; the chart does this by default
+  (see [kubernetes.md](kubernetes.md), which also says when `mtls.secretName`'s CA is used instead).
 
 ## Modes (Helm)
 
@@ -76,7 +76,7 @@ agents' private key.
 | Server | `-client-auth require\|optional` | With `-client-ca`: `require` (default) or `optional` (verify a certificate only if presented) |
 | Server | `-client-ca FILE` | PEM CA bundle for client certificates; requires `-tls-cert` and `-tls-key` (a listener without TLS on a non-loopback address is refused at start) |
 | Agent | `-agent-cert FILE`, `-agent-key FILE` | Client certificate and key; give both or neither |
-| Agent | `-ca FILE` | Extra trusted CA for the controller certificate |
+| Agent | `-ca FILE` | Extra trusted CA for the controller certificate (the chart sets it, see [kubernetes.md](kubernetes.md)) |
 
 There is no environment variable for any of these.
 

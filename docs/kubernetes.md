@@ -47,3 +47,19 @@ Hubble or Cilium policy enforcement. Each has positive and negative examples (`k
 
 Tested with constructed fixtures in the Hubble and kubectl JSON shapes, not against a live cluster. An export is a
 snapshot: there is no watch, and nothing expires until the next import. State is in `<events ledger>.k8s.json`.
+
+## Node agent: server certificate and host name
+
+The chart gives the agent the CA of the certificate the server serves and passes it as `-ca`; verification is never skipped.
+
+| Install | Server Secret | Key the agent trusts |
+|---|---|---|
+| default | `kavach-server-tls`, minted on first install and kept | `ca.crt` |
+| `seturaGateway.enabled` | `kavach-tls` | `ca.crt` |
+| `tls.existingSecret` | yours; SANs must include `kavach.<namespace>.svc` | `tls.crt`, or `tls.caKey` |
+
+With `mtls.mode` on and your own server Secret (or `agent.server`), the agent keeps using `ca.crt` of `mtls.secretName` unless `tls.caKey` is set. The agent reads the CA at start: after changing the certificate, restart both the Deployment and the DaemonSet. `helm template` and Argo CD cannot read the minted Secret and would replace it on each render, so set `tls.existingSecret` there.
+
+The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-identity.md). This needs an agent image that includes that change; `0.1.1` still reports the pod name.
+
+The DaemonSet authenticates with the admin token. Events, findings and inventory are accepted with it, but heartbeats need an enrolled per-host credential, so these agents do not show as `online`.

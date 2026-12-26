@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 {{- if .Values.agent.enabled }}
 {{- $mtls := include "kavach.mtlsMode" . }}
+{{- /* Trust the CA of the certificate the server serves. With mTLS and your own server Secret (or agent.server), the
+       CA in mtls.secretName stays in use unless tls.caKey is set. */}}
+{{- $serverCA := and .Values.tls.enabled (or (eq $mtls "off") .Values.tls.caKey (and (not .Values.tls.existingSecret) (not .Values.agent.server))) }}
+{{- $caKey := .Values.tls.caKey | default (ternary "tls.crt" "ca.crt" (not (empty .Values.tls.existingSecret))) }}
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -57,9 +61,14 @@ spec:
         - -watch-files
         - {{ .Values.agent.watchFiles | quote }}
         {{- end }}
-        {{- if ne $mtls "off" }}
+        {{- if $serverCA }}
+        - -ca
+        - /run/server-ca/ca.crt
+        {{- else if ne $mtls "off" }}
         - -ca
         - /run/mtls/ca.crt
+        {{- end }}
+        {{- if ne $mtls "off" }}
         - -agent-cert
         - /run/mtls/tls.crt
         - -agent-key
@@ -78,6 +87,11 @@ spec:
         volumeMounts:
         - name: outbox
           mountPath: {{ .Values.agent.queuePath | quote }}
+        {{- if $serverCA }}
+        - name: server-ca
+          mountPath: /run/server-ca
+          readOnly: true
+        {{- end }}
         {{- if ne $mtls "off" }}
         - name: agent-mtls
           mountPath: /run/mtls
@@ -95,6 +109,12 @@ spec:
         {{- end }}
       volumes:
       - {name: outbox, emptyDir: {}}
+      {{- if $serverCA }}
+      - name: server-ca
+        secret:
+          secretName: {{ include "kavach.tlsSecretName" . | quote }}
+          items: [{key: {{ $caKey | quote }}, path: ca.crt}]
+      {{- end }}
       {{- if ne $mtls "off" }}
       - name: agent-mtls
         secret:

@@ -8,15 +8,16 @@ The host name the Kavach agent reports must equal the node name Netra reports.
 
 | Product | Where the name comes from | Override |
 |---|---|---|
-| Kavach agent | `os.Hostname()` | none |
+| Kavach agent | `NODE_NAME`, default `os.Hostname()` | `NODE_NAME` |
 | Netra agent | `NODE_NAME`, default `os.Hostname()` | `NODE_NAME` |
 
-So on a bare host or in a container started with `--network=host`, leave `NODE_NAME` unset and both agree. Change the machine's hostname, not one product's setting.
+So on a bare host or in a container started with `--network=host`, leave `NODE_NAME` unset and both agree. Both DaemonSets set it to the Kubernetes node name.
 
 ## Where it goes wrong
 
-- **A pod on its own network namespace.** `os.Hostname()` is the pod name, so the host is the pod, not the node. The shipped Kavach DaemonSet sets `hostNetwork: true` for this reason (observed: without it the agent reported its pod name).
-- **Kubernetes with Netra's DaemonSet.** `NODE_NAME` is the Kubernetes node name. That matches `os.Hostname()` only when the node's hostname equals its node name. Check both before relying on the join.
+- **A pod without `NODE_NAME`.** `os.Hostname()` is then the pod name, so the host is the pod, not the node. The shipped DaemonSets set it from `spec.nodeName`.
+- **Rows left by older agents** (named `kavach-agent-xxxxx`). The controller removes their inventory rows when it starts (uploaded SBOMs are kept). Findings and events recorded under those names stay, so those names can remain in the fleet view as `observed` until the records age out.
+- **Mixing a DaemonSet with a bare-host agent or product.** `NODE_NAME` is the Kubernetes node name. That matches `os.Hostname()` only when the node's hostname equals its node name. Check both before relying on the join.
 - **Bridge-networked containers**, where the hostname is the container id.
 
 ## Check it

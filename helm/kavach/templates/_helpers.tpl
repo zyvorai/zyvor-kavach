@@ -27,12 +27,14 @@ kavach-auth
 {{- if .Values.tls.enabled -}}https{{- else -}}http{{- end -}}
 {{- end -}}
 
-{{/* Stable TLS Secret: explicit tls.existingSecret, else Setura Gateway minted secret. */}}
+{{/* TLS Secret the server serves: tls.existingSecret, else the Setura Gateway one, else the chart's kavach-server-tls. */}}
 {{- define "kavach.tlsSecretName" -}}
 {{- if .Values.tls.existingSecret -}}
 {{ .Values.tls.existingSecret }}
 {{- else if .Values.seturaGateway.enabled -}}
 {{ .Values.seturaGateway.tlsSecretName | default "kavach-tls" }}
+{{- else -}}
+kavach-server-tls
 {{- end -}}
 {{- end -}}
 

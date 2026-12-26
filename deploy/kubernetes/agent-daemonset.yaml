@@ -15,9 +15,8 @@ spec:
       labels: {app: kavach-agent}
     spec:
       hostPID: true
-      # The agent names its host with os.Hostname(). In a plain pod that is the pod name (it changes on every
-      # restart and fills the fleet view with stale hosts); a host-network pod reports the node name. Cluster DNS
-      # still resolves with ClusterFirstWithHostNet.
+      # The agent names its host from NODE_NAME (set below). Host networking lets -report-connections see the node's
+      # sockets; cluster DNS still resolves with ClusterFirstWithHostNet.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       automountServiceAccountToken: false
@@ -30,6 +29,8 @@ spec:
         - name: KAVACH_TOKEN
           valueFrom:
             secretKeyRef: {name: zyvor-edr-admin, key: token}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
         volumeMounts:
         - {name: outbox, mountPath: /var/lib/kavach/outbox}
         - {name: ca, mountPath: /run/tls, readOnly: true}

@@ -40,22 +40,13 @@ spec:
         command: ["/bin/sh", "-c"]
         args:
         - |
-          {{- if $tlsSecret }}
           cp /tls-secret/tls.crt /tls-secret/tls.key /certs/
-          {{- else }}
-          openssl req -x509 -nodes -days 3650 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
-            -keyout /certs/tls.key -out /certs/tls.crt \
-            -subj "/CN=kavach/O=Zyvor AI Labs" \
-            -addext "subjectAltName=DNS:kavach,DNS:kavach.{{ .Release.Namespace }}.svc,DNS:localhost,IP:127.0.0.1"
-          {{- end }}
           chown 65532:65532 /certs/tls.key /certs/tls.crt
           chmod 600 /certs/tls.key
         securityContext: {runAsUser: 0, runAsNonRoot: false}
         volumeMounts:
         - {name: tls-certs, mountPath: /certs}
-        {{- if $tlsSecret }}
         - {name: tls-secret, mountPath: /tls-secret, readOnly: true}
-        {{- end }}
       {{- end }}
       containers:
       - name: kavach
@@ -247,9 +238,10 @@ spec:
       volumes:
       {{- if .Values.tls.enabled }}
       - {name: tls-certs, emptyDir: {}}
-      {{- if $tlsSecret }}
-      - {name: tls-secret, secret: {secretName: {{ $tlsSecret | quote }}}}
-      {{- end }}
+      - name: tls-secret
+        secret:
+          secretName: {{ $tlsSecret | quote }}
+          items: [{key: tls.crt, path: tls.crt}, {key: tls.key, path: tls.key}]
       {{- end }}
       {{- if ne $mtls "off" }}
       - name: agent-mtls-ca

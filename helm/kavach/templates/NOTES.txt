@@ -1,7 +1,7 @@
 {{- $scheme := include "kavach.scheme" . -}}
 Kavach {{ .Chart.AppVersion | default .Chart.Version }}
 
-  TLS: {{ if .Values.tls.enabled }}ENABLED (default) — self-signed in-pod cert via gen-cert init{{ else }}DISABLED — set tls.enabled=true for HTTPS{{ end }}
+  TLS: {{ if .Values.tls.enabled }}ENABLED (default) — serving the certificate in Secret {{ include "kavach.tlsSecretName" . }}{{ else }}DISABLED — set tls.enabled=true for HTTPS{{ end }}
   Listen: {{ $scheme }}://kavach.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
   (pod listens on :{{ .Values.service.targetPort | default 8099 }})
 
