@@ -527,7 +527,7 @@ func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *
 			return
 		}
 		author := cleanText(in.Author, false)
-		if author == "" {
+		if author == "" || namedUser(r) != "" {
 			author = wsActorR(r, admin)
 		}
 		m.mu.Lock()

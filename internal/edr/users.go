@@ -80,7 +80,7 @@ func (us *UserStore) save() error {
 
 // passwordIterations is the PBKDF2-HMAC-SHA256 work factor (OWASP's 2023 figure). It is stored in each hash, so it
 // can be raised later without locking anyone out.
-const passwordIterations = 600000
+var passwordIterations = 600000 // a variable only so tests can lower it
 
 // hashPassword returns a salted PBKDF2 hash of the password in the stored format.
 func hashPassword(password string) (string, error) {
@@ -201,8 +201,8 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 		if !requireAuth(w, r, token) {
 			return false
 		}
-		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
-			http.Error(w, "forbidden: the shared token is required to manage console users", http.StatusForbidden)
+		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !isNamedAdmin(r) {
+			http.Error(w, "forbidden: the shared token or an administrator's sign-in is required to manage console users", http.StatusForbidden)
 			return false
 		}
 		return true
@@ -229,8 +229,8 @@ func RegisterUsers(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "username must be 1 to 64 letters, digits or . _ @ + -", 400)
 			return
 		}
-		if body.Role != "analyst" && body.Role != "viewer" {
-			http.Error(w, "role must be analyst or viewer", 400)
+		if !assignableRole(body.Role) {
+			http.Error(w, "role must be analyst or viewer (admin and mssp need KAVACH_RBAC)", 400)
 			return
 		}
 		if err := us.Add(body.Username, body.Password, body.Role); err != nil {

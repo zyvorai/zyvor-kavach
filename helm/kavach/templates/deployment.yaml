@@ -90,6 +90,37 @@ spec:
             secretKeyRef:
               name: {{ include "kavach.authSecretName" . }}
               key: {{ .Values.auth.secretKey | default "token" | quote }}
+        {{- if .Values.rbac.enforce }}
+        - name: KAVACH_RBAC
+          value: "1"
+        {{- end }}
+        {{- if .Values.oidc.issuer }}
+        - name: KAVACH_OIDC_ISSUER
+          value: {{ .Values.oidc.issuer | quote }}
+        - name: KAVACH_OIDC_CLIENT_ID
+          value: {{ required "oidc.clientId is required with oidc.issuer" .Values.oidc.clientId | quote }}
+        - name: KAVACH_OIDC_REDIRECT_URL
+          value: {{ required "oidc.redirectUrl is required with oidc.issuer" .Values.oidc.redirectUrl | quote }}
+        {{- if .Values.oidc.existingSecret }}
+        - name: KAVACH_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.oidc.existingSecret | quote }}
+              key: client-secret
+        {{- end }}
+        {{- with .Values.oidc.roleClaim }}
+        - name: KAVACH_OIDC_ROLE_CLAIM
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.oidc.roleMap }}
+        - name: KAVACH_OIDC_ROLE_MAP
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.oidc.defaultRole }}
+        - name: KAVACH_OIDC_DEFAULT_ROLE
+          value: {{ . | quote }}
+        {{- end }}
+        {{- end }}
         {{- if .Values.netra.poller.enabled }}
         - name: KAVACH_NETRA_POLLER_ENABLED
           value: "true"

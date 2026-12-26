@@ -513,7 +513,7 @@ func ProcessCloudAudit(recs []map[string]any, want string, budget time.Duration)
 func RegisterCloudAudit(mux *http.ServeMux, token string, store *Store) {
 	mux.HandleFunc("POST /v1/cloud/audit/events", func(w http.ResponseWriter, r *http.Request) {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) {
+		if !secureEqual(got, token) && !isAdminRequest(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}

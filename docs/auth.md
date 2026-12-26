@@ -1,6 +1,6 @@
 # Authentication and console users
 
-Kavach has three kinds of credential. Only the first is needed to run it.
+Kavach has three kinds of credential, plus optional single sign-on. Only the first is needed to run it.
 
 | Credential | What it is | What it can do |
 |---|---|---|
@@ -26,7 +26,7 @@ curl -X POST -H "Authorization: Bearer $KAVACH_TOKEN" \
 ```
 
 - **Name:** 1 to 64 letters, digits or `. _ @ + -` (so an address such as `ana.k@example.com` works). Names are not case sensitive when signing in.
-- **Role:** `analyst` or `viewer`. Anything else is refused when creating a user. If an older users file holds some other role, that user is treated as a viewer: a value this version does not recognise never gets write access.
+- **Role:** `analyst` or `viewer`, and with `KAVACH_RBAC=1` also `admin` or `mssp`. Anything else is refused when creating a user. If an older users file holds some other role, that user is treated as a viewer: a value this version does not recognise never gets write access.
 - **Storage:** `<state>.users.json`, or the file named by `KAVACH_USERS_FILE`. Passwords are salted PBKDF2-SHA256 hashes and are never written in the clear. An older unsalted hash still works and is replaced the next time that user signs in.
 
 Sign in on the console with the user's own name and password, or send `{"username": "...", "password": "..."}` to `POST /v1/session`. When a username is sent the shared token is not tried as well.
@@ -40,7 +40,7 @@ The cookie names the user and the sign-in (an id the server also keeps a record 
 - **Changed or removed:** a role change applies to a session that is already open. A removed user's session stops working at once.
 - **Ended:** a sign-in ended by its owner, by signing out, by a password change or by the shared token stops working at once, and a copy of its cookie is worthless. The record is kept in `<state>.sessions.json` (or `KAVACH_SESSIONS_FILE`), so a restart does not sign anyone out and does not bring an ended session back. A user has at most 25 open sign-ins; the oldest is dropped past that.
 
-No session, whatever the role, can manage console users. That stays with the shared token.
+Without `KAVACH_RBAC`, no session can manage console users: that stays with the shared token. With it, a user or single sign-on account with the `admin` role can too.
 
 ### Your own account
 
@@ -56,26 +56,80 @@ The shared token can list a user's sign-ins (`GET /v1/users/sessions?user=`) and
 
 Sign-in attempts are limited per address (a burst of ten, then about one every two seconds), whichever way you sign in, and a sign-in for a user that does not exist takes as long as one for a user that does, so the response does not reveal which names exist.
 
-## Roles that are only advisory
+## Roles as a boundary (`KAVACH_RBAC=1`)
 
-`KAVACH_RBAC=1` makes routes that call `requireRole` check a role: for the shared token it is `admin`, for a personal token or a console user it is the role in the store, and for anyone else it is the `X-Kavach-Role` header or `KAVACH_ROLE`. A role that comes from a header is advisory, because the caller sets it. The role of a console user or a personal token never does: a header cannot raise it.
+With `KAVACH_RBAC=1` (Helm: `rbac.enforce=true`) the four built-in roles are enforced on every route. The role comes from the credential alone: the `X-Kavach-Role` header and `KAVACH_ROLE`, which older versions honoured, are ignored.
+
+| Role | May do |
+|---|---|
+| `admin` | Everything. The shared token, and a console sign-in made with it, are admin |
+| `analyst` | Read and query, triage, hunt, cases, detection content and other operator writes, ingest |
+| `mssp` | Read and query, triage (incident status, detection triage, feedback), ingest |
+| `viewer` | Read and query only |
+
+Every role may sign out and, for a console user, manage their own password and sign-ins.
+
+- **Default deny.** A write route that has not been classified needs `admin`. The list is `routeRules` in `internal/edr/rbac.go`.
+- **Admin only** includes users, tokens, agent enrolment and revocation, data governance, exposure and GuestKit imports, content snapshots, case templates, fleet SLO and posture trend settings, and custom role definitions. `GET /v1/users`, `/v1/users/sessions` and `/v1/tokens` are admin reads.
+- **Handlers keep their own checks**, so a few routes still want more than the role table says.
+- **Handing out access.** An `admin` personal token works as admin on the API but cannot create users or tokens. A console sign-in made with the shared token can mint `analyst` and `viewer` tokens; creating an `admin` or `mssp` user or token needs the shared token or an administrator's own sign-in.
+- **Custom roles** added with `POST /v1/rbac/roles` cannot be assigned to users or tokens.
+- **Turning it off again** makes `admin` and `mssp` users and tokens read-only until it is turned back on.
+
+Without `KAVACH_RBAC` nothing changes from before: analysts and viewers as above. Note that in that mode an analyst console user can create personal tokens under any user name; turn RBAC on if names in the audit record must be trustworthy.
+
+## Single sign-on (OpenID Connect)
+
+Optional. Kavach uses the authorization code flow with PKCE and verifies the ID token itself (RS256, PS256, ES256, ES384 or EdDSA).
+
+| Variable | Meaning |
+|---|---|
+| `KAVACH_OIDC_ISSUER` | Issuer URL, exactly as the provider's discovery document states it. Setting it turns SSO on |
+| `KAVACH_OIDC_CLIENT_ID` | Required |
+| `KAVACH_OIDC_CLIENT_SECRET` | For a confidential client; omit for a public one |
+| `KAVACH_OIDC_REDIRECT_URL` | Required: `https://<console>/v1/oidc/callback`, registered with the provider |
+| `KAVACH_OIDC_ROLE_CLAIM` | ID token claim holding the role, a string or a list. Default `kavach_role` |
+| `KAVACH_OIDC_ROLE_MAP` | `value=role,...` to translate provider values (a leading `/` is ignored). With a map, only mapped values count |
+| `KAVACH_OIDC_DEFAULT_ROLE` | Role when the claim names none. Empty (default) refuses the sign-in |
+| `KAVACH_OIDC_USERNAME_CLAIM` | Default `preferred_username`, then `email` |
+| `KAVACH_OIDC_SCOPES` | Default `openid profile email` |
+| `KAVACH_OIDC_CA_FILE` | Extra CA for a provider with a private certificate |
+| `KAVACH_OIDC_NAME` | Button label |
+
+The issuer and redirect URL must be `https` (`http` only on localhost). A wrong configuration turns SSO off and logs why; the server still starts.
+
+- **Names.** A single sign-on account is `oidc:<name>` and appears as `user:oidc:<name>` in records, so it can never be confused with a console user. A name that is not 1 to 64 letters, digits or `. _ @ + -` is replaced by a digest of the subject.
+- **Role changes** at the provider apply at the next sign-in; a session lasts one hour. To end one now: `DELETE /v1/users/sessions?user=oidc:<name>` with the shared token.
+- **Provider unavailable.** It is contacted only during a sign-in. The shared token, console users, personal tokens and SSO sessions already open keep working; new SSO sign-ins answer `503`.
+- **Air-gapped** installs work with a provider inside the network. Without one, leave SSO off.
+- `admin` and `mssp` from the provider need `KAVACH_RBAC=1`; without it they are read-only.
+
+### Zyvor Haven
+
+Haven is Zyvor's OpenID Connect server. Its issuer is `https://<haven>/realms/<realm>` and it signs ID tokens with ES256. Register a confidential client with the redirect URI above and give it claim mappings (Haven's `docs/claim-mapping.md`), for example:
+
+```yaml
+claimMappings:
+  - {claim: kavach_role, from: group, match: kavach-admins,   value: admin,   priority: 100}
+  - {claim: kavach_role, from: group, match: kavach-analysts, value: analyst, priority: 50}
+  - {claim: kavach_role, from: group, match: kavach-viewers,  value: viewer}
+```
+
+Haven puts mapped claims in the ID token only when the `profile` scope is granted, which the default scopes include. This was written from Haven's documentation; it has not been run against a live Haven.
 
 ## Audit
 
-Three kinds of change record who made them, as `user:<name>` for a console user's session or a personal token, `admin-token` for the shared token, and `session` for a shared-token console session:
+Every request that changes something, made with a recognised credential, is recorded with the actor, role, method, path and status, including refusals. Sign-ins are recorded too. It is an append-only, hash-chained file, `<state>.audit.jsonl` (or `KAVACH_AUDIT_FILE`), rotated once at 20 MiB:
 
-- creating or deleting an alert rule, in the analyst journal, which is hash-chained and checked with `GET /v1/journal/verify`;
-- applying or reverting a tuning change, in that change's own history (`applied_by`, `reverted_by`);
-- setting a rule's lifecycle state, in the rule-health history (`by`).
+- `GET /v1/audit/actions?limit=&actor=` lists recent entries;
+- `GET /v1/audit/actions/verify` checks the chain. An edited or removed line shows; lines cut from the very end do not.
 
-Other mutating actions record the actor as they did before; moving them all to the real user is still to do.
+Request bodies and query strings are never recorded, so the entry says which route was called, not what was sent. Telemetry ingest is not recorded. The actor is `user:<name>` for a console user, personal token or SSO account, `admin-token` for the shared token and `session` for a console sign-in made with it. Records that already carried an author (cases, notes, exceptions, tuning, incidents and so on) now name the person too, in place of any name sent in the request.
 
 ## Not done yet
 
-- Hard enforcement of all four built-in roles when `KAVACH_RBAC=1` (today only analyst and viewer are enforced for console users, by the checks above).
-- Single sign-on (OIDC).
-- Removing a console user through the API. Today a user is removed by editing the users file and restarting the server; their sign-ins stop working at the restart (the user is gone), and `DELETE /v1/users/sessions` ends them straight away without waiting.
-- Password rules beyond length, and a minimum length when the shared token creates a user.
-- A record in the analyst journal of password changes and ended sign-ins (they are only logged by the server today).
+- Removing a console user through the API. Today a user is removed by editing the users file and restarting the server.
+- Password rules beyond length, and a minimum length when a user is created.
+- Signing out of the identity provider when signing out of Kavach.
 
 See also [security-review.md](security-review.md) and [architecture.md](architecture.md).

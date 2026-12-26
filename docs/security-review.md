@@ -154,7 +154,7 @@ These came out of a documentation pass that compared docs to code. They are obse
 
 | Risk | Rationale |
 | --- | --- |
-| Single shared admin token; a session cookie is equivalent to it. `KAVACH_RBAC` roles (selected by `X-Kavach-Role`) are advisory restrictions for the token holder, not an authorisation boundary. | By design for this release; there is no lower-privilege credential to escalate from. Multi-user auth is future work. |
+| The shared token is all-powerful, and a console sign-in made with it is equivalent (under `KAVACH_RBAC` it is `admin`). Named users, personal tokens and OIDC accounts are limited by role; with `KAVACH_RBAC=1` that is an enforced boundary (`internal/edr/rbac.go`, default-deny on writes). Without it, an analyst console user can mint tokens under any name. | Give people their own accounts, turn on `KAVACH_RBAC`, keep the token for administration. See [auth.md](auth.md). |
 | Sessions are stateless (HMAC, 1 h); logout clears the cookie but a stolen cookie stays valid until expiry. Rotating the token invalidates all sessions. | Stateless design; short lifetime. |
 | Rate limiting keys on `RemoteAddr`. Behind a reverse proxy all clients share one bucket; `X-Forwarded-For` is deliberately not trusted. | Avoids spoofable limits; deploy limits at the proxy as well. |
 | Per-IP limiter maps reset when they pass 10 000 keys. | Bounded memory over perfect accounting. |

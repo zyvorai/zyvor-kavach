@@ -971,7 +971,7 @@ func webStoreFindings(store *Store, findings []Finding) (int, error) {
 
 func webAdmin(w http.ResponseWriter, r *http.Request, token string) bool {
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !secureEqual(got, token) {
+	if !secureEqual(got, token) && !isAdminRequest(r, token) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false
 	}

@@ -308,7 +308,7 @@ func RegisterContentManifest(mux *http.ServeMux, token string, store *Store) {
 		if !requireAuth(w, r, token) {
 			return
 		}
-		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
+		if !isAdminRequest(r, token) {
 			out(w, 403, map[string]any{"error": "admin token required"})
 			return
 		}

@@ -160,7 +160,7 @@ func (ts *UserTokenStore) Authenticate(presented string) (userTokenPrincipal, bo
 			ts.lastFlush = now
 			_ = ts.saveLocked()
 		}
-		return userTokenPrincipal{ID: t.ID, User: t.User, Role: t.Role}, true
+		return userTokenPrincipal{ID: t.ID, User: t.User, Role: consoleRole(t.Role)}, true
 	}
 	return userTokenPrincipal{}, false
 }
@@ -199,18 +199,30 @@ func requestUserToken(r *http.Request) (userTokenPrincipal, bool) {
 	return globalTokens.Authenticate(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 }
 
-// actorOf names who made a change: the user for a user token or a console user's session, otherwise the master
+// actorOf names who made a change: the person for a personal token or a named session, otherwise the master
 // token or a shared-token console session.
 func actorOf(r *http.Request, admin bool) string {
-	if p, ok := requestUserToken(r); ok {
-		return withVia(r, "user:"+p.User)
+	if who := namedUser(r); who != "" {
+		return withVia(r, "user:"+who)
 	}
-	if !admin {
-		if who, ok := requestSessionWho(r); ok {
-			return withVia(r, "user:"+who.User) // a console user's own session
-		}
+	if p, ok := requestPrincipal(r); ok && p.Kind == "session" {
+		admin = false
 	}
 	return withVia(r, tuneActor(admin))
+}
+
+// namedUser is the person behind the request, "" for the shared token in either form.
+func namedUser(r *http.Request) string {
+	if p, ok := requestPrincipal(r); ok {
+		return p.User
+	}
+	if p, ok := requestUserToken(r); ok {
+		return p.User
+	}
+	if who, ok := requestSessionWho(r); ok {
+		return who.User
+	}
+	return ""
 }
 
 var viaRe = regexp.MustCompile(`^[A-Za-z0-9._@:+-]{1,64}$`)
@@ -226,8 +238,16 @@ func withVia(r *http.Request, who string) string {
 	return who
 }
 
-// wsActorR is wsActor with the caller's label added, for handlers that have the request.
-func wsActorR(r *http.Request, admin bool) string { return withVia(r, wsActor(admin)) }
+// wsActorR names the person when there is one, otherwise wsActor, with the caller's label added.
+func wsActorR(r *http.Request, admin bool) string {
+	if who := namedUser(r); who != "" {
+		return withVia(r, "user:"+who)
+	}
+	if p, ok := requestPrincipal(r); ok && p.Kind == "session" {
+		admin = false
+	}
+	return withVia(r, wsActor(admin))
+}
 
 func RegisterUserTokens(mux *http.ServeMux, token string, store *Store) {
 	path := os.Getenv("KAVACH_TOKENS_FILE")
@@ -240,9 +260,8 @@ func RegisterUserTokens(mux *http.ServeMux, token string, store *Store) {
 	}
 	globalTokens = ts
 
-	// Only the master token, or a console session, manages tokens. A session can only be created by presenting the
-	// master token (POST /v1/session), so it is no more access than the master token already gives; a user token
-	// never qualifies, so a token cannot mint another.
+	// Only the master token, or a console session, manages tokens. A personal token never qualifies, so a token
+	// cannot mint another. With KAVACH_RBAC, rbacGuard also requires the session to be an administrator's.
 	masterOnly := func(w http.ResponseWriter, r *http.Request) bool {
 		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !validSession(r, token) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -269,8 +288,12 @@ func RegisterUserTokens(mux *http.ServeMux, token string, store *Store) {
 		if in.Role == "" {
 			in.Role = "analyst"
 		}
-		if in.Role != "analyst" && in.Role != "viewer" {
-			http.Error(w, "role must be analyst or viewer", 400)
+		if !assignableRole(in.Role) {
+			http.Error(w, "role must be analyst or viewer (admin and mssp need KAVACH_RBAC)", 400)
+			return
+		}
+		if privilegedRole(in.Role) && !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !isNamedAdmin(r) {
+			http.Error(w, "forbidden: the shared token or an administrator's sign-in is required for that role", http.StatusForbidden)
 			return
 		}
 		if !userNameRe.MatchString(in.User) {

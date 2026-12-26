@@ -443,7 +443,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	}
 	authorized := func(w http.ResponseWriter, r *http.Request) bool {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if len(token) == 0 || !secureEqual(got, token) {
+		if len(token) == 0 || (!secureEqual(got, token) && !isAdminRequest(r, token)) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return false
 		}
@@ -490,7 +490,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		}
 		if registry != nil {
 			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			admin := secureEqual(got, token)
+			admin := isAdminRequest(r, token)
 			if !admin && !registry.Verify(e.Host, got) {
 				http.Error(w, "unauthorized for host", 401)
 				return
@@ -593,7 +593,9 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterExploitIntel(mux, token, store)
 	RegisterRansomLogs(mux, token, store)
 	RegisterTripwires(mux, token, store)
+	RegisterActionAudit(mux, token, store)
 	RegisterUsers(mux, token, store)
+	RegisterOIDC(mux, token)
 	RegisterUserTokens(mux, token, store)
 	RegisterGuestKit(mux, token, store)
 	RegisterXDR(mux, token, store)
@@ -615,7 +617,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		}
 		metrics.Write(w, store, registry)
 	})
-	return Harden(identifySession(token, viewerReadOnly(metrics.Middleware(mux))))
+	return Harden(identifySession(token, auditActions(viewerReadOnly(rbacGuard(metrics.Middleware(mux))))))
 }
 func Poll(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, client *http.Client) error {
 	if interval < time.Second {

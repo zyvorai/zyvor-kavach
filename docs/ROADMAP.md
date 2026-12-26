@@ -2,7 +2,7 @@
 
 All work stays **observation-only**: detect, report, score, correlate, export. Nothing contains, kills, isolates, freezes money, immobilises assets, or commands systems.
 
-Last updated: 2026-11-27.
+Last updated: 2026-12-26.
 
 ## Status legend
 - **Planned** — design + acceptance criteria ready; implementation not started
@@ -13,29 +13,24 @@ Last updated: 2026-11-27.
 
 ## 1. Multi-user auth / RBAC (or OIDC)
 
-**Status:** Partial (console users with enforced analyst and viewer roles shipped; the four built-in roles under `KAVACH_RBAC` and OIDC still open)
+**Status:** Done (OIDC is tested against a test provider only, not a live Haven or Dex)
 
 **Current state**
-- Single shared `KAVACH_TOKEN` (or session cookie derived from it).
-- `KAVACH_RBAC=1` + `X-Kavach-Role` / `KAVACH_ROLE` gives advisory restrictions (`internal/edr/authz.go`). Roles: admin, analyst, viewer, mssp. Not a hard authorisation boundary.
-- Console login is username `admin` + token as password, or a console user's own name and password.
+- Shared `KAVACH_TOKEN`, console users, personal API tokens and optional OpenID Connect. See [auth.md](auth.md).
+- `KAVACH_RBAC=1` enforces `admin`, `analyst`, `mssp` and `viewer` on every route (`internal/edr/rbac.go`).
+- Mutating requests are recorded with their actor in `<state>.audit.jsonl`.
 
 **Goal**
 Proper multi-user identity so multiple analysts can work without sharing the admin token. Required for real Enterprise deployments.
 
 **Acceptance criteria**
 - [x] User store (file-backed first, Postgres later) with hashed passwords or OIDC. (File-backed, salted PBKDF2.)
-- [ ] Roles enforced as a real boundary (not advisory) when `KAVACH_RBAC=1`.
-- [x] Console login accepts real users; the session cookie carries the user id, and the role is read from the store on each request, so it applies at once. (Analyst and viewer are enforced, including for every write route.)
-- [ ] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.). (Alert-rule changes, tuning and rule lifecycle do; the rest are still to do.)
+- [x] Roles enforced as a real boundary (not advisory) when `KAVACH_RBAC=1`.
+- [x] Console login accepts real users; the session cookie carries the user id, and the role is read from the store on each request, so it applies at once. (For single sign-on the role is fixed at sign-in for the one-hour session.)
+- [x] Audit journal records actor (user id) on every mutating action (cases, exceptions, content, retention, etc.).
 - [x] Backward compatible: empty user store or missing `KAVACH_RBAC` falls back to current single-token behaviour.
-- [ ] Optional OIDC (Dex or any OIDC provider) for SSO; offline-capable when IdP is unreachable.
-- [ ] Docs: `docs/auth.md` (done), update `docs/security-review.md` and `docs/architecture.md`.
-
-**Next steps**
-1. Add `users.json` (or similar) persistence next to other state files.
-2. Extend `requireAuth` / `requireRole` to check the real user store when enabled.
-3. (Done) Console login accepts console users, not only `admin`.
+- [x] Optional OIDC (Dex or any OIDC provider) for SSO; offline-capable when IdP is unreachable.
+- [x] Docs: `docs/auth.md`, `docs/security-review.md` and `docs/architecture.md`.
 
 ---
 

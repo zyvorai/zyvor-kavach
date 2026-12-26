@@ -33,6 +33,7 @@ type consoleSession struct {
 	Expires time.Time `json:"expires"`
 	Addr    string    `json:"addr,omitempty"`
 	Agent   string    `json:"agent,omitempty"`
+	Role    string    `json:"role,omitempty"` // single sign-on only: the role the provider gave at sign-in
 }
 
 // SessionStore holds the open console-user sessions.
@@ -96,6 +97,11 @@ func (s *SessionStore) saveLocked() {
 // Create records a new sign-in and returns its id (128 random bits). The oldest sessions of a user, or overall, are
 // dropped when a cap is reached, so neither a loop of sign-ins nor a long uptime can grow the file without bound.
 func (s *SessionStore) Create(user, addr, agent string) (string, error) {
+	return s.CreateWithRole(user, "", addr, agent)
+}
+
+// CreateWithRole is Create for a sign-in whose role is not in the user store.
+func (s *SessionStore) CreateWithRole(user, role, addr, agent string) (string, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
@@ -107,7 +113,7 @@ func (s *SessionStore) Create(user, addr, agent string) (string, error) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.byID[id] = consoleSession{ID: id, User: user, Created: now.UTC(), Expires: now.Add(sessionLifetime).UTC(), Addr: addr, Agent: agent}
+	s.byID[id] = consoleSession{ID: id, User: user, Created: now.UTC(), Expires: now.Add(sessionLifetime).UTC(), Addr: addr, Agent: agent, Role: role}
 	s.evictLocked(strings.ToLower(user), maxSessionsPerUser)
 	s.evictLocked("", maxSessionsTotal)
 	s.saveLocked()
@@ -137,6 +143,13 @@ func (s *SessionStore) Valid(id, user string) bool {
 	defer s.mu.Unlock()
 	c, ok := s.byID[id]
 	return ok && strings.EqualFold(c.User, user) && c.Expires.After(s.now())
+}
+
+// Role is the role recorded with a sign-in.
+func (s *SessionStore) Role(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.byID[id].Role
 }
 
 // List returns a user's open sessions, newest first.

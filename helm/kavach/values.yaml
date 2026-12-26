@@ -51,6 +51,22 @@ tls:
   # There is deliberately no agent "insecure skip verify" switch: the agent binary never
   # skips verification. To trust a self-signed controller cert, use mtls.secretName (ca.crt).
 
+# Enforce the built-in roles (admin, analyst, mssp, viewer) as an authorisation boundary. See docs/auth.md.
+rbac:
+  enforce: false
+
+# Single sign-on with any OpenID Connect provider. Off while issuer is empty.
+oidc:
+  issuer: ""
+  clientId: ""
+  # https://<console host>/v1/oidc/callback, as registered with the provider.
+  redirectUrl: ""
+  # Secret with a "client-secret" key; leave empty for a public client.
+  existingSecret: ""
+  roleClaim: ""   # default kavach_role
+  roleMap: ""     # e.g. kavach-admins=admin,soc=analyst
+  defaultRole: "" # empty refuses a sign-in that names no role
+
 # Mutual TLS between agents and the controller.
 #   off       no client certificate requested
 #   optional  mount client CA, -client-auth optional: a presented certificate must verify, none is accepted
