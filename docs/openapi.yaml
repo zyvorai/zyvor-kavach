@@ -572,6 +572,11 @@ paths:
       summary: Nodes, pods and KubeVirt VMs from the last inventory import (query kind)
       responses:
         "200": { description: OK }
+  /v1/ai/next:
+    get:
+      summary: What to look at next, worked out from stored data (query finding_id or host); no model
+      responses:
+        "200": { description: suggestions }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

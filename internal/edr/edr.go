@@ -601,6 +601,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterSSEObservation(mux, token, store)
 	RegisterIndiaFinance(mux, token, store)
 	RegisterAIBrief(mux, token, store)
+	registerAINext(mux, token, store)
 	RegisterK8sObservation(mux, token, store)
 	RegisterZscalerObservation(mux, token, store)
 	RegisterNetskope(mux, token, store)

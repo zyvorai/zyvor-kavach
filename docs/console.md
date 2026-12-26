@@ -260,3 +260,27 @@ Authorization: Bearer $KAVACH_TOKEN
 - [kavachctl](kavachctl.md) for the CLI twin
 - [Console QA](console-qa.md) for what was and was not checked
 - Design notes: [APPLE-UX-CONTRACT](design/APPLE-UX-CONTRACT.md)
+
+## AI Hub: what to look at next
+
+**Suggest** (`GET /v1/ai/next?host=` or `?finding_id=`) starts from the most severe and recent finding and lists
+related findings on the same host within an hour and ready-made sequence-hunt queries (the process and its children,
+its connections, destinations and files of the host, sign-ins). **Host brief** (`GET /v1/ai/brief?host=`) returns the
+findings summary with a `context` object: `network` (connections, denied, how many came from Netra, top
+destinations), `exposure` (from imported SBOMs), `offline_vm` (`guestkit-*` findings) and `kubernetes` (`k8s-*`
+findings). A source with nothing stored for the host is left out. Both are rules over stored data: neither needs or
+calls a model, so they work the same with `KAVACH_LLM_URL` unset.
+
+## Sequence hunt: aggregation
+
+A single-event query can end in one aggregation:
+
+```
+network where host == "web-01" | count by destination
+auth where outcome == "failure" | count by user | where count >= 5
+network where pid > 0 | distinct dst_ip by host
+```
+
+`count [by f1[, f2]]` or `distinct f [by f1[, f2]]`, then optionally `where count >= N` (or `>`, `==`). The scan cap
+and time budget of a plain query apply; at most 1000 groups and 100 rows are returned, and `truncated` says when more
+existed. Sequences, saved searches and scheduled detections do not take aggregations.

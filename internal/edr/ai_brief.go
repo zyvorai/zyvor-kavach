@@ -19,7 +19,9 @@ func RegisterAIBrief(mux *http.ServeMux, token string, store *Store) {
 		host := r.URL.Query().Get("host")
 		rule := r.URL.Query().Get("rule")
 		var selected []Finding
-		for _, f := range store.List() {
+		all := store.List()
+		for i := len(all) - 1; i >= 0 && len(selected) < 20; i-- { // newest first
+			f := all[i]
 			if host != "" && !strings.EqualFold(f.Host, host) {
 				continue
 			}
@@ -27,19 +29,24 @@ func RegisterAIBrief(mux *http.ServeMux, token string, store *Store) {
 				continue
 			}
 			selected = append(selected, f)
-			if len(selected) >= 20 {
-				break
-			}
 		}
 		brief := buildBrief(selected, host, rule)
+		hosts := map[string]bool{}
+		for _, f := range selected {
+			hosts[f.Host] = true
+		}
+		if host != "" && len(selected) == 0 {
+			hosts[host] = true
+		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
-			"host":  host,
-			"rule":  rule,
-			"count": len(selected),
-			"brief": brief,
-			"note":  "heuristic brief only; optional external LLM can enrich later. No actions taken.",
-			"time":  time.Now().UTC(),
+			"host":    host,
+			"rule":    rule,
+			"count":   len(selected),
+			"brief":   brief,
+			"context": briefContext(store, hosts),
+			"note":    "heuristic brief only; no model is called. No actions taken.",
+			"time":    time.Now().UTC(),
 		})
 	})
 }
@@ -58,13 +65,7 @@ func buildBrief(fs []Finding, host, rule string) map[string]any {
 			sev = "medium"
 		}
 	}
-	topRules := []string{}
-	for r := range rules {
-		topRules = append(topRules, r)
-		if len(topRules) >= 5 {
-			break
-		}
-	}
+	topRules := topKeys(rules, 5)
 	summary := "Observed " + itoa(len(fs)) + " findings"
 	if host != "" {
 		summary += " on host " + host
@@ -77,7 +78,7 @@ func buildBrief(fs []Finding, host, rule string) map[string]any {
 		"summary":    summary,
 		"severity":   sev,
 		"top_rules":  topRules,
-		"suggestion": "Review the timeline and related network or offline VM data. No containment recommended.",
+		"suggestion": "Review the timeline and the context sources below; /v1/ai/next lists what to open. No containment recommended.",
 	}
 }
 

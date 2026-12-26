@@ -160,9 +160,14 @@ func registerHuntSeqWith(mux *http.ServeMux, token string, src seqSource) {
 			reply(w, 400, map[string]any{"error": "invalid since (use 24h, 7d or RFC3339)"})
 			return b, nil, since, false
 		}
-		q, perr := parseSeq(b.Query)
+		base, stages := splitSeqPipe(b.Query)
+		q, perr := parseSeq(base)
 		if perr != nil {
 			reply(w, 400, map[string]any{"error": perr.Error(), "pos": perr.Pos, "line": perr.Line, "col": perr.Col})
+			return b, nil, since, false
+		}
+		if _, err := parseSeqAgg(q, stages); err != nil {
+			reply(w, 400, map[string]any{"error": err.Error()})
 			return b, nil, since, false
 		}
 		return b, q, since, true
@@ -188,6 +193,17 @@ func registerHuntSeqWith(mux *http.ServeMux, token string, src seqSource) {
 		events, capped := collectSeq(src, q, since)
 		ctx, cancel := context.WithTimeout(r.Context(), seqTimeBudget)
 		defer cancel()
+		_, stages := splitSeqPipe(b.Query)
+		if a, _ := parseSeqAgg(q, stages); a != nil {
+			res := runSeqAgg(ctx, q, a, events)
+			AppendAudit(token, "hunt.seq", b.Query)
+			reply(w, 200, map[string]any{
+				"query": b.Query, "kind": "aggregate", "by": a.By, "distinct": a.Distinct, "count": len(res.Rows), "rows": res.Rows,
+				"matched_events": res.Matched, "truncated": res.Truncated, "timed_out": res.TimedOut, "scan_capped": capped,
+				"scanned_total": len(events), "elapsed_ms": time.Since(start).Milliseconds(), "semantics": seqSemantics,
+			})
+			return
+		}
 		res := runSeq(ctx, q, events, b.Limit)
 		matches := []any{}
 		for _, m := range res.Matches {
@@ -221,13 +237,14 @@ func registerHuntSeqWith(mux *http.ServeMux, token string, src seqSource) {
 				"int":    "== != < <= > >= in",
 				"bool":   "== !=",
 			},
+			"aggregation": []string{"<query> | count [by f1[, f2]] [| where count >= N]", "<query> | distinct f [by f1[, f2]] [| where count >= N]"},
 			"notes": []string{
 				": is a case-insensitive wildcard match (* and ?); like is the case-sensitive form; regex is RE2 (max 256 bytes, case-sensitive, use (?i))",
 				"fields with optional=true may be empty/0; pid 0 means unknown and never joins in a `by pid` sequence",
 				"strings longer than 4096 bytes are truncated before glob/regex matching",
 			},
 			"limits": map[string]any{"query_bytes": seqMaxQueryLen, "steps": seqMaxSteps, "matches": seqMaxMatches,
-				"scanned_events": seqMaxScan, "time_budget_ms": seqTimeBudget.Milliseconds(), "max_maxspan": seqMaxSpan.String()},
+				"scanned_events": seqMaxScan, "groups": seqMaxGroups, "rows": seqMaxRows, "time_budget_ms": seqTimeBudget.Milliseconds(), "max_maxspan": seqMaxSpan.String()},
 		})
 	}))
 
@@ -249,12 +266,18 @@ func registerHuntSeqWith(mux *http.ServeMux, token string, src seqSource) {
 			reply(w, 400, map[string]any{"error": "invalid since (use 24h, 7d or RFC3339)"})
 			return
 		}
-		q, perr := parseSeq(b.Query)
+		base, stages := splitSeqPipe(b.Query)
+		q, perr := parseSeq(base)
 		if perr != nil {
 			reply(w, 200, map[string]any{"ok": false, "error": perr.Error(), "pos": perr.Pos, "line": perr.Line, "col": perr.Col})
 			return
 		}
-		out := map[string]any{"ok": len(q.Problems) == 0, "kind": q.Kind, "tree": q.tree(), "unavailable_fields": q.Problems,
+		agg, aerr := parseSeqAgg(q, stages)
+		if aerr != nil {
+			reply(w, 200, map[string]any{"ok": false, "error": aerr.Error()})
+			return
+		}
+		out := map[string]any{"aggregate": agg, "ok": len(q.Problems) == 0, "kind": q.Kind, "tree": q.tree(), "unavailable_fields": q.Problems,
 			"semantics": seqSemantics}
 		if q.Problems == nil {
 			out["unavailable_fields"] = []SeqFieldProblem{}

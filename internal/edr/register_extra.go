@@ -25,6 +25,7 @@ func RegisterAllExtra(mux *http.ServeMux, token string, store *Store) {
 	RegisterSSEObservation(mux, token, store)
 	RegisterIndiaFinance(mux, token, store)
 	RegisterAIBrief(mux, token, store)
+	registerAINext(mux, token, store)
 	RegisterK8sObservation(mux, token, store)
 	RegisterZscalerObservation(mux, token, store)
 	RegisterSuggestedActions(mux, token, store)
