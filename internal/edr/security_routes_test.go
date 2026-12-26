@@ -23,6 +23,9 @@ var publicRoutes = map[string]string{
 	"GET /readyz":              "readiness probe, status only",
 	"GET /c/{}":                "deception canary beacon: must be reachable by an intruder; rate limited, never reflects input",
 	"POST /c/{}":               "deception canary beacon (see GET)",
+	"GET /v1/oidc/config":      "says only whether single sign-on is offered, for the sign-in page",
+	"GET /v1/oidc/login":       "starts a sign-in at the identity provider",
+	"GET /v1/oidc/callback":    "finishes a sign-in; needs the state cookie and a token the provider signed",
 }
 
 // ingestRoutes authenticate per-host agent credentials (or the admin token)

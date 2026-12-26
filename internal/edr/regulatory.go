@@ -305,10 +305,7 @@ func RegisterRegulatory(mux *http.ServeMux, token string, store *Store, inc *Inc
 				clean = append(clean, id)
 			}
 		}
-		by := "session"
-		if admin {
-			by = "admin"
-		}
+		by := wsActorR(r, admin)
 		svc.mu.Lock()
 		svc.profile = RegProfile{Regimes: clean, UpdatedAt: time.Now().UTC(), UpdatedBy: by}
 		err = svc.saveLocked()

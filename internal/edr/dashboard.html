@@ -1746,6 +1746,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </label>
     </div>
     <p id="error" class="login-error" role="alert" aria-live="assertive"></p>
+    <p class="login-hint" id="sso" hidden><a href="/v1/oidc/login"></a></p>
     <p class="login-hint">Sign in as a console user with your own password. The shared console token signs in as <code>admin</code>: the password is the token (<code>KAVACH_TOKEN</code>).</p>
     <details class="login-help">
       <summary>Don&rsquo;t have the token?</summary>
@@ -6968,6 +6969,12 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
 
   $('login-host').textContent = location.host || location.hostname || 'localhost';
+  // Offer single sign-on only when the server has it configured.
+  fetch('/v1/oidc/config').then((r) => r.json()).then((c) => {
+    if (!c || !c.enabled) return;
+    $('sso').querySelector('a').textContent = 'Sign in with ' + c.name;
+    $('sso').hidden = false;
+  }).catch(() => {});
   document.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {

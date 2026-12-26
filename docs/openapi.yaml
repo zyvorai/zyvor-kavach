@@ -278,6 +278,53 @@ paths:
           description: Wrong token, user or password
         "429":
           description: Too many sign-in attempts from this address
+  /v1/oidc/config:
+    get:
+      summary: Whether single sign-on is offered (and its button label)
+      security: []
+      responses:
+        "200":
+          description: "{enabled, name}"
+  /v1/oidc/login:
+    get:
+      summary: Start an OpenID Connect sign-in (authorization code with PKCE). 404 when not configured.
+      security: []
+      responses:
+        "303":
+          description: Redirect to the identity provider
+        "503":
+          description: The identity provider is unavailable; other sign-ins still work
+  /v1/oidc/callback:
+    get:
+      summary: Finish an OpenID Connect sign-in and set the session cookie
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "303":
+          description: Signed in
+        "400":
+          description: The sign-in expired or the state does not match
+        "401":
+          description: The identity token was not accepted
+        "403":
+          description: The account has no Kavach role
+  /v1/audit/actions:
+    get:
+      summary: Who changed what (mutating requests with actor, role, path and status). Newest first.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: actor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: "{entries}"
+  /v1/audit/actions/verify:
+    get:
+      summary: Check the hash chain of the action record
+      responses:
+        "200":
+          description: "{valid, entries, first_broken_seq?}"
   /v1/summary:
     get:
       summary: Finding counts by severity / host

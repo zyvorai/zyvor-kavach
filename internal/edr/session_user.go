@@ -67,7 +67,7 @@ func parseSession(r *http.Request, secret string) (user, sid string, ok bool) {
 	payload, sig := parts[0], parts[len(parts)-1]
 	if len(parts) == 4 {
 		raw, err := hex.DecodeString(parts[1])
-		if err != nil || len(raw) == 0 || len(raw) > maxConsoleUserLen || len(parts[2]) != 32 {
+		if err != nil || len(raw) == 0 || len(raw) > maxSessionUserLen || len(parts[2]) != 32 {
 			return "", "", false
 		}
 		user, sid = string(raw), parts[2]
@@ -77,7 +77,7 @@ func parseSession(r *http.Request, secret string) (user, sid string, ok bool) {
 		return "", "", false
 	}
 	if user != "" {
-		if _, found := lookupConsoleUser(user); !found {
+		if _, found := lookupConsoleUser(user); !found && !isOIDCUser(user) {
 			return "", "", false // the user was removed after signing in
 		}
 		if globalSessions == nil || !globalSessions.Valid(sid, user) {
@@ -97,48 +97,75 @@ func lookupConsoleUser(name string) (User, bool) {
 	return u, ok
 }
 
-// consoleRole is what a console user's stored role lets them do. Only "analyst" may write; any other value,
-// including one this version does not know, is read-only. Failing toward less access is the safe direction for a
-// value nobody validated.
+// consoleRole is what a stored role lets a person do. "analyst" may write; "admin" and "mssp" exist only with
+// KAVACH_RBAC, where they are enforced. Any other value, including one this version does not know, is read-only:
+// failing toward less access is the safe direction for a value nobody validated.
 func consoleRole(stored string) string {
-	if strings.EqualFold(strings.TrimSpace(stored), "analyst") {
-		return "analyst"
+	switch role := strings.ToLower(strings.TrimSpace(stored)); role {
+	case "analyst":
+		return role
+	case "admin", "mssp":
+		if rbacEnabled() {
+			return role
+		}
 	}
 	return "viewer"
 }
 
-// sessionRole is the role of whoever the session cookie names: a console user's own, analyst for a shared-token
-// session (it has always been able to write), "" when there is no valid session.
+// assignableRole says whether a role may be given to a user or a personal token.
+func assignableRole(role string) bool {
+	switch role {
+	case "analyst", "viewer":
+		return true
+	case "admin", "mssp":
+		return rbacEnabled()
+	}
+	return false
+}
+
+// privilegedRole is a role that only an administrator may hand out.
+func privilegedRole(role string) bool { return role == "admin" || role == "mssp" }
+
+// sessionRole is the role of whoever the session cookie names, "" when there is no valid session.
 func sessionRole(r *http.Request, secret string) string {
-	user, ok := sessionIdentity(r, secret)
+	user, sid, ok := parseSession(r, secret)
 	if !ok {
 		return ""
 	}
 	if user == "" {
+		if rbacEnabled() {
+			return "admin"
+		}
 		return "analyst"
 	}
-	u, _ := lookupConsoleUser(user)
-	return consoleRole(u.Role)
+	return sessionRoleOf(user, sid)
 }
 
 type sessionWhoKey struct{}
 
-// sessionWho is who a console-user session belongs to, checked once per request by identifySession.
+// sessionWho is who a named session belongs to, checked once per request by identifySession.
 type sessionWho struct{ User, Role, SID string }
 
-// identifySession records, for the code that has no access to the shared secret (the viewer guard, the journal
-// actor), which console user the request's session belongs to. A shared-token session adds nothing.
+// identifySession records who is calling, for the code that has no access to the shared secret (the guards, the
+// journal actor).
 func identifySession(secret string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if user, sid, ok := parseSession(r, secret); ok && user != "" {
-			who := sessionWho{User: user, Role: sessionRoleOf(user), SID: sid}
-			r = r.WithContext(context.WithValue(r.Context(), sessionWhoKey{}, who))
+		p := identify(secret, r)
+		if p.Kind == "console" || p.Kind == "oidc" {
+			r = r.WithContext(context.WithValue(r.Context(), sessionWhoKey{}, sessionWho{User: p.User, Role: p.Role, SID: p.SID}))
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, withPrincipal(r, p))
 	})
 }
 
-func sessionRoleOf(user string) string {
+// sessionRoleOf is a console user's role in the store, or for single sign-on the role recorded at sign-in.
+func sessionRoleOf(user, sid string) string {
+	if isOIDCUser(user) {
+		if globalSessions == nil {
+			return "viewer"
+		}
+		return consoleRole(globalSessions.Role(sid))
+	}
 	u, _ := lookupConsoleUser(user)
 	return consoleRole(u.Role)
 }

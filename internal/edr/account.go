@@ -101,8 +101,11 @@ func registerAccount(mux *http.ServeMux, token string, us *UserStore) {
 		if !ok {
 			return
 		}
-		u, _ := lookupConsoleUser(user)
-		writeJSON(w, 200, map[string]any{"user": u.Username, "role": consoleRole(u.Role), "sessions": sessionView(globalSessions.List(user), sid)})
+		name := user
+		if u, found := lookupConsoleUser(user); found {
+			name = u.Username
+		}
+		writeJSON(w, 200, map[string]any{"user": name, "role": sessionRole(r, token), "sessions": sessionView(globalSessions.List(user), sid)})
 	})
 
 	// DELETE /v1/account/sessions?id=<id> ends one sign-in (the current one signs you out); ?others=1 ends all but this one.
@@ -141,6 +144,10 @@ func registerAccount(mux *http.ServeMux, token string, us *UserStore) {
 			return
 		}
 		now := time.Now()
+		if isOIDCUser(user) {
+			http.Error(w, "forbidden: this account's password is managed by the identity provider", http.StatusForbidden)
+			return
+		}
 		if pwFailBlocked(user, now) {
 			w.Header().Set("Retry-After", "900")
 			http.Error(w, "too many wrong passwords; try again in a while", http.StatusTooManyRequests)
@@ -170,7 +177,7 @@ func registerAccount(mux *http.ServeMux, token string, us *UserStore) {
 
 	// The shared token lists or ends another user's sign-ins.
 	masterOnly := func(w http.ResponseWriter, r *http.Request) bool {
-		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) {
+		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !isNamedAdmin(r) {
 			if bearerOrSession(r, token) {
 				http.Error(w, "forbidden: the shared token is required", http.StatusForbidden)
 			} else {
@@ -185,7 +192,7 @@ func registerAccount(mux *http.ServeMux, token string, us *UserStore) {
 			return
 		}
 		name := r.URL.Query().Get("user")
-		if _, found := lookupConsoleUser(name); !found {
+		if _, found := lookupConsoleUser(name); !found && !isOIDCUser(name) {
 			http.Error(w, "no such user", http.StatusNotFound)
 			return
 		}
@@ -196,7 +203,7 @@ func registerAccount(mux *http.ServeMux, token string, us *UserStore) {
 			return
 		}
 		name := r.URL.Query().Get("user")
-		if _, found := lookupConsoleUser(name); !found {
+		if _, found := lookupConsoleUser(name); !found && !isOIDCUser(name) {
 			http.Error(w, "no such user", http.StatusNotFound)
 			return
 		}

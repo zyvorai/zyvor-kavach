@@ -543,12 +543,7 @@ func govJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func govActor(admin bool) string {
-	if admin {
-		return "admin"
-	}
-	return "session"
-}
+func govActor(r *http.Request, admin bool) string { return wsActorR(r, admin) }
 
 func govParsePolicy(r *http.Request, w http.ResponseWriter) (govPolicy, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, govMaxBody)
@@ -613,7 +608,7 @@ func RegisterDataGovernance(mux *http.ServeMux, token string, store *Store, regi
 			return
 		}
 		b, _ := json.Marshal(p.Days)
-		govAudit(store, govActor(admin), "retention.set", string(b))
+		govAudit(store, govActor(r, admin), "retention.set", string(b))
 		govJSON(w, map[string]any{"days": p.Days})
 	})
 	mux.HandleFunc("POST /v1/governance/retention/preview", func(w http.ResponseWriter, r *http.Request) {
@@ -691,7 +686,7 @@ func RegisterDataGovernance(mux *http.ServeMux, token string, store *Store, regi
 			http.Error(w, "storage error", 500)
 			return
 		}
-		govAudit(store, govActor(admin), "redaction.set", fmt.Sprint(*in.Enabled))
+		govAudit(store, govActor(r, admin), "redaction.set", fmt.Sprint(*in.Enabled))
 		govJSON(w, map[string]any{"enabled": *in.Enabled})
 	})
 	mux.HandleFunc("POST /v1/governance/redact/preview", func(w http.ResponseWriter, r *http.Request) {

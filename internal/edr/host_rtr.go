@@ -243,6 +243,9 @@ func RegisterRTR(mux *http.ServeMux, token string, store *Store, registry *Crede
 			http.Error(w, "invalid", 400)
 			return
 		}
+		if who := namedUser(r); who != "" {
+			body.Actor = "user:" + who
+		}
 		if body.Actor == "" {
 			body.Actor = "console"
 		}

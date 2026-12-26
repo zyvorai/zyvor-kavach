@@ -6,15 +6,13 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 )
 
 const ctAssigneeNote = "Assignee is a free-text analyst label. Kavach has no per-analyst identity; the actor recorded in the journal is only 'admin' or 'session'."
 
 func ctIsAdmin(r *http.Request, token string) bool {
-	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	return secureEqual(got, token)
+	return isAdminRequest(r, token)
 }
 
 // requireCTAdmin allows only the admin bearer token.

@@ -168,7 +168,7 @@ func RegisterFileRoutes(mux *http.ServeMux, token string, store *Store, registry
 			return
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !secureEqual(got, token) && (registry == nil || !registry.Verify(e.Host, got)) {
+		if !isAdminRequest(r, token) && (registry == nil || !registry.Verify(e.Host, got)) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}

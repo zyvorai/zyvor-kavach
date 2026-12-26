@@ -16,6 +16,16 @@ func bearerOrSession(r *http.Request, token string) bool {
 	return ok
 }
 
+// sessionOrRole admits the shared token and a console session, and with RBAC any recognised credential (rbacGuard has
+// already checked its role against the route).
+func sessionOrRole(r *http.Request, token string) bool {
+	if secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) || validSession(r, token) {
+		return true
+	}
+	p, ok := requestPrincipal(r)
+	return ok && rbacEnabled() && p.Kind != ""
+}
+
 func requireAuth(w http.ResponseWriter, r *http.Request, token string) bool {
 	if bearerOrSession(r, token) {
 		return true
@@ -24,32 +34,32 @@ func requireAuth(w http.ResponseWriter, r *http.Request, token string) bool {
 	return false
 }
 
+// requireAdminOrSession admits the shared token, a console session or an analyst's personal token. admin says whether
+// the caller has administrator rights. With RBAC the route's permission has already been checked by rbacGuard, so
+// every recognised role that got this far is admitted.
 func requireAdminOrSession(w http.ResponseWriter, r *http.Request, token string) (admin bool, ok bool) {
-	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	admin = secureEqual(got, token)
-	session := validSession(r, token)
-	if !admin && !session {
-		// A user token is treated as a console session of its role: an analyst token may do what a session may, a
-		// viewer token may not write. It is never admin.
-		if p, ok := requestUserToken(r); ok {
-			if p.Role != "analyst" {
-				http.Error(w, "forbidden: this token is read-only", http.StatusForbidden)
-				return false, false
-			}
-			return false, true
-		}
+	p, found := requestPrincipal(r)
+	if !found {
+		p = identify(token, r)
+		r = withPrincipal(r, p)
+	}
+	if p.Kind == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false, false
 	}
-	if !admin && sessionRole(r, token) == "viewer" {
-		// A console user whose role is viewer has a session like any other, but it is read-only.
-		http.Error(w, "forbidden: this user is read-only", http.StatusForbidden)
+	admin = isAdminRequest(r, token)
+	if !admin && !rbacEnabled() && p.Role != "analyst" {
+		if p.Kind == "user-token" {
+			http.Error(w, "forbidden: this token is read-only", http.StatusForbidden)
+		} else {
+			http.Error(w, "forbidden: this user is read-only", http.StatusForbidden)
+		}
 		return false, false
 	}
 	return admin, true
 }
 
-// Role catalog + optional enforcement via KAVACH_RBAC=1 and X-Kavach-Role / KAVACH_ROLE.
+// Role catalog. KAVACH_RBAC=1 makes these roles a boundary (see rbac.go).
 var (
 	roleMu    sync.Mutex
 	rbacRoles = []map[string]any{
@@ -82,25 +92,10 @@ func rbacEnabled() bool {
 	return v == "1" || v == "true" || v == "yes"
 }
 
+// requestRole is the role of the request's credential. No header or environment variable can change it.
 func requestRole(r *http.Request, token string) string {
-	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if secureEqual(got, token) {
-		return "admin"
-	}
-	if p, ok := requestUserToken(r); ok {
-		return p.Role // the role comes from the token, never from a header the caller sets
-	}
-	if user, ok := sessionIdentity(r, token); ok && user != "" {
-		return sessionRole(r, token) // a console user's role is the one in the store, never a header the caller sets
-	}
-	if h := strings.TrimSpace(r.Header.Get("X-Kavach-Role")); h != "" {
-		return strings.ToLower(h)
-	}
-	if v := strings.TrimSpace(os.Getenv("KAVACH_ROLE")); v != "" {
-		return strings.ToLower(v)
-	}
-	if validSession(r, token) {
-		return "analyst"
+	if p := identify(token, r); p.Kind != "" {
+		return p.Role
 	}
 	return "viewer"
 }

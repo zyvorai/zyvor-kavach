@@ -63,7 +63,7 @@ func NewIncidentStore(s *Store) (*IncidentStore, error) {
 }
 func (x *IncidentStore) Register(mux *http.ServeMux, token string) {
 	mux.HandleFunc("GET /v1/incidents", func(w http.ResponseWriter, r *http.Request) {
-		if !secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token) && !validSession(r, token) {
+		if !sessionOrRole(r, token) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
@@ -81,8 +81,8 @@ func (x *IncidentStore) Register(mux *http.ServeMux, token string) {
 		_ = json.NewEncoder(w).Encode(out)
 	})
 	mux.HandleFunc("POST /v1/incidents/transition", func(w http.ResponseWriter, r *http.Request) {
-		admin := secureEqual(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), token)
-		sessionOK := validSession(r, token)
+		admin := isAdminRequest(r, token)
+		sessionOK := sessionOrRole(r, token)
 		if !admin && !sessionOK {
 			http.Error(w, "unauthorized", 401)
 			return
@@ -93,6 +93,9 @@ func (x *IncidentStore) Register(mux *http.ServeMux, token string) {
 		if json.NewDecoder(r.Body).Decode(&change) != nil || len(change.FindingID) > 512 || len(change.Note) > 2048 || len(change.Actor) > 128 {
 			http.Error(w, "invalid action", 400)
 			return
+		}
+		if who := namedUser(r); who != "" {
+			change.Actor = "user:" + who // never the name the caller typed
 		}
 		if strings.TrimSpace(change.Actor) == "" {
 			if sessionOK && !admin {

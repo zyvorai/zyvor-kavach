@@ -83,6 +83,11 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
+		if user != "" {
+			recordAction("user:"+user, sessionRoleOf(user, sid), r.Method, r.URL.Path, http.StatusOK)
+		} else {
+			recordAction("session", "admin", r.Method, r.URL.Path, http.StatusOK)
+		}
 		ts := strconv.FormatInt(time.Now().Unix(), 10)
 		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: sessionCookieValue(token, ts, user, sid), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second)})
 		w.Header().Set("Content-Type", "application/json")
