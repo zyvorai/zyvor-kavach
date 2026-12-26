@@ -5349,7 +5349,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
 
   function fmtTime(v) {
-    if (!v) return '—';
+    if (!v || String(v).startsWith('0001-01-01')) return '—'; // Go's zero time means "never"
     const d = new Date(v);
     return Number.isNaN(d.getTime()) ? String(v) : d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
   }
@@ -12292,12 +12292,19 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (/^[=+@\t]/.test(t) || (/^-/.test(t) && !/^-?[\d.,]+%?$/.test(t))) t = "'" + t;
     return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   }
+  // Stacked cells (score + level, rule + tag) hold separate values; keep them apart in exports.
+  function tblCellText(cell) {
+    const stack = cell.querySelector('.cell-stack');
+    const parts = stack ? Array.from(stack.children) : [cell];
+    return parts.map((p) => p.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  }
   function tblCollect(table) {
     const st = tblState.get(table);
     const heads = Array.from(table.tHead.rows[table.tHead.rows.length - 1].cells);
-    const keep = heads.map((h, i) => !st.hide.has(i));
     const d = tblDataRows(table);
-    return { cols: heads.map((h) => h.textContent.trim()).filter((x, i) => keep[i]), rows: d.rows.map((tr) => Array.from(tr.cells).map((c) => c.textContent.replace(/\s+/g, ' ').trim()).filter((x, i) => keep[i])) };
+    // Hidden columns and button-only action columns are not data.
+    const keep = heads.map((h, i) => !st.hide.has(i) && !(/^(actions?)?$/i.test(h.textContent.trim()) && d.rows.some((tr) => tr.cells[i].querySelector('button'))));
+    return { cols: heads.map((h) => h.textContent.trim()).filter((x, i) => keep[i]), rows: d.rows.map((tr) => Array.from(tr.cells).map(tblCellText).filter((x, i) => keep[i])) };
   }
   function tblExport(table, fmt, label) {
     const c = tblCollect(table);
@@ -12308,6 +12315,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return true;
   }
   function tblCmp(a, b) {
+    // Severity sorts by rank, not by spelling (alphabetically "low" comes before "medium").
+    const sev = (v) => ['critical', 'high', 'medium', 'low', 'info'].indexOf(v.toLowerCase());
+    if (sev(a) >= 0 && sev(b) >= 0) return sev(a) - sev(b);
     const num = (v) => { const m = /^\s*(-?[\d,]*\.?\d+)\s*(%|ms|s|m|h|d|kb|mb|gb|b)?\s*$/i.exec(v); return m ? parseFloat(m[1].replace(/,/g, '')) : NaN; };
     const x = num(a), y = num(b);
     if (!isNaN(x) && !isNaN(y)) return x - y;
