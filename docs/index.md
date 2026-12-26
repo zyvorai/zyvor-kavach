@@ -24,6 +24,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 ## Getting started
 
+- [guide.md](guide.md): install on Kubernetes or elsewhere, console sign-in, operator surfaces and tests.
 - [tutorial.md](tutorial.md): first hour with Kavach, from zero to console, CLI, hunt and eBPF status.
 - [architecture.md](architecture.md): controller, agents, store and how the pieces fit.
 - [use-cases.md](use-cases.md): practical SOC, IR and platform scenarios inside the observation-only contract.
