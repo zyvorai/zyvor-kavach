@@ -101,6 +101,10 @@ spec:
         {{- else if ne (.Values.store.backend | default "file") "file" }}
         {{- fail "store.backend must be file or postgres" }}
         {{- end }}
+        {{- with .Values.session }}
+        - name: KAVACH_REMEMBER_DAYS
+          value: {{ .rememberDays | quote }}
+        {{- end }}
         {{- if .Values.rbac.enforce }}
         - name: KAVACH_RBAC
           value: "1"

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"testing"
 	"time"
@@ -49,14 +50,21 @@ func TestKernelTelemetryMapping(t *testing.T) {
 func TestKernelQueueCountsLossAndRetries(t *testing.T) {
 	s := NewScanner(t.TempDir(), "h1")
 	now := time.Now()
-	ev := KernelEvent{Type: kernelEvtExec, PID: 1, Path: "/bin/true", Comm: "true"}
+	// PIDs no process can have (Linux stops at 2^22): IngestKernelEvent leaves out the agent's own process, so a
+	// PID this test binary happened to be given would be dropped and the counts would be one short.
+	const pids = 1 << 30
+	s.IngestKernelEvent(KernelEvent{Type: kernelEvtExec, PID: uint32(os.Getpid()), Path: "/bin/true"}, now)
+	if n := len(s.kernel.events["kernel_exec"]); n != 0 {
+		t.Fatalf("the agent's own process was queued")
+	}
+	ev := KernelEvent{Type: kernelEvtExec, PID: pids, Path: "/bin/true", Comm: "true"}
 	s.IngestKernelEvent(ev, now)
 	s.IngestKernelEvent(ev, now.Add(time.Second)) // duplicate
 	if n := len(s.kernel.events["kernel_exec"]); n != 1 {
 		t.Fatalf("de-duplication: %d events", n)
 	}
 	for i := 0; i < maxPendingSignals+4; i++ {
-		s.IngestKernelEvent(KernelEvent{Type: kernelEvtExec, PID: uint32(10 + i), Path: "/bin/true"}, now)
+		s.IngestKernelEvent(KernelEvent{Type: kernelEvtExec, PID: uint32(pids + 1 + i), Path: "/bin/true"}, now)
 	}
 	s.AddKernelLost("exec", 3)
 	if got := s.kernel.lost[[2]string{"exec", "agent_queue"}]; got != 5 {

@@ -60,6 +60,10 @@ store:
     existingSecret: ""
     secretKey: dsn
 
+# "Keep me signed in" on the sign-in form. Days a remembered console session lasts; 0 switches it off.
+session:
+  rememberDays: 30
+
 # Enforce the built-in roles (admin, analyst, mssp, viewer) as an authorisation boundary. See docs/auth.md.
 rbac:
   enforce: false
