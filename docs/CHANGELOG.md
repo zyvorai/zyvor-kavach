@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Kubernetes, Cilium and KubeVirt observation.** Offline import of Hubble flow exports (policy-denial findings, workload edges) and of `kubectl get -o json` inventory (nodes, pods, VMs, VM events); the Fleet page tells them apart; four new process rules. See [kubernetes.md](kubernetes.md). Tested with fixtures, not a live cluster.
 - eBPF: the agent now sends what the exec, file, priv and net sensors see as `kernel_exec`, `kernel_file` (sensitive
   paths only), `kernel_priv` and `kernel_net` telemetry, usable in content rules and sequence hunts and shown on the
   eBPF page. Lost records (full ring buffer or agent queue) are counted and reported as `sensor_loss`. CPUs that come

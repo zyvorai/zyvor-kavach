@@ -552,6 +552,26 @@ paths:
       summary: Ingest sensor lost-record count event(s); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/k8s/hubble:
+    post:
+      summary: Import Cilium Hubble flows (hubble observe -o json), at most 16 MiB; admin
+      responses:
+        "200": { description: OK }
+  /v1/k8s/inventory:
+    post:
+      summary: Import kubectl get -o json nodes, pods, VMs and events, at most 16 MiB; admin
+      responses:
+        "200": { description: OK }
+  /v1/k8s/flows:
+    get:
+      summary: Workload-to-workload edges from imported flows (query denied=1)
+      responses:
+        "200": { description: OK }
+  /v1/k8s/assets:
+    get:
+      summary: Nodes, pods and KubeVirt VMs from the last inventory import (query kind)
+      responses:
+        "200": { description: OK }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

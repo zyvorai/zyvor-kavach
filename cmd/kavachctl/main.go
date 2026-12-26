@@ -159,6 +159,8 @@ func run(args []string) error {
 		return request("GET", "/v1/sensor-health", nil)
 	case "ebpf":
 		return ebpfCmd(args[1:])
+	case "k8s":
+		return k8sCmd(args[1:])
 	case "finance", "fin", "banking":
 		return financeCmd(args[1:])
 	case "sectors", "sector", "railways", "govt", "government":

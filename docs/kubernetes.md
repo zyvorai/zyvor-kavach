@@ -1,13 +1,49 @@
 # Kubernetes, Cilium and KubeVirt observation
 
-Kavach already has container and Kubernetes depth in the Unix content pack (`ux2-*`).
+Everything here is observation only and works offline: Kavach reads files you export. It never contacts a cluster
+and never reads, writes or applies a network policy.
 
-## Planned enhancements (observation-only)
+## Cilium Hubble flows
 
-- Additional rules for pod-to-pod traffic patterns, network-policy denials (as log events), and KubeVirt VM lifecycle.
-- Optional offline ingestion of Cilium Hubble flow exports.
-- Console fleet view that distinguishes nodes, pods and VirtualMachines.
+```bash
+hubble observe -o json --since 1h > flows.json
+kavachctl k8s hubble -file flows.json          # POST /v1/k8s/hubble
+kavachctl k8s flows                            # GET /v1/k8s/flows (?denied=1 for policy denials only)
+```
 
-All new detectors will ship with positive/negative examples in the content harness.
+One JSON object per line, up to 16 MiB per import. Reply packets are left out. Flows are summed per source,
+destination, protocol and destination port (at most 5,000 such edges). Lines that are not flows are counted as
+`skipped`. A policy denial is `DROPPED` with a `POLICY_DEN...` reason, or `AUDIT`. Findings:
 
-See [ROADMAP.md](ROADMAP.md#5-richer-kubernetes--cilium--kubevirt-observation).
+| Rule | Severity | When |
+|---|---|---|
+| `k8s-hubble-policy-denied` | low | an edge was denied by policy (once per edge and day) |
+| `k8s-hubble-denied-fanout` | medium | one source was denied to 10 or more destinations in one import |
+
+At most 200 findings are stored per import; fan-out findings come first. Importing the same file again raises no
+finding twice but does add to the edge counts, because the export carries no flow id the importer relies on.
+
+## Cluster inventory and KubeVirt VM lifecycle
+
+```bash
+kubectl get nodes,pods,vm,vmi,events -A -o json > inventory.json
+kavachctl k8s inventory -file inventory.json   # POST /v1/k8s/inventory
+kavachctl k8s assets                           # GET /v1/k8s/assets (?kind=node|pod|vm)
+```
+
+The console **Fleet** page lists nodes, pods and VMs, and labels each enrolled agent node, VM or pod when its host
+name equals a name in the inventory (otherwise "host"). A kind of asset present in an import replaces the stored
+list of that kind. Events about VirtualMachines are kept (the last 1,000). Findings: `k8s-kubevirt-vm-warning`
+(a Warning event, low) and `k8s-kubevirt-vm-failed` (phase `Failed` or `CrashLoopBackOff`, medium). Pod
+specifications are not inspected here; see `inspect` for manifest checks.
+
+## Process rules
+
+`content/k8s.json`: virtctl console/SSH/VNC, deleting KubeVirt VMs, deleting network policies, and turning off
+Hubble or Cilium policy enforcement. Each has positive and negative examples (`kavachctl content selftest`). The
+`ux2-*` and `lx-k8s-*` rules in the Unix and Linux packs still apply.
+
+## Limits
+
+Tested with constructed fixtures in the Hubble and kubectl JSON shapes, not against a live cluster. An export is a
+snapshot: there is no watch, and nothing expires until the next import. State is in `<events ledger>.k8s.json`.

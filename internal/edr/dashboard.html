@@ -2051,9 +2051,29 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Host</th><th>State</th><th>Sensor</th><th>Queued</th><th>Last seen</th><th></th></tr></thead>
+          <thead><tr><th>Host</th><th>Kind</th><th>State</th><th>Sensor</th><th>Queued</th><th>Last seen</th><th></th></tr></thead>
           <tbody id="fleet-rows"></tbody>
         </table>
+      </div>
+      <div class="work-panel">
+        <h3>Cluster assets <small class="hint">nodes, pods and KubeVirt VMs from your last <span class="mono">kubectl get -o json</span> import</small></h3>
+        <div class="field"><label for="k8s-kind">Kind</label>
+          <select class="input-field" id="k8s-kind"><option value="">All</option><option value="node">Nodes</option><option value="pod">Pods</option><option value="vm">VMs</option></select>
+        </div>
+        <p class="hint" id="k8s-counts"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kind</th><th>Namespace</th><th>Name</th><th>Node</th><th>Phase</th><th>Agent</th></tr></thead>
+            <tbody id="k8s-asset-rows"></tbody>
+          </table>
+        </div>
+        <h3>Denied or audited flows <small class="hint">from imported Hubble exports</small></h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Source</th><th>Destination</th><th>Port</th><th>Denied</th><th>Forwarded</th></tr></thead>
+            <tbody id="k8s-flow-rows"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -5299,6 +5319,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     document.title = 'Kavach · ' + (pageLabels[current] || current);
     if (typeof enhancePage === 'function') setTimeout(enhancePage, 0);
     if (current === 'xdr' && typeof loadXdr === 'function') loadXdr();
+    if (current === 'fleet' && typeof loadK8sAssets === 'function') loadK8sAssets();
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
     if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
@@ -5731,6 +5752,46 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
   }
 
+  // What an agent host is, going by the imported cluster inventory; "host" when the inventory does not name it.
+  function fleetKind(host) {
+    const a = ((cache.k8s && cache.k8s.assets) || []).find((x) => x.name === host);
+    return a ? (a.kind === 'vm' ? 'VM' : a.kind) : 'host';
+  }
+
+  async function loadK8sAssets() {
+    let data, flows;
+    try {
+      [data, flows] = await Promise.all([request('/v1/k8s/assets'), request('/v1/k8s/flows?denied=1')]);
+    } catch (e) {
+      $('k8s-counts').textContent = e.message || 'Cluster inventory unavailable';
+      return;
+    }
+    cache.k8s = data || {};
+    renderK8sAssets();
+    const ft = $('k8s-flow-rows');
+    const edges = (flows && flows.edges) || [];
+    if (!edges.length) listEmpty(ft, 5, 'No denied flows', 'Import with kavachctl k8s hubble -file flows.json', '', null);
+    else {
+      ft.replaceChildren();
+      edges.slice(0, 100).forEach((e) => tableRow(ft, [e.source, e.destination, (e.protocol || '') + '/' + (e.port || 0), e.policy_denied, e.forwarded]));
+    }
+    renderFleet(cache.fleet);
+  }
+
+  function renderK8sAssets() {
+    const all = (cache.k8s && cache.k8s.assets) || [];
+    const kind = $('k8s-kind').value;
+    const n = { node: 0, pod: 0, vm: 0 };
+    all.forEach((a) => { n[a.kind] = (n[a.kind] || 0) + 1; });
+    $('k8s-counts').textContent = n.node + ' nodes, ' + n.pod + ' pods, ' + n.vm + ' VMs';
+    const agents = new Set((cache.fleet || []).map((a) => a.host));
+    const rows = all.filter((a) => !kind || a.kind === kind);
+    const tb = $('k8s-asset-rows');
+    if (!rows.length) { listEmpty(tb, 6, 'No cluster assets', 'Import with kavachctl k8s inventory -file inventory.json', '', null); return; }
+    tb.replaceChildren();
+    rows.slice(0, 500).forEach((a) => tableRow(tb, [a.kind === 'vm' ? 'VM' : a.kind, a.namespace || '—', a.name, a.node || '—', a.phase || '—', agents.has(a.name) ? 'yes' : 'no']));
+  }
+
   function renderFleet(fleet) {
     cache.fleet = Array.isArray(fleet) ? fleet : [];
     scheduleViz();
@@ -5740,10 +5801,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     for (const a of cache.fleet) {
       if (String(a.state || '').toLowerCase() === 'online') online++;
     }
-    const filtered = cache.fleet.filter((a) => matchFilter([a.host, a.state, a.sensor].join(' '), q));
+    const filtered = cache.fleet.filter((a) => matchFilter([a.host, a.state, a.sensor, fleetKind(a.host)].join(' '), q));
     if (!filtered.length) {
       listEmpty(
-        tbody, 6,
+        tbody, 7,
         cache.fleet.length ? 'No matches' : 'No enrolled agents',
         cache.fleet.length ? 'Try a different filter.' : 'Enroll a host above, then run the agent with its host-scoped credential.',
         '',
@@ -5764,6 +5825,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       });
       tableRow(tbody, [
         a.host || '—',
+        fleetKind(a.host),
         el('span', state || '—', 'tag ' + state),
         a.sensor || '—',
         a.queued ?? 0,
@@ -6778,6 +6840,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('detections-filter').addEventListener('input', () => renderDetections(cache.detections));
   $('incident-filter').addEventListener('input', () => renderIncidents(cache.incidents));
   $('fleet-filter').addEventListener('input', () => renderFleet(cache.fleet));
+  $('k8s-kind').addEventListener('change', renderK8sAssets);
   $('hunt-run').addEventListener('click', runHunt);
   $('contain-btn').addEventListener('click', requestContainment);
   $('rtr-run').addEventListener('click', runRTR);
