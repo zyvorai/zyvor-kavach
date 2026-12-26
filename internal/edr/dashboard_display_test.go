@@ -28,7 +28,7 @@ func TestDashboardDisplayRules(t *testing.T) {
 	}
 	for _, want := range []string{
 		".table-wrap > h3, .table-wrap > .hint { padding:", // headings in table cards are not flush with the edge
-		"if (d.getUTCFullYear() <= 1) return '—';",         // a zero time is not shown as year 0001
+		"if (d.getUTCFullYear() <= 1) return 'Never';",     // a zero time is not a date
 		"'Newest ' + d.rows.length + ' of ' + total",       // a capped table says so
 	} {
 		if !strings.Contains(src, want) {
