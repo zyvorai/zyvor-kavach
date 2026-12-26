@@ -577,6 +577,11 @@ paths:
       summary: What to look at next, worked out from stored data (query finding_id or host); no model
       responses:
         "200": { description: suggestions }
+  /v1/finance/india/mapping:
+    get:
+      summary: Informational mapping of public RBI and IRDAI publications to fin-in rules; not a compliance assessment
+      responses:
+        "200": { description: references }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

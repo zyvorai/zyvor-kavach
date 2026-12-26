@@ -6,6 +6,8 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **India finance content.** Eleven `fin-in-*` rules with positive and negative examples, an informational RBI/IRDAI mapping (no compliance claim) and an India filter on the Finance page. The India filter now matches whole words (it matched "upi" inside "occupied").
+- **Rule fixes.** IOA findings are named `ioa-1`, `ioa-2`, `ioa-3` instead of `ioa-ioa-1` and so on (also custom IOAs whose id starts with `ioa-`); update exceptions or feedback keyed on the old names. `macos-reverse-shell-dev-tcp` is removed: it matched on Linux too and duplicated `lx-` reverse-shell rules.
 - **AI assist and hunt.** `kavach-seq` single-event queries can end in `| count` or `| distinct` with a threshold (bounded); `GET /v1/ai/next` and the AI Hub suggest what to look at; `/v1/ai/brief` adds network (Netra), exposure, offline VM and Kubernetes context, takes the newest findings and lists top rules in a stable order. No model needed.
 - **Kubernetes, Cilium and KubeVirt observation.** Offline import of Hubble flow exports (policy-denial findings, workload edges) and of `kubectl get -o json` inventory (nodes, pods, VMs, VM events); the Fleet page tells them apart; four new process rules. See [kubernetes.md](kubernetes.md). Tested with fixtures, not a live cluster.
 - eBPF: the agent now sends what the exec, file, priv and net sensors see as `kernel_exec`, `kernel_file` (sensitive

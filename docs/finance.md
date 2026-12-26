@@ -94,3 +94,7 @@ Aliases: `fin`, `banking`.
 ## Hard rule
 
 `enforce: false` on summary and ingest. Detection and reporting only — money movement and policy actions stay with bank/exchange/insurer rails and Netra for network XDR. Never freezes accounts or cancels policies.
+
+## India rules and publications
+
+See [finance-india.md](finance-india.md).

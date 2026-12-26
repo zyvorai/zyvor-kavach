@@ -86,6 +86,14 @@ func techniqueTactic(id string) (name, tactic string, ok bool) {
 	return "", "", false
 }
 
+// ioaRuleName is the finding rule of an IOA: its id with one "ioa-" prefix (built-in ids already carry it).
+func ioaRuleName(id string) string {
+	if strings.HasPrefix(id, "ioa-") {
+		return id
+	}
+	return "ioa-" + id
+}
+
 // ioaMITRE resolves an IOA finding rule ("ioa-"+IOARule.ID) through the IOA's TechniqueID.
 func ioaMITRE(rule string) (mitreEntry, bool) {
 	if !strings.HasPrefix(rule, "ioa-") {
@@ -94,7 +102,7 @@ func ioaMITRE(rule string) (mitreEntry, bool) {
 	ioaMu.Lock()
 	defer ioaMu.Unlock()
 	for _, r := range ioas {
-		if "ioa-"+r.ID == rule && r.TechniqueID != "" {
+		if ioaRuleName(r.ID) == rule && r.TechniqueID != "" {
 			return ioaEntry(r.TechniqueID)
 		}
 	}
@@ -142,8 +150,8 @@ func allRuleMITRE() map[string]mitreEntry {
 			continue
 		}
 		if m, ok := ioaEntry(r.TechniqueID); ok {
-			if _, dup := all["ioa-"+r.ID]; !dup {
-				all["ioa-"+r.ID] = m
+			if _, dup := all[ioaRuleName(r.ID)]; !dup {
+				all[ioaRuleName(r.ID)] = m
 			}
 		}
 	}

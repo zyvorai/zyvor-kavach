@@ -172,7 +172,7 @@ func TestValScoring(t *testing.T) {
 	byRule := good
 	byRule.ID = "r-1"
 	byRule.Expect = nil
-	byRule.Steps[0].Expect = []string{"ioa-ioa-3"}
+	byRule.Steps[0].Expect = []string{"ioa-3"}
 	if r := ReplayScenario(byRule, ValOptions{}); !r.Pass {
 		t.Fatalf("rule-id expectation not met: %+v", r)
 	}
