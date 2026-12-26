@@ -271,13 +271,21 @@ paths:
                 token: { type: string, description: The shared token; ignored when username is given }
                 username: { type: string }
                 password: { type: string }
+                remember: { type: boolean, description: "Keep me signed in: a longer session (KAVACH_REMEMBER_DAYS) recorded on the server" }
       responses:
         "200":
-          description: Session cookie set
+          description: "Session cookie set. {ok, remembered}"
         "401":
           description: Wrong token, user or password
         "429":
           description: Too many sign-in attempts from this address
+  /v1/session/options:
+    get:
+      summary: What the sign-in form may offer
+      security: []
+      responses:
+        "200":
+          description: "{remember_days}; 0 when keep me signed in is off"
   /v1/oidc/config:
     get:
       summary: Whether single sign-on is offered (and its button label)

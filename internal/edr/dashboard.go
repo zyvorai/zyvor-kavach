@@ -44,6 +44,11 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		b, _ := dashboardAssets.ReadFile("dashboard.html")
 		_, _ = w.Write(b)
 	})
+	// What the sign-in form may offer. Public: it is read before anyone has signed in.
+	mux.HandleFunc("GET /v1/session/options", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"remember_days":%d}`, rememberDays())
+	})
 	mux.HandleFunc("POST /v1/session", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		defer r.Body.Close()
@@ -51,12 +56,13 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 			Token    string `json:"token"`
 			Username string `json:"username"`
 			Password string `json:"password"`
+			Remember bool   `json:"remember"` // "keep me signed in on this device"
 		}
 		if json.NewDecoder(r.Body).Decode(&credentials) != nil {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
-		user, sid := "", ""
+		user := ""
 		if credentials.Username != "" {
 			// A console user signs in with their own password. When a user name is given the shared token is not
 			// tried as well, so one request is one kind of attempt.
@@ -65,17 +71,8 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 				return
 			}
 			u, ok := globalUsers.Authenticate(credentials.Username, credentials.Password)
-			if !ok || len(u.Username) > maxConsoleUserLen {
+			if !ok || len(u.Username) > maxConsoleUserLen || globalSessions == nil {
 				http.Error(w, "unauthorized", 401)
-				return
-			}
-			if globalSessions == nil {
-				http.Error(w, "unauthorized", 401)
-				return
-			}
-			var err error
-			if sid, err = globalSessions.Create(u.Username, clientAddr(r), r.UserAgent()); err != nil {
-				http.Error(w, "server error", 500)
 				return
 			}
 			user = u.Username
@@ -83,18 +80,47 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
+		sid, value, lifetime := "", "", sessionLifetime
+		days := rememberDays()
+		remember := credentials.Remember && days > 0 && globalSessions != nil
+		var err error
+		if remember {
+			record := user
+			if record == "" {
+				record = sharedSessionUser
+			}
+			lifetime = time.Duration(days) * 24 * time.Hour
+			exp := time.Now().Add(lifetime).Truncate(time.Second)
+			stamp, _ := credentialStamp(token, record)
+			if sid, err = globalSessions.CreateRemembered(record, stamp, clientAddr(r), r.UserAgent(), exp); err == nil {
+				value = rememberedCookieValue(token, exp.Unix(), record, sid)
+			}
+		} else {
+			if user != "" {
+				sid, err = globalSessions.Create(user, clientAddr(r), r.UserAgent())
+			}
+			value = sessionCookieValue(token, strconv.FormatInt(time.Now().Unix(), 10), user, sid)
+		}
+		if err != nil {
+			http.Error(w, "server error", 500)
+			return
+		}
 		if user != "" {
 			recordAction("user:"+user, sessionRoleOf(user, sid), r.Method, r.URL.Path, http.StatusOK)
 		} else {
 			recordAction("session", "admin", r.Method, r.URL.Path, http.StatusOK)
 		}
-		ts := strconv.FormatInt(time.Now().Unix(), 10)
-		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: sessionCookieValue(token, ts, user, sid), Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime / time.Second)})
+		// A proxy that terminates TLS says so in X-Forwarded-Proto. Trusting it can only add Secure.
+		secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: value, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode, MaxAge: int(lifetime / time.Second)})
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"ok":true}`)
+		fmt.Fprintf(w, `{"ok":true,"remembered":%t}`, remember)
 	})
 	mux.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
-		if user, sid, ok := parseSession(r, token); ok && user != "" && globalSessions != nil {
+		if user, sid, ok := parseSession(r, token); ok && sid != "" && globalSessions != nil {
+			if user == "" {
+				user = sharedSessionUser
+			}
 			globalSessions.Revoke(user, sid) // signing out ends the server-side sign-in too, not only the browser's copy
 		}
 		http.SetCookie(w, &http.Cookie{Name: "zyvor_session", Value: "", Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode, MaxAge: -1})

@@ -14,6 +14,24 @@ Agents use their own enrolment credentials and are not covered here.
 
 The same token authenticates bearer requests (`Authorization: Bearer <token>`), the console (username `admin`, the token as the password), and agent enrolment and ingest. A console sign-in sets an HttpOnly `zyvor_session` cookie (one hour, SameSite=Strict), signed with the token so it cannot be forged. Nothing about this changes if you never create a console user.
 
+## Keep me signed in
+
+The sign-in form has a **Keep me signed in on this device** box, unchecked by default. Unchecked, a sign-in lasts one hour. Checked, it lasts 30 days: set `KAVACH_REMEMBER_DAYS` (Helm: `session.rememberDays`) to another number of days up to 365, or to `0` to switch it off and remove the box. A value that is not a whole number also switches it off. The same is `"remember": true` on `POST /v1/session`.
+
+The browser holds only the `zyvor_session` cookie (HttpOnly, SameSite=Strict, and `Secure` over TLS or behind a proxy that sends `X-Forwarded-Proto: https`). The console never stores the password or the token; your browser's password manager may offer to, as for any sign-in form. The end time is inside the signed cookie, so it cannot be moved.
+
+Every remembered sign-in, the shared token's included, is recorded on the server and stops working when:
+
+- it is ended by **Sign out**, or on the **Account** page (a shared-token session sees and can end the remembered shared-token sign-ins);
+- the shared token lists or ends it with `/v1/users/sessions?user=<name>` (`user=~token` for the shared token's own);
+- the shared token is rotated;
+- the user is removed, or their password or role changes (a password changed on the Account page keeps that one browser signed in);
+- `KAVACH_REMEMBER_DAYS` is lowered below its age, or set to `0`.
+
+A remembered sign-in on a shared or unmanaged computer stays usable for whoever uses that browser next, so leave the box unchecked there.
+
+**Single sign-on** sign-ins are not remembered and last one hour. The identity provider decides whether someone still has access, and Kavach only hears from it at sign-in: a 30-day session would keep a person in after the provider had removed them. While the provider's own session lasts, signing in again is one click.
+
 ## Console users
 
 Only the shared token creates or lists console users. A console session, a personal token and a viewer cannot, because creating a user is a grant of access:

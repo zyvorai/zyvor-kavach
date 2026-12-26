@@ -267,9 +267,13 @@ func TestAccountNeedsAConsoleUserSession(t *testing.T) {
 			{"DELETE", "/v1/account/sessions?others=1", ""},
 		} {
 			code, _, _ := h.call(c.cookie, c.bearer, m.method, m.path, m.body)
+			// A shared-token session may see and end the remembered shared-token sign-ins, and has no password.
 			want := 401
 			if name == "a shared-token cookie" {
-				want = 403
+				want = 200
+				if m.method == "POST" {
+					want = 403
+				}
 			}
 			if code != want {
 				t.Errorf("%s %s %s: %d, want %d", name, m.method, m.path, code, want)

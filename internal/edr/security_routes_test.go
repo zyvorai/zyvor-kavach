@@ -18,6 +18,7 @@ var publicRoutes = map[string]string{
 	"GET /kavach-mark.svg":     "embedded static brand asset",
 	"GET /kavach-logomark.svg": "embedded static brand asset",
 	"POST /v1/session":         "login: exchanges the token for a cookie (rate limited)",
+	"GET /v1/session/options":  "says only how long keep-me-signed-in lasts, for the sign-in page",
 	"POST /v1/logout":          "clears the cookie, no state",
 	"GET /livez":               "liveness probe, static body",
 	"GET /readyz":              "readiness probe, status only",
