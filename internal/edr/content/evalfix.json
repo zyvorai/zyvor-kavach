@@ -1,0 +1,233 @@
+{
+ "pack": "eval",
+ "rules": [
+  {
+   "id": "evl-account-in-root-group",
+   "name": "Account created in or added to the root group",
+   "description": "useradd, usermod or adduser put an account in group 0: it can reach whatever the root group can.",
+   "tactic": "Persistence",
+   "technique": "T1136.001",
+   "technique_name": "Create Account: Local Account",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "all": [
+     {
+      "field": "executable",
+      "op": "regex",
+      "pattern": "/(useradd|usermod|adduser)$"
+     },
+     {
+      "field": "command",
+      "op": "regex",
+      "pattern": "\\s(-[a-zA-Z]*[gG]|--gid|--groups|--ingroup)[ =]*([^ ]*,)?(0|root)(,[^ ]*)?(\\s|$)",
+      "case_sensitive": true
+     }
+    ]
+   },
+   "tags": [
+    "account",
+    "linux"
+   ],
+   "batch": "eval-v1",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -g 0 -M -d /root -s /bin/bash helper"
+     },
+     {
+      "executable": "/usr/sbin/usermod",
+      "command": "usermod -aG root deploy"
+     },
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd --gid=0 svc"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -m -G sudo alice"
+     },
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -g users bob"
+     },
+     {
+      "executable": "/usr/sbin/usermod",
+      "command": "usermod -aG docker ci"
+     },
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -u 1001 -d /home/root carol"
+     }
+    ]
+   }
+  },
+  {
+   "id": "evl-system-account-with-shell",
+   "name": "System account created with a login shell",
+   "description": "A system (service) account was created with an interactive shell. Service accounts normally get nologin.",
+   "tactic": "Persistence",
+   "technique": "T1136.001",
+   "technique_name": "Create Account: Local Account",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "all": [
+     {
+      "field": "executable",
+      "op": "regex",
+      "pattern": "/(useradd|adduser)$"
+     },
+     {
+      "field": "command",
+      "op": "regex",
+      "pattern": "\\s(-[a-zA-Z]*r[a-zA-Z]*|--system)(\\s|$)",
+      "case_sensitive": true
+     },
+     {
+      "field": "command",
+      "op": "regex",
+      "pattern": "\\s(-s|--shell)[ =]*/(usr/)?s?bin/(ba|da|z|k)?sh(\\s|$)",
+      "case_sensitive": true
+     }
+    ]
+   },
+   "tags": [
+    "account",
+    "linux"
+   ],
+   "batch": "eval-v1",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -M -N -r -s /bin/bash -c note svcacct"
+     },
+     {
+      "executable": "/usr/sbin/adduser",
+      "command": "adduser --system --shell /bin/sh backup2"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -r -s /usr/sbin/nologin postgres"
+     },
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -m -s /bin/bash alice"
+     },
+     {
+      "executable": "/usr/sbin/useradd",
+      "command": "useradd -R /srv/chroot -s /bin/bash dan"
+     }
+    ]
+   }
+  },
+  {
+   "id": "evl-aslr-disabled",
+   "name": "Address space layout randomisation turned off",
+   "description": "kernel.randomize_va_space was set to 0, which makes memory corruption exploits reliable.",
+   "tactic": "Defense Evasion",
+   "technique": "T1562.001",
+   "technique_name": "Impair Defenses: Disable or Modify Tools",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "field": "command",
+    "op": "regex",
+    "pattern": "(\\bsysctl\\b.*\\bkernel[./]randomize_va_space\\s*=\\s*0\\b|>\\s*/proc/sys/kernel/randomize_va_space\\b.*|\\becho\\s+0\\s*\\|\\s*(sudo\\s+)?tee\\s+/proc/sys/kernel/randomize_va_space\\b)"
+   },
+   "tags": [
+    "defense-evasion",
+    "linux"
+   ],
+   "batch": "eval-v1",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/sbin/sysctl",
+      "command": "sysctl -w kernel.randomize_va_space=0"
+     },
+     {
+      "executable": "/usr/bin/bash",
+      "command": "bash -c echo 0 > /proc/sys/kernel/randomize_va_space"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/sbin/sysctl",
+      "command": "sysctl -w kernel.randomize_va_space=2"
+     },
+     {
+      "executable": "/usr/sbin/sysctl",
+      "command": "sysctl kernel.randomize_va_space"
+     }
+    ]
+   }
+  },
+  {
+   "id": "evl-packet-capture-started",
+   "name": "Packet capture started on an interface",
+   "description": "tcpdump, tshark or dumpcap was started capturing from a live interface. Administrators do this while troubleshooting: check who and why.",
+   "tactic": "Credential Access",
+   "technique": "T1040",
+   "technique_name": "Network Sniffing",
+   "severity": "low",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "all": [
+     {
+      "field": "executable",
+      "op": "regex",
+      "pattern": "/(tcpdump|tshark|dumpcap)$"
+     },
+     {
+      "field": "command",
+      "op": "regex",
+      "pattern": "\\s(-[a-zA-Z]*i|--interface)(\\s*=?\\s*)[a-z0-9]",
+      "case_sensitive": true
+     }
+    ]
+   },
+   "tags": [
+    "sniffing",
+    "linux"
+   ],
+   "batch": "eval-v1",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/bin/tcpdump",
+      "command": "tcpdump -c 5 -nnni eth0"
+     },
+     {
+      "executable": "/usr/bin/tshark",
+      "command": "tshark -i any"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/bin/tcpdump",
+      "command": "tcpdump -r trace.pcap"
+     },
+     {
+      "executable": "/usr/bin/tcpdump",
+      "command": "tcpdump --version"
+     },
+     {
+      "executable": "/usr/bin/tshark",
+      "command": "tshark -r a.pcapng -Y http"
+     }
+    ]
+   }
+  }
+ ]
+}

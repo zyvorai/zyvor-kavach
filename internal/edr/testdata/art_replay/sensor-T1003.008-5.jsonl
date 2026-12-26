@@ -1,0 +1,10 @@
+{"process":{"time":"2026-12-26T20:31:12.458750802Z","host":"art-vm","pid":348582,"ppid":348477,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 sh"}}
+{"process":{"time":"2026-12-26T20:31:12.459966866Z","host":"art-vm","pid":348582,"ppid":348477,"uid":0,"executable":"/usr/bin/timeout","parent_exe":"/usr/bin/python3.12","command":"timeout -k 2 60 sh"}}
+{"process":{"time":"2026-12-26T20:31:12.460864843Z","host":"art-vm","pid":348583,"ppid":348582,"uid":0,"executable":"/usr/bin/dash","parent_exe":"/usr/bin/timeout","command":"sh"}}
+{"process":{"time":"2026-12-26T20:31:12.461726157Z","host":"art-vm","pid":348584,"ppid":348583,"uid":0,"executable":"/usr/bin/uname","parent_exe":"/usr/bin/dash","command":"uname"}}
+{"type":"kernel_exec","time":"2026-12-26T20:31:12.458740428Z","host":"art-vm","pid":348582,"user":"0","executable":"/usr/bin/env","command":"env","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:31:12.459966866Z","host":"art-vm","pid":348582,"user":"0","executable":"/usr/bin/timeout","command":"timeout","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:31:12.460864843Z","host":"art-vm","pid":348583,"user":"0","executable":"/usr/bin/sh","command":"sh","source":"ebpf","ppid":348582,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:31:12.461726157Z","host":"art-vm","pid":348584,"user":"0","executable":"/usr/bin/uname","command":"uname","source":"ebpf","ppid":348583,"cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:31:12.462523063Z","host":"art-vm","pid":348585,"user":"0","operation":"read","command":"sh","source":"ebpf","path":"/etc/passwd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:31:12.464828331Z","host":"art-vm","pid":348586,"user":"0","operation":"read","command":"sh","source":"ebpf","path":"/etc/shadow","cgroup_id":10825}

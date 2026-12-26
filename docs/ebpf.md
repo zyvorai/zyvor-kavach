@@ -132,6 +132,16 @@ they do not survive an agent restart.
 
 **What is and is not verified.** Run on one real kernel (Ubuntu, Linux 7.0.0-48 x86-64, 12 CPUs, objects built by the host's clang 21) in a privileged container with no network, a fresh bpffs and the uplink-visible abort: every root-only test below passed. `exec` attached and the event path ended in `/true`, so the `bprm->filename` read now returns the program that ran, with a comm, the test process as parent and a cgroup id. `file` attached on `sys_enter_openat` and a thread pinned to each of the 12 CPUs had its open seen, which is the check of the every-CPU spreading (it fails if any CPU is missed). `priv` attached all five programs and harmless `setuid` (to the current uid), `memfd_create`, `ptrace` (nonexistent pid), `init_module` (null image) and `bpf` (invalid command) calls produced events. `net` attached and saw a refused connect to `127.0.0.1:1`, and its decoded destination was `127.0.0.1:1` (the test requires it; the program reads the IPv4 `sockaddr` with `bpf_probe_read_user`, and the verifier accepts it). IPv6 and Unix-socket connects are not decoded and were not tested. All four together, one missing object, and unknown sections refused also passed, and the verifier test and the exit-sensor test still pass. Also checked without a kernel: that the code compiles and vets for linux/amd64 and linux/arm64 with the tag and for the default build, the catalogue of programs and hooks against the `SEC()` lines and event types in the `.bpf.c` sources, hook-section parsing, option parsing, the CPU-list parser, record decoding and the counters. **Not verified:** other kernels and architectures (no arm64 run), the flag inside a full `kavach -mode agent` run (the tests drive the loaders directly), event loss under load, CPU hot-plug on a live kernel, and the cost on a busy host (`file` fires on every open). Run the root-only tests with `KAVACH_BPF_TEST_OBJ=<dir with the objects> go test -tags kavachbpf -run 'TestKernel(Exec|File|Priv|Net)Sensor|TestKernelSensorsTogether' ./internal/edr` as root (`TestKernelExecSensorOnALiveKernel`, `TestKernelFileSensorSeesEveryCPUOnALiveKernel`, `TestKernelPrivSensorOnALiveKernel`, `TestKernelNetSensorOnALiveKernel`, `TestKernelSensorsTogetherAndOneMissing`).
 
+## Arguments, open mode and rules on kernel events
+
+- The `exec` record also carries the new program's argv (NULs shown as spaces, cut at 2047 bytes). The agent turns
+  each exec into an ordinary `process` event, so the process rules see commands too short for the `/proc` poll; the
+  poller and the sensor report one process once.
+- A `file` record says whether the open was for `read` or `write`. The watched paths include shell start-up and
+  history files, `rc.local`, `init.d` and user systemd units.
+- `internal/edr/content/kernel.json` holds rules on `kernel_file` events. What they catch and miss was measured in
+  [detection-evaluation.md](detection-evaluation.md).
+
 ## Architectures
 
 The objects are built per architecture (`__TARGET_ARCH_x86` or `__TARGET_ARCH_arm64`); `scripts/build-bpf.sh` uses

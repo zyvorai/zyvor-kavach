@@ -1,0 +1,5 @@
+{"file":{"time":"2026-12-26T21:28:52.424198903Z","host":"art-vm","path":"/etc/ld.so.preload","operation":"create"}}
+{"process":{"time":"2026-12-26T21:28:51.746914263Z","host":"art-vm","pid":484174,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T21:28:51.751399898Z","host":"art-vm","pid":484175,"ppid":484174,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"process":{"time":"2026-12-26T21:28:51.752717867Z","host":"art-vm","pid":484176,"ppid":484175,"uid":0,"executable":"/usr/bin/sudo","parent_exe":"/usr/bin/bash","command":"sudo sh -c echo /tmp/T1574006.so > /etc/ld.so.preload"}}
+{"process":{"time":"2026-12-26T21:28:51.756278278Z","host":"art-vm","pid":484177,"ppid":484176,"uid":0,"executable":"/usr/bin/dash","parent_exe":"/usr/bin/sudo","command":"sh -c echo /tmp/T1574006.so > /etc/ld.so.preload"}}

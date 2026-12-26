@@ -1,0 +1,72 @@
+{"process":{"time":"2026-12-26T20:45:36.744407804Z","host":"art-vm","pid":414867,"ppid":348477,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T20:45:36.768082915Z","host":"art-vm","pid":414878,"ppid":414876,"uid":0,"executable":"/usr/bin/grep","parent_exe":"/usr/bin/bash","command":"grep -i Name=\"ubuntu\""}}
+{"process":{"time":"2026-12-26T20:45:36.775200238Z","host":"art-vm","pid":414881,"ppid":414880,"uid":0,"executable":"/usr/sbin/chpasswd","parent_exe":"/usr/bin/sudo","command":"chpasswd"}}
+{"process":{"time":"2026-12-26T20:45:36.745494634Z","host":"art-vm","pid":414867,"ppid":348477,"uid":0,"executable":"/usr/bin/timeout","parent_exe":"/usr/bin/python3.12","command":"timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T20:45:36.746273625Z","host":"art-vm","pid":414868,"ppid":414867,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"process":{"time":"2026-12-26T20:45:36.74828772Z","host":"art-vm","pid":414869,"ppid":414868,"uid":0,"executable":"/usr/sbin/useradd","parent_exe":"/usr/bin/bash","command":"useradd -g 0 -M -d /root -s /bin/bash butter"}}
+{"process":{"time":"2026-12-26T20:45:36.768058668Z","host":"art-vm","pid":414877,"ppid":414876,"uid":0,"executable":"/usr/bin/cat","parent_exe":"/usr/bin/bash","command":"cat /etc/os-release"}}
+{"process":{"time":"2026-12-26T20:45:36.769109335Z","host":"art-vm","pid":414880,"ppid":414868,"uid":0,"executable":"/usr/bin/sudo","parent_exe":"/usr/bin/bash","command":"sudo chpasswd"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/subgid-","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/subgid","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/shadow","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/passwd-","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/subuid","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/passwd","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/subuid-","operation":"modify"}}
+{"file":{"time":"2026-12-26T20:45:38.507645647Z","host":"art-vm","path":"/etc/shadow-","operation":"modify"}}
+{"process":{"time":"2026-12-26T20:45:40.33878365Z","host":"art-vm","pid":414884,"ppid":1894,"uid":501,"executable":"/usr/bin/bash","parent_exe":"/usr/sbin/sshd","command":"bash -c cd / || exit 1 ; exec /bin/bash -l -c 'systemctl is-active art-chain4'"}}
+{"process":{"time":"2026-12-26T20:45:40.339401577Z","host":"art-vm","pid":414884,"ppid":1894,"uid":501,"executable":"/usr/bin/bash","parent_exe":"/usr/sbin/sshd","command":"/bin/bash -l -c systemctl is-active art-chain4"}}
+{"process":{"time":"2026-12-26T20:45:40.34009262Z","host":"art-vm","pid":414885,"ppid":414884,"uid":501,"executable":"/usr/bin/locale-check","parent_exe":"/usr/bin/bash","command":"/usr/bin/locale-check C.UTF-8"}}
+{"process":{"time":"2026-12-26T20:45:40.340850988Z","host":"art-vm","pid":414886,"ppid":414884,"uid":501,"executable":"/usr/bin/locale","parent_exe":"/usr/bin/bash","command":"locale"}}
+{"process":{"time":"2026-12-26T20:45:40.341951399Z","host":"art-vm","pid":414884,"ppid":1894,"uid":501,"executable":"/usr/bin/systemctl","parent_exe":"/usr/sbin/sshd","command":"systemctl is-active art-chain4"}}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.744363393Z","host":"art-vm","pid":414867,"user":"0","executable":"/usr/bin/env","command":"env","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.745494634Z","host":"art-vm","pid":414867,"user":"0","executable":"/usr/bin/timeout","command":"timeout","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.746273625Z","host":"art-vm","pid":414868,"user":"0","executable":"/usr/bin/bash","command":"bash","source":"ebpf","ppid":414867,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.74828772Z","host":"art-vm","pid":414869,"user":"0","executable":"/usr/sbin/useradd","command":"useradd","source":"ebpf","ppid":414868,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.768058668Z","host":"art-vm","pid":414877,"user":"0","executable":"/usr/bin/cat","command":"cat","source":"ebpf","ppid":414876,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.768212566Z","host":"art-vm","pid":414878,"user":"0","executable":"/usr/bin/grep","command":"grep","source":"ebpf","ppid":414876,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.769109335Z","host":"art-vm","pid":414880,"user":"0","executable":"/usr/bin/sudo","command":"sudo","source":"ebpf","ppid":414868,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:36.775196822Z","host":"art-vm","pid":414881,"user":"0","executable":"/usr/sbin/chpasswd","command":"chpasswd","source":"ebpf","ppid":414880,"cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.750100255Z","host":"art-vm","pid":414869,"user":"0","operation":"read","command":"useradd","source":"ebpf","path":"/etc/passwd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.752571462Z","host":"art-vm","pid":414869,"user":"0","operation":"write","command":"useradd","source":"ebpf","path":"/etc/passwd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.754419951Z","host":"art-vm","pid":414869,"user":"0","operation":"write","command":"useradd","source":"ebpf","path":"/etc/gshadow","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.757723976Z","host":"art-vm","pid":414869,"user":"0","operation":"write","command":"useradd","source":"ebpf","path":"/etc/shadow","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.770675066Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/passwd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.772290291Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/sudoers","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.772415943Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/sudoers.d/90-cloud-init-users","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.772453772Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/sudoers.d/README","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.773548809Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/sudo","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.773665628Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/common-auth","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.774039251Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/common-account","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.774045125Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/common-session-noninteractive","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.77413199Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/other","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.774136406Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/common-password","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.774137697Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/pam.d/common-session","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.774327675Z","host":"art-vm","pid":414880,"user":"0","operation":"read","command":"sudo","source":"ebpf","path":"/etc/shadow","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.775885657Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/chpasswd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.775891614Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/common-password","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776293317Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/other","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776295817Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/common-auth","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776474879Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/common-account","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776498043Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/pam.d/common-session","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776794299Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/passwd","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:45:36.776877706Z","host":"art-vm","pid":414881,"user":"0","operation":"read","command":"chpasswd","source":"ebpf","path":"/etc/shadow","cgroup_id":10825}
+{"type":"kernel_net","time":"2026-12-26T20:45:36.772639Z","host":"art-vm","pid":414880,"user":"0","command":"sudo","source":"ebpf","dest_ip":"127.0.0.53","dest_port":53,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:45:40.33878365Z","host":"art-vm","pid":414884,"user":"501","executable":"/bin/bash","command":"bash","source":"ebpf","ppid":1894,"cgroup_id":5023}
+{"type":"kernel_exec","time":"2026-12-26T20:45:40.34009262Z","host":"art-vm","pid":414885,"user":"501","executable":"/usr/bin/locale-check","command":"locale-check","source":"ebpf","ppid":414884,"cgroup_id":5023}
+{"type":"kernel_exec","time":"2026-12-26T20:45:40.340850988Z","host":"art-vm","pid":414886,"user":"501","executable":"/usr/bin/locale","command":"locale","source":"ebpf","ppid":414884,"cgroup_id":5023}
+{"type":"kernel_exec","time":"2026-12-26T20:45:40.341951399Z","host":"art-vm","pid":414884,"user":"501","executable":"/usr/bin/systemctl","command":"systemctl","source":"ebpf","ppid":1894,"cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.339255844Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/bash.bashrc","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.339287674Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/home/artuser/.bashrc","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.339768325Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.339812945Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.339849982Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/01-locale-fix.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.340437037Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/Z97-byobu.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.340492864Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/Z99-cloud-locale-test.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341529491Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/Z99-cloudinit-warnings.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341645936Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/apps-bin-path.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341706304Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/bash_completion.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341749215Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/etc/profile.d/gawk.sh","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341787002Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/home/artuser/.bash_profile","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.341788627Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/home/artuser/.bash_login","cgroup_id":5023}
+{"type":"kernel_file","time":"2026-12-26T20:45:40.34178971Z","host":"art-vm","pid":414884,"user":"501","operation":"read","command":"bash","source":"ebpf","path":"/home/artuser/.profile","cgroup_id":5023}

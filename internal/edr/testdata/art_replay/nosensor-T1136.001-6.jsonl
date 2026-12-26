@@ -1,0 +1,16 @@
+{"process":{"time":"2026-12-26T21:18:11.64278723Z","host":"art-vm","pid":483426,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T21:18:11.649125646Z","host":"art-vm","pid":483427,"ppid":483426,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"process":{"time":"2026-12-26T21:18:11.650896227Z","host":"art-vm","pid":483428,"ppid":483427,"uid":0,"executable":"/usr/sbin/useradd","parent_exe":"/usr/bin/bash","command":"useradd -g 0 -M -d /root -s /bin/bash butter"}}
+{"process":{"time":"2026-12-26T21:18:11.670473199Z","host":"art-vm","pid":483437,"ppid":483435,"uid":0,"executable":"/usr/bin/grep","parent_exe":"/usr/bin/bash","command":"grep -i Name=\"ubuntu\""}}
+{"process":{"time":"2026-12-26T21:18:11.672064718Z","host":"art-vm","pid":483439,"ppid":483427,"uid":0,"executable":"/usr/bin/sudo","parent_exe":"/usr/bin/bash","command":"sudo chpasswd"}}
+{"process":{"time":"2026-12-26T21:18:11.676655924Z","host":"art-vm","pid":483440,"ppid":483439,"uid":0,"executable":"/usr/sbin/chpasswd","parent_exe":"/usr/bin/sudo","command":"chpasswd"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/subgid","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/passwd","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/shadow-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/subgid-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/passwd-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/shadow","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/subuid-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:18:13.421560815Z","host":"art-vm","path":"/etc/subuid","operation":"modify"}}
+{"process":{"time":"2026-12-26T21:18:15.257573823Z","host":"art-vm","pid":483443,"ppid":1894,"uid":501,"executable":"/usr/bin/bash","parent_exe":"/usr/sbin/sshd","command":"bash -c cd / || exit 1 ; exec /bin/bash -l -c 'systemctl is-active art-chain4'"}}
+{"process":{"time":"2026-12-26T21:18:15.259536799Z","host":"art-vm","pid":483445,"ppid":483443,"uid":501,"executable":"/usr/bin/locale","parent_exe":"/usr/bin/bash","command":"locale"}}

@@ -1,0 +1,310 @@
+{
+ "nosensor-T1027-1": [
+  "macos-chmod-exec-in-temp"
+ ],
+ "nosensor-T1036.003-2": [
+  "ioa-masquerade-system-name-in-tmp",
+  "macos-exec-from-temp-dir"
+ ],
+ "nosensor-T1037.004-3": [
+  "ioa-file-rc-local-or-profile-write",
+  "lx-rc-local-modified",
+  "macos-rc-common-modified",
+  "ux2-rclocal-file",
+  "ux2-rclocal-shell-write"
+ ],
+ "nosensor-T1040-1": [
+  "evl-packet-capture-started"
+ ],
+ "nosensor-T1040-12": [
+  "macos-exec-from-temp-dir"
+ ],
+ "nosensor-T1053.002-2": [
+  "gp2-any-at-job-scheduled"
+ ],
+ "nosensor-T1053.003-1": [
+  "persistence-attempt",
+  "ux2-crontab-load-temp-file"
+ ],
+ "nosensor-T1053.003-2": [
+  "ioa-file-cron-dir-write",
+  "lx-cron-dir-file-written"
+ ],
+ "nosensor-T1053.003-3": [
+  "ioa-file-cron-dir-write",
+  "lx-cron-dir-file-written"
+ ],
+ "nosensor-T1053.006-1": [
+  "gp2-lin-systemd-timer-user-created",
+  "ioa-file-systemd-unit-created",
+  "lx-systemd-unit-file-written",
+  "persistence-attempt"
+ ],
+ "nosensor-T1059.004-14": [
+  "ioa-gtfobins-awk-system-shell",
+  "lx-awk-system-shell"
+ ],
+ "nosensor-T1059.006-4": [
+  "ioa-gtfobins-python-pty-spawn"
+ ],
+ "nosensor-T1136.001-1": [
+  "evl-system-account-with-shell"
+ ],
+ "nosensor-T1136.001-6": [
+  "evl-account-in-root-group"
+ ],
+ "nosensor-T1140-10": [
+  "ioa-python-c-decode-exec"
+ ],
+ "nosensor-T1543.002-1": [
+  "ioa-file-systemd-unit-created",
+  "lx-systemd-unit-file-written",
+  "persistence-attempt"
+ ],
+ "nosensor-T1548.001-1": [
+  "macos-exec-from-temp-dir"
+ ],
+ "nosensor-T1548.001-3": [
+  "lx-chmod-setuid-bit"
+ ],
+ "nosensor-T1548.001-7": [
+  "gp2-any-privilege-elevation-config-tamper",
+  "ioa-setcap-dangerous-capability",
+  "lx-setcap-dangerous-capability",
+  "macos-exec-from-temp-dir",
+  "ux2-setcap-setuid"
+ ],
+ "nosensor-T1548.001-9": [
+  "lx-suid-sgid-enumeration"
+ ],
+ "nosensor-T1548.003-3": [
+  "ioa-file-sudoers-write",
+  "lx-sudoers-file-written",
+  "macos-sudoers-modified"
+ ],
+ "nosensor-T1552.001-3": [
+  "lx-recursive-secret-grep"
+ ],
+ "nosensor-T1552.004-2": [
+  "gp2-any-secret-file-search",
+  "ioa-gtfobins-find-exec-shell",
+  "lx-private-key-hunt",
+  "macos-ssh-private-key-sweep",
+  "ux2-find-private-keys-sweep"
+ ],
+ "nosensor-T1552.004-3": [
+  "gp2-any-secret-file-search",
+  "lx-private-key-hunt",
+  "lx-ssh-private-key-copied",
+  "macos-ssh-private-key-sweep",
+  "ux2-find-private-keys-sweep"
+ ],
+ "nosensor-T1556.003-1": [
+  "ioa-file-pam-or-sshd-config-write",
+  "macos-pam-config-modified"
+ ],
+ "nosensor-T1569.003-2": [
+  "lx-systemd-enable-unit-from-temp",
+  "ux2-systemd-enable-tmp-unit"
+ ],
+ "nosensor-T1574.006-1": [
+  "ioa-file-ld-so-preload-write",
+  "lx-ld-so-preload-written",
+  "ux2-ldso-preload-write"
+ ],
+ "nosensor-T1685-4": [
+  "lx-stop-security-or-logging-service",
+  "ux2-security-agent-stop"
+ ],
+ "sensor-T1003.008-1": [
+  "knl-shadow-read"
+ ],
+ "sensor-T1003.008-5": [
+  "knl-shadow-read"
+ ],
+ "sensor-T1027-1": [
+  "macos-chmod-exec-in-temp"
+ ],
+ "sensor-T1036.003-2": [
+  "ioa-masquerade-system-name-in-tmp",
+  "macos-exec-from-temp-dir"
+ ],
+ "sensor-T1037.004-3": [
+  "ioa-file-rc-local-or-profile-write",
+  "lx-rc-local-modified",
+  "macos-rc-common-modified",
+  "ux2-rclocal-file",
+  "ux2-rclocal-shell-write"
+ ],
+ "sensor-T1040-1": [
+  "evl-packet-capture-started"
+ ],
+ "sensor-T1040-12": [
+  "macos-exec-from-temp-dir"
+ ],
+ "sensor-T1053.002-2": [
+  "gp2-any-at-job-scheduled"
+ ],
+ "sensor-T1053.003-1": [
+  "persistence-attempt",
+  "ux2-crontab-load-temp-file"
+ ],
+ "sensor-T1053.003-2": [
+  "ioa-file-cron-dir-write",
+  "lx-cron-dir-file-written"
+ ],
+ "sensor-T1053.003-3": [
+  "ioa-file-cron-dir-write",
+  "lx-cron-dir-file-written"
+ ],
+ "sensor-T1053.003-4": [
+  "knl-cron-spool-write"
+ ],
+ "sensor-T1053.006-1": [
+  "gp2-lin-systemd-timer-user-created",
+  "ioa-file-systemd-unit-created",
+  "lx-systemd-unit-file-written",
+  "persistence-attempt"
+ ],
+ "sensor-T1059.004-1": [
+  "macos-chmod-exec-in-temp"
+ ],
+ "sensor-T1059.004-14": [
+  "ioa-gtfobins-awk-system-shell",
+  "lx-awk-system-shell"
+ ],
+ "sensor-T1059.006-4": [
+  "ioa-gtfobins-python-pty-spawn"
+ ],
+ "sensor-T1070.003-1": [
+  "lx-history-file-removed-or-nulled",
+  "macos-shell-history-cleared",
+  "ux2-hist-truncate-file"
+ ],
+ "sensor-T1070.003-5": [
+  "lx-history-file-removed-or-nulled",
+  "ux2-hist-truncate-file"
+ ],
+ "sensor-T1070.003-7": [
+  "knl-shell-startup-write"
+ ],
+ "sensor-T1070.006-2": [
+  "lx-timestomp-ancient-date",
+  "macos-timestomp-touch",
+  "ux2-timestomp-touch"
+ ],
+ "sensor-T1098.004-1": [
+  "knl-authorized-keys-write"
+ ],
+ "sensor-T1136.001-1": [
+  "evl-system-account-with-shell"
+ ],
+ "sensor-T1136.001-6": [
+  "evl-account-in-root-group"
+ ],
+ "sensor-T1140-10": [
+  "ioa-python-c-decode-exec"
+ ],
+ "sensor-T1222.002-1": [
+  "macos-chmod-exec-in-temp"
+ ],
+ "sensor-T1543.002-1": [
+  "ioa-file-systemd-unit-created",
+  "lx-systemd-unit-file-written",
+  "persistence-attempt"
+ ],
+ "sensor-T1546.004-2": [
+  "knl-shell-startup-write"
+ ],
+ "sensor-T1546.004-4": [
+  "knl-shell-startup-write"
+ ],
+ "sensor-T1548.001-1": [
+  "ioa-suid-bit-on-shell-or-tmp",
+  "lx-chmod-setuid-bit",
+  "macos-exec-from-temp-dir",
+  "ux2-suid-bit-tmp-binary"
+ ],
+ "sensor-T1548.001-3": [
+  "lx-chmod-setuid-bit"
+ ],
+ "sensor-T1548.001-7": [
+  "gp2-any-privilege-elevation-config-tamper",
+  "ioa-setcap-dangerous-capability",
+  "lx-setcap-dangerous-capability",
+  "macos-exec-from-temp-dir",
+  "ux2-setcap-setuid"
+ ],
+ "sensor-T1548.001-9": [
+  "lx-suid-sgid-enumeration"
+ ],
+ "sensor-T1548.003-3": [
+  "ioa-file-sudoers-write",
+  "lx-sudoers-file-written",
+  "macos-sudoers-modified"
+ ],
+ "sensor-T1552.001-3": [
+  "lx-recursive-secret-grep"
+ ],
+ "sensor-T1552.003-1": [
+  "knl-shell-history-read"
+ ],
+ "sensor-T1552.004-2": [
+  "gp2-any-secret-file-search",
+  "ioa-gtfobins-find-exec-shell",
+  "lx-private-key-hunt",
+  "macos-ssh-private-key-sweep",
+  "ux2-find-private-keys-sweep"
+ ],
+ "sensor-T1552.004-3": [
+  "gp2-any-secret-file-search",
+  "lx-private-key-hunt",
+  "lx-ssh-private-key-copied",
+  "macos-ssh-private-key-sweep",
+  "ux2-find-private-keys-sweep"
+ ],
+ "sensor-T1556.003-1": [
+  "ioa-file-pam-or-sshd-config-write",
+  "macos-pam-config-modified"
+ ],
+ "sensor-T1564.001-1": [
+  "gap-lx-mkdir-hidden-in-tmp",
+  "ux2-hidden-dir-tmp-mkdir"
+ ],
+ "sensor-T1569.003-2": [
+  "lx-systemd-enable-unit-from-temp",
+  "ux2-systemd-enable-tmp-unit"
+ ],
+ "sensor-T1574.006-1": [
+  "ioa-file-ld-so-preload-write",
+  "lx-ld-so-preload-written",
+  "ux2-ldso-preload-write"
+ ],
+ "sensor-T1685-4": [
+  "lx-stop-security-or-logging-service",
+  "ux2-security-agent-stop"
+ ],
+ "sensor-T1685-62": [
+  "evl-aslr-disabled"
+ ],
+ "sensor-T1686-18": [
+  "ioa-evasion-disable-security-services",
+  "lx-firewall-flushed"
+ ],
+ "workload-nosensor-build": [],
+ "workload-nosensor-cron": [
+  "ux2-tar-sensitive-staging"
+ ],
+ "workload-nosensor-package-install": [
+  "gap-any-vm-sandbox-fingerprint"
+ ],
+ "workload-nosensor-ssh-session": [],
+ "workload-sensor-build": [],
+ "workload-sensor-cron": [
+  "ux2-tar-sensitive-staging"
+ ],
+ "workload-sensor-package-install": [
+  "gap-any-vm-sandbox-fingerprint"
+ ],
+ "workload-sensor-ssh-session": []
+}

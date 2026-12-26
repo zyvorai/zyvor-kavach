@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -16,6 +17,12 @@ import (
 
 // kernelEventSize is sizeof(struct kavach_event) in bpf/kavach_common.h; the layout is pinned by a test.
 const kernelEventSize = 192
+
+// The exec record (struct kavach_exec_event) is the common event, then args_len, args_truncated and the arguments.
+const (
+	kernelArgsMax       = 2048 // KAVACH_ARGS_MAX
+	kernelExecEventSize = kernelEventSize + 8 + kernelArgsMax
+)
 
 const kernelEvtExit = 3 // KAVACH_EVT_EXIT
 
@@ -29,7 +36,8 @@ type KernelEvent struct {
 	CgroupID                       uint64
 	Comm                           string
 	Path                           string
-	Last                           bool // exit: the last thread of the process, so the process has ended
+	Args                           string // exec: the argument vector joined with spaces
+	Last                           bool   // exit: the last thread of the process, so the process has ended
 	TID                            uint32
 	// Connect tuple (net events). The connect program does not read the sockaddr, so these are zero except
 	// Protocol, which it sets to 6 as a best-effort label; see docs/ebpf.md.
@@ -52,11 +60,17 @@ func DecodeKernelEvent(b []byte) (KernelEvent, error) {
 		return KernelEvent{}, fmt.Errorf("kernel event is %d bytes, want %d", len(b), kernelEventSize)
 	}
 	le := binary.LittleEndian
-	return KernelEvent{
+	ev := KernelEvent{
 		Type: le.Uint32(b[0:]), PID: le.Uint32(b[4:]), PPID: le.Uint32(b[8:]), UID: le.Uint32(b[12:]), GID: le.Uint32(b[16:]),
 		Ret: le.Uint32(b[20:]), CgroupID: le.Uint64(b[24:]), Comm: cstr(b[32:48]), Path: cstr(b[48:176]), Last: b[185] != 0, TID: le.Uint32(b[188:]),
 		DAddr: le.Uint32(b[176:]), DPort: le.Uint16(b[180:]), SPort: le.Uint16(b[182:]), Protocol: b[184],
-	}, nil
+	}
+	if ev.Type == kernelEvtExec && len(b) >= kernelExecEventSize {
+		n := min(int(le.Uint32(b[kernelEventSize:])), kernelArgsMax)
+		args := bytes.TrimRight(b[kernelEventSize+8:kernelEventSize+8+n], "\x00")
+		ev.Args = strings.TrimSpace(string(bytes.ReplaceAll(args, []byte{0}, []byte(" "))))
+	}
+	return ev, nil
 }
 
 // ExitStatus decodes the kernel's task exit_code, which is a wait status: the low 7 bits are the signal that ended

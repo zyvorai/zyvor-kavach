@@ -50,7 +50,7 @@ function Chapter({eyebrow, title, body, shot, tone = 'light'}: ChapterProps): Re
 }
 
 const STATS: {n: string; label: string}[] = [
-  {n: '1,544', label: 'detection rules in 16 packs'},
+  {n: '1,567', label: 'detection rules in 20 packs'},
   {n: '437', label: 'read-only tools for AI agents over MCP'},
   {n: '0', label: 'processes killed, hosts isolated or connections blocked'},
 ];

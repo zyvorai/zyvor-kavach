@@ -1,0 +1,3 @@
+{"process":{"time":"2026-12-26T21:07:00.3455731Z","host":"art-vm","pid":417290,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 8 bash"}}
+{"process":{"time":"2026-12-26T21:07:00.348695313Z","host":"art-vm","pid":417291,"ppid":417290,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"process":{"time":"2026-12-26T21:07:00.350212384Z","host":"art-vm","pid":417292,"ppid":417291,"uid":0,"executable":"/usr/bin/tcpdump","parent_exe":"/usr/bin/bash","command":"tcpdump -c 5 -nnni lo"}}

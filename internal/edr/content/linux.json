@@ -4310,7 +4310,7 @@
    "match": {
     "field": "command",
     "op": "regex",
-    "pattern": "\\bgrep\\s+(-\\S+\\s+)*-\\S*[rR]\\S*\\s[^|;]*(password|passwd|api[_-]?key|secret[_-]?key|token)[^|;]*\\s/(home|etc|root|var/www|opt|srv)\\b"
+    "pattern": "\\bgrep\\s+(-\\S+\\s+)*-\\S*[rR]\\S*\\s[^|;]*(password|passwd|api[_-]?key|secret[_-]?key|token)[^|;]*\\s/((home|etc|root|var/www|opt|srv)\\b|(\\s|$))"
    },
    "tags": [
     "grep",
@@ -4326,7 +4326,8 @@
      {
       "executable": "/bin/bash",
       "command": "grep -R \"api_key\" /var/www"
-     }
+     },
+     {"executable": "/usr/bin/grep", "command": "grep -ri password /"}
     ],
     "negative": [
      {
@@ -4525,7 +4526,7 @@
    "match": {
     "field": "command",
     "op": "regex",
-    "pattern": "\\bfind\\s+/\\s[^|;]*-perm\\s+(-|/)?(u=s|g=s|4000|2000|6000|-4000|-2000)\\b|\\bfind\\s+/\\s[^|;]*-perm\\s+-?/?[24]000"
+    "pattern": "\\bfind\\s+/(usr\\S*|bin|sbin|opt)?\\s[^|;]*-perm\\s+(-|/)?(u=s|g=s|4000|2000|6000|-4000|-2000)\\b|\\bfind\\s+/(usr\\S*|bin|sbin|opt)?\\s[^|;]*-perm\\s+-?/?[24]000"
    },
    "tags": [
     "recon",
@@ -4541,7 +4542,8 @@
      {
       "executable": "/bin/bash",
       "command": "find / -perm /6000 2>/dev/null"
-     }
+     },
+     {"executable": "/usr/bin/find", "command": "find /usr/bin -perm -4000"}
     ],
     "negative": [
      {

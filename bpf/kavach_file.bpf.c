@@ -26,6 +26,7 @@ int kavach_openat(struct trace_event_raw_sys_enter *ctx)
 	e->pid = bpf_get_current_pid_tgid() >> 32;
 	e->uid = bpf_get_current_uid_gid();
 	e->cgroup_id = bpf_get_current_cgroup_id();
+	e->ret = ctx->args[2]; /* open flags: tells a write or create from a read */
 	bpf_get_current_comm(&e->comm, sizeof(e->comm));
 	if (filename)
 		bpf_probe_read_user_str(&e->path, sizeof(e->path), filename);
