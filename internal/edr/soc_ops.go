@@ -162,6 +162,9 @@ func buildTickets(findings []Finding, tr map[string][]Transition) []socTicket {
 				tm := x.Time
 				t.Resolved = &tm
 			}
+			if !terminalStatus(x.Status) && x.Status != "ignored" {
+				t.Resolved = nil // reopened: it is not resolved until it is closed again
+			}
 			t.State = x.Status
 		}
 		if terminalStatus(t.State) || t.State == "ignored" {

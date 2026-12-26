@@ -2015,6 +2015,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
               <option value="investigating">investigating</option>
               <option value="resolved">resolved</option>
               <option value="false_positive">false_positive</option>
+              <option value="open">open</option>
             </select>
           </div>
           <div class="field">
@@ -6649,8 +6650,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       msg.className = 'work-msg is-ok';
       msg.textContent = 'Transitioned to ' + status;
       $('incident-note').value = '';
-      const incidents = await request('/v1/incidents');
+      const [incidents, detections] = await Promise.all([request('/v1/incidents'), request('/v1/detections')]);
       renderIncidents(Array.isArray(incidents) ? incidents : []);
+      renderDetections(Array.isArray(detections) ? detections : []); // the detection's status follows the incident
     } catch (e) {
       msg.className = 'work-msg is-error';
       msg.textContent = e.message || 'Transition failed';

@@ -58,6 +58,9 @@ func NewIncidentStore(s *Store) (*IncidentStore, error) {
 		}
 		entries[a.FindingID] = a
 	}
+	for _, a := range entries {
+		setDetectionFromIncident(a)
+	}
 	x.entries = entries
 	return x, nil
 }
@@ -130,6 +133,7 @@ func (x *IncidentStore) Register(mux *http.ServeMux, token string) {
 			return
 		}
 		x.entries[change.FindingID] = change
+		setDetectionFromIncident(change)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(change)
 	})
