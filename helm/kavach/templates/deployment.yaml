@@ -133,6 +133,27 @@ spec:
           value: {{ . | quote }}
         {{- end }}
         {{- end }}
+        {{- with .Values.vulnFeeds }}
+        {{- $vf := list }}
+        {{- if .kev }}{{ $vf = append $vf "kev" }}{{ end }}
+        {{- if .osv }}{{ $vf = append $vf "osv" }}{{ end }}
+        {{- if $vf }}
+        - name: KAVACH_VULN_FEED
+          value: {{ join "," $vf | quote }}
+        {{- end }}
+        {{- if .epss }}
+        - name: KAVACH_EPSS_FEED
+          value: "on"
+        {{- end }}
+        {{- with .cert }}
+        - name: KAVACH_CERT_FEEDS
+          value: {{ join "," . | quote }}
+        {{- end }}
+        {{- if (.offlineAdvisories).existingConfigMap }}
+        - name: KAVACH_CVE_FILE
+          value: /run/advisories/advisories.json
+        {{- end }}
+        {{- end }}
         {{- if .Values.netra.poller.enabled }}
         - name: KAVACH_NETRA_POLLER_ENABLED
           value: "true"
@@ -192,6 +213,9 @@ spec:
         {{- if ne $mtls "off" }}
         - {name: agent-mtls-ca, mountPath: /run/mtls, readOnly: true}
         {{- end }}
+        {{- if ((.Values.vulnFeeds).offlineAdvisories).existingConfigMap }}
+        - {name: offline-advisories, mountPath: /run/advisories, readOnly: true}
+        {{- end }}
         {{- if .Values.persistence.enabled }}
         - name: state
           mountPath: {{ .Values.persistence.mountPath | default "/app/data" | quote }}
@@ -234,8 +258,15 @@ spec:
           initialDelaySeconds: 5
           periodSeconds: 10
           timeoutSeconds: 5
-      {{- if or .Values.tls.enabled .Values.persistence.enabled (ne $mtls "off") }}
+      {{- $advCM := ((.Values.vulnFeeds).offlineAdvisories).existingConfigMap }}
+      {{- if or .Values.tls.enabled .Values.persistence.enabled (ne $mtls "off") $advCM }}
       volumes:
+      {{- if $advCM }}
+      - name: offline-advisories
+        configMap:
+          name: {{ $advCM | quote }}
+          items: [{key: {{ .Values.vulnFeeds.offlineAdvisories.key | default "advisories.json" | quote }}, path: advisories.json}]
+      {{- end }}
       {{- if .Values.tls.enabled }}
       - {name: tls-certs, emptyDir: {}}
       - name: tls-secret

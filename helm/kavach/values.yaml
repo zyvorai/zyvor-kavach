@@ -205,6 +205,21 @@ persistence:
   # Mount path for findings.jsonl + agents.json
   mountPath: /app/data
 
+# Real vulnerability data. Everything here is off by default: the console then shows
+# the small bundled SAMPLE set and Kavach makes no feed requests. What each switch
+# sends is listed in docs/vuln-feeds.md.
+vulnFeeds:
+  kev: false   # CISA Known Exploited Vulnerabilities: plain GET from www.cisa.gov, nothing sent
+  osv: false   # api.osv.dev: SENDS every inventory package's name, distro release and version
+  epss: false  # FIRST EPSS: plain GET of the daily file, nothing sent
+  # Worldwide CERT advisory feeds, e.g. [cisa, cert-eu]. See docs/cert-feeds.md.
+  cert: []
+  # Offline advisories for air-gapped installs: a ConfigMap in this namespace holding a
+  # JSON array of {cve, package, fixed_in, cvss, summary}. Read on every request.
+  offlineAdvisories:
+    existingConfigMap: ""
+    key: advisories.json
+
 # Optional Netra poller — honored by NewNetraPollerFromEnv (KAVACH_NETRA_POLLER_ENABLED).
 netra:
   poller:

@@ -711,7 +711,10 @@ var expOSPurl = map[string]bool{"": true, "deb": true, "rpm": true, "apk": true,
 func (s *expSvc) inventory() ([]map[string]any, []VMFinding) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	advs, src, _ := s.advisories()
+	advs, src, sample := s.advisories()
+	if _, osv, _ := vfEnabled(); osv && sample {
+		advs = nil // real OSV matches replace the demonstration entries
+	}
 	hosts := make([]string, 0, len(s.st.SBOMs))
 	for h := range s.st.SBOMs {
 		hosts = append(hosts, h)
@@ -722,6 +725,9 @@ func (s *expSvc) inventory() ([]map[string]any, []VMFinding) {
 	for _, h := range hosts {
 		sb := s.st.SBOMs[h]
 		for _, c := range sb.Components {
+			if (c.Type == "file" || c.Type == "operating-system") && c.PURL == "" {
+				continue // syft lists catalogued files and the OS itself; they are not packages
+			}
 			_, pver, typ, _ := expParsePURL(c.PURL)
 			name, ver := c.Name, c.Version
 			if ver == "" {

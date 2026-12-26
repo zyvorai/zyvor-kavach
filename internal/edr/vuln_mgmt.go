@@ -265,6 +265,9 @@ func RegisterVulnMgmt(mux *http.ServeMux, token string) {
 	get("/v1/vulns/advisories", func(r *http.Request) any {
 		a, src := vmLoadAdvisories()
 		_, st := vmFindings(nil)
+		if st["advisory_source"] == "osv" {
+			a, src = []VMAdvisory{}, "osv" // the sample set is not used; OSV matches are in findings
+		}
 		return map[string]any{"source": src, "source_status": st, "feed_errors": st["feed_errors"], "note": "sample dataset unless KAVACH_CVE_FILE or KAVACH_VULN_FEED is set", "count": len(a), "advisories": a}
 	})
 	get("/v1/vulns/findings", func(r *http.Request) any {
