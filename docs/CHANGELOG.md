@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **All server state in Postgres.** Detection content and tuning, intel, posture, exposure, offline VM assets and scheduled reports join `KAVACH_STORE=postgres`. Still one controller: no high availability.
 - **Analyst records and event ledgers in Postgres.** Incidents, cases, notes, exceptions, containment requests, evidence cases, feedback, hunt history, governance settings and the process, file, network and telemetry ledgers join `KAVACH_STORE=postgres`; existing files are imported at the next start, which can take a while for large ledgers.
 - **GuestKit HTML and PDF exports** are accepted by `POST /v1/guestkit/report` as offline VM inventory (they carry nothing to raise findings from).
 

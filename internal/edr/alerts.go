@@ -195,7 +195,7 @@ func NewDispatcher(store *Store) *Dispatcher {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
-	if b, err := os.ReadFile(d.path); err == nil {
+	if b, err := stateReadFile(d.path); err == nil {
 		_ = json.Unmarshal(b, &d.rules)
 	}
 	for _, f := range store.List() {
@@ -209,11 +209,7 @@ func (d *Dispatcher) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := d.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, d.path)
+	return stateWriteFile(d.path, b)
 }
 
 // Start runs the poll loop until ctx is done (idempotent).

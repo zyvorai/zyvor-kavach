@@ -113,7 +113,7 @@ type intelDiskState struct {
 }
 
 func (f *IntelFeeds) load() {
-	b, err := os.ReadFile(f.path)
+	b, err := stateReadFile(f.path)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Printf("intel feeds: read %s: %v (starting empty)", f.path, err)
@@ -182,11 +182,7 @@ func (f *IntelFeeds) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := f.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, f.path)
+	return stateWriteFile(f.path, b)
 }
 
 // Start polls due feeds until ctx is done (idempotent).

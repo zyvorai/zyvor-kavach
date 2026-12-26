@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -482,7 +481,7 @@ type labStore struct {
 }
 
 func (l *labStore) load() {
-	if b, err := os.ReadFile(l.path); err == nil {
+	if b, err := stateReadFile(l.path); err == nil {
 		_ = json.Unmarshal(b, &l.rules)
 		for i := range l.rules {
 			l.rules[i].Mode = labMode
@@ -498,11 +497,7 @@ func (l *labStore) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := l.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, l.path)
+	return stateWriteFile(l.path, b)
 }
 
 func labJSON(w http.ResponseWriter, code int, v any) {

@@ -640,7 +640,7 @@ func (s *expSvc) load() {
 	if s.path == "" {
 		return
 	}
-	if b, err := os.ReadFile(s.path); err == nil {
+	if b, err := stateReadFile(s.path); err == nil {
 		var st expState
 		if json.Unmarshal(b, &st) == nil && st.SBOMs != nil {
 			s.st = st
@@ -656,10 +656,7 @@ func (s *expSvc) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
+	_ = stateWriteFile(s.path, b)
 }
 
 // ---------- priority hook ----------

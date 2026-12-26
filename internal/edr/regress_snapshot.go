@@ -7,7 +7,6 @@ package edr
 
 import (
 	"encoding/json"
-	"os"
 	"sort"
 	"time"
 )
@@ -183,7 +182,7 @@ func detectionSeverities() map[string]string {
 func loadRegressFile(path string) regressFile {
 	f := regressFile{Config: defaultRegressConfig(), Contents: map[string]regressContent{}, NextSeq: 1}
 	if path != "" {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := stateReadFile(path); err == nil {
 			var g regressFile
 			if json.Unmarshal(b, &g) == nil {
 				f = g
@@ -215,10 +214,7 @@ func saveRegressFile(path string, f regressFile) {
 	if err != nil {
 		return
 	}
-	tmp := path + ".tmp"
-	if os.WriteFile(tmp, b, 0600) == nil {
-		_ = os.Rename(tmp, path)
-	}
+	_ = stateWriteFile(path, b)
 }
 
 func parseRegressTime(s string) (time.Time, bool) {

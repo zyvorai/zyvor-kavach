@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -154,11 +153,7 @@ func (s *deceptStore) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 func deceptNewStore(store *Store) *deceptStore {
@@ -168,7 +163,7 @@ func deceptNewStore(store *Store) *deceptStore {
 		perIP:    &deceptLimiter{rate: 1, burst: 10, m: map[string]*deceptBucket{}},
 		global:   &deceptLimiter{rate: 20, burst: 40, m: map[string]*deceptBucket{}},
 	}
-	if b, err := os.ReadFile(s.path); err == nil {
+	if b, err := stateReadFile(s.path); err == nil {
 		var d deceptDisk
 		if json.Unmarshal(b, &d) == nil {
 			s.canaries, s.trips = d.Canaries, d.Trips

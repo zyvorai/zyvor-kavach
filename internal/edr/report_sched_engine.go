@@ -89,7 +89,7 @@ func newRSEngine(storePath string, clock func() time.Time) *rsEngine {
 }
 
 func (e *rsEngine) load() {
-	if b, err := os.ReadFile(e.path); err == nil {
+	if b, err := stateReadFile(e.path); err == nil {
 		var l []rsSchedule
 		if json.Unmarshal(b, &l) == nil {
 			for i := range l {
@@ -100,20 +100,18 @@ func (e *rsEngine) load() {
 			}
 		}
 	}
-	ents, _ := os.ReadDir(e.dir)
-	for _, en := range ents {
-		n := en.Name()
+	for _, n := range stateReadDir(e.dir) {
 		if !strings.HasSuffix(n, ".meta.json") {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(e.dir, n))
+		b, err := stateReadFile(filepath.Join(e.dir, n))
 		var r rsRun
 		if err != nil || json.Unmarshal(b, &r) != nil || !rsRunIDRe.MatchString(r.RunID) {
 			continue
 		}
 		if r.Bytes > 0 {
 			r.File = r.RunID + rsExt(r.Format)
-			if _, err := os.Stat(filepath.Join(e.dir, r.File)); err != nil {
+			if _, ok := stateSize(filepath.Join(e.dir, r.File)); !ok {
 				continue
 			}
 		}
@@ -253,7 +251,7 @@ func (e *rsEngine) Archive(runID string) (rsRun, []byte, error) {
 	if !found || r.File == "" {
 		return r, nil, errors.New("not found")
 	}
-	b, err := os.ReadFile(filepath.Join(e.dir, r.File))
+	b, err := stateReadFile(filepath.Join(e.dir, r.File))
 	return r, b, err
 }
 
@@ -367,7 +365,7 @@ func (e *rsEngine) execute(id, trigger string, now time.Time) (rsRun, error) {
 		run.Status, run.Bytes, run.SHA256 = "ok", len(res.b), hex.EncodeToString(sum[:])
 		run.File = run.RunID + rsExt(run.Format)
 		_ = os.MkdirAll(e.dir, 0o700)
-		if err := os.WriteFile(filepath.Join(e.dir, run.File), res.b, 0o600); err != nil {
+		if err := stateWriteWhole(filepath.Join(e.dir, run.File), res.b); err != nil {
 			run.Status, run.Error, run.Bytes, run.SHA256, run.File = "failed", "write failed: "+err.Error(), 0, "", ""
 		}
 	}
@@ -387,9 +385,9 @@ func (e *rsEngine) execute(id, trigger string, now time.Time) (rsRun, error) {
 
 func (e *rsEngine) removeFilesLocked(r rsRun) {
 	if r.File != "" {
-		_ = os.Remove(filepath.Join(e.dir, r.File))
+		_ = stateRemove(filepath.Join(e.dir, r.File))
 	}
-	_ = os.Remove(filepath.Join(e.dir, r.RunID+".meta.json"))
+	_ = stateRemove(filepath.Join(e.dir, r.RunID+".meta.json"))
 }
 
 // pruneLocked applies per-schedule retention (newest N runs), then the global

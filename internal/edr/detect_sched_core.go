@@ -177,7 +177,7 @@ func newSchedService(store *Store, ws *Workspace, now func() time.Time) *schedSe
 func (s *schedService) load() {
 	s.d = schedFile{}
 	if s.path != "" {
-		if b, err := os.ReadFile(s.path); err == nil {
+		if b, err := stateReadFile(s.path); err == nil {
 			_ = json.Unmarshal(b, &s.d)
 		}
 	}
@@ -203,10 +203,7 @@ func (s *schedService) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, b, 0600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
+	_ = stateWriteFile(s.path, b)
 }
 
 func (s *schedService) limitsLocked() HuntLimits {

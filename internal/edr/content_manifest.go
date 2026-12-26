@@ -143,7 +143,7 @@ type contentSnapStore struct {
 func newContentSnapStore(path string) *contentSnapStore {
 	s := &contentSnapStore{path: path, Next: 1}
 	if path != "" {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := stateReadFile(path); err == nil {
 			_ = json.Unmarshal(b, s)
 			s.path = path
 			if s.Next < 1 {
@@ -172,10 +172,7 @@ func (s *contentSnapStore) add(m ContentManifest, label string, now time.Time) C
 	}
 	if s.path != "" {
 		if b, err := json.Marshal(s); err == nil {
-			tmp := s.path + ".tmp"
-			if os.WriteFile(tmp, b, 0600) == nil {
-				_ = os.Rename(tmp, s.path)
-			}
+			_ = stateWriteFile(s.path, b)
 		}
 	}
 	return c

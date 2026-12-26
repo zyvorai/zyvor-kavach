@@ -36,12 +36,27 @@ var stateDomains = map[string][]stateFile{
 		{".feedback.json", false}, {".actions.json", false}, {".hunts", false}, {".retention.json", false},
 		{".redaction.json", false}, {".governance.audit.jsonl", true}},
 	"events": {{".events", true}, {".events.telemetry", true}},
+	"detection": {{".customcontent.json", false}, {".contentsnaps.json", false}, {".contentversions.json", false},
+		{".labrules.json", false}, {".scheduled_detections.json", false}, {".tuning.json", false},
+		{".rulelifecycle.json", false}, {".regression.json", false}, {".alerts.json", false}, {".tripwires.json", false},
+		{".deception.json", false}, {".mlbehaviour.json", false}, {".mlext.json", false}},
+	"intel": {{".intel.json", false}, {".iocimport.json", false}, {".certfeeds.json", false},
+		{".exploitintel.json", false}, {".epss.json", false}, {".vulncache.json", false}},
+	"posture": {{".posture.json", false}, {".posturetrend.json", false}, {".regulatory.json", false},
+		{".exposure.json", false}, {".guestkit.json", false}, {".events.k8s.json", false}, {".inventory.json", false},
+		{".fleetslo.json", false}, {".reportschedules.json", false}},
 }
+
+// stateReportDir is the one directory of documents: rendered scheduled reports.
+const stateReportDir = ".reports/"
 
 // credentialsState is the name of the agent credential registry, which has a path of its own (-credentials).
 const credentialsState = "credentials"
 
 func stateManaged(suffix string) bool {
+	if file, ok := strings.CutPrefix(suffix, stateReportDir); ok {
+		return !strings.Contains(file, "/")
+	}
 	for _, list := range stateDomains {
 		for _, f := range list {
 			if f.suffix == suffix {
@@ -99,6 +114,41 @@ func stateReadLedger(path string) ([]byte, error) {
 	}
 	defer f.Close()
 	return io.ReadAll(f)
+}
+
+// stateStamp is stateSize plus a value that changes when the content does, for caches.
+func stateStamp(path string) (size, stamp int64, ok bool) {
+	if p, name, db := inDatabase(path); db {
+		size, ok = p.size(name, path)
+		return size, p.version(name), ok
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return 0, 0, false
+	}
+	return st.Size(), st.ModTime().UnixNano(), true
+}
+
+// stateReadDir lists the file names in a directory of documents.
+func stateReadDir(dir string) []string {
+	if p := activeState.Load(); p != nil {
+		if probe, ok := p.name(filepath.Join(dir, "_")); ok {
+			return p.list(strings.TrimSuffix(probe, "_"))
+		}
+	}
+	entries, _ := os.ReadDir(dir)
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out
+}
+
+func stateRemove(path string) error {
+	if p, name, ok := inDatabase(path); ok {
+		return p.remove(name)
+	}
+	return os.Remove(path)
 }
 
 // stateRename moves a document or ledger, replacing the destination.

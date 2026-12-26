@@ -12,7 +12,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -198,16 +197,12 @@ func (s *ruleService) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 func (s *ruleService) load() {
 	s.d = ruleFile{Lifecycle: map[string]RuleLifecycle{}}
-	b, err := os.ReadFile(s.path)
+	b, err := stateReadFile(s.path)
 	if err != nil {
 		return
 	}

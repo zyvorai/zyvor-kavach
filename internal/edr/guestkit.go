@@ -20,7 +20,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -375,7 +374,7 @@ type gkRegistry struct {
 
 func loadGKRegistry(path string) *gkRegistry {
 	g := &gkRegistry{path: path, assets: map[string]OfflineAsset{}}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		return g
 	}

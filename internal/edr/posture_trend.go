@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -76,7 +75,7 @@ func newPostureEngine(path string, collect func(time.Time) PostureSnapshot) *pos
 	e := &postureEngine{path: path, cfg: postureCfg{IntervalHours: postureDefaultInterval, Enabled: true}, collect: collect,
 		stop: make(chan struct{}), done: make(chan struct{})}
 	if path != "" {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := stateReadFile(path); err == nil {
 			var f postureFile
 			if json.Unmarshal(b, &f) == nil {
 				if f.Config.IntervalHours >= postureMinInterval && f.Config.IntervalHours <= postureMaxInterval {
@@ -100,10 +99,7 @@ func (e *postureEngine) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := e.path + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		_ = os.Rename(tmp, e.path)
-	}
+	_ = stateWriteFile(e.path, b)
 }
 
 // Record appends a snapshot (caps history) and persists.

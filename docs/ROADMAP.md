@@ -36,18 +36,18 @@ Proper multi-user identity so multiple analysts can work without sharing the adm
 
 ## 2. External state store option (Postgres)
 
-**Status:** Partial (findings, identity, analyst and event state; multi-replica is still not supported)
+**Status:** Partial (state can live in Postgres; multi-replica is still not supported)
 
 **Current state**
-- `KAVACH_STORE=postgres` keeps findings, identity, analyst records and event ledgers in Postgres, with a single-writer lock and a one-time import of existing files. See [ha.md](ha.md).
-- Everything else is file-backed (`*.json` and `*.jsonl` sidecars). See `docs/persistence-files.md`.
+- `KAVACH_STORE=postgres` keeps the server's state in Postgres, with a single-writer lock and a one-time import of existing files. See [ha.md](ha.md).
+- Without it, state is file-backed (`*.json` and `*.jsonl` sidecars). See `docs/persistence-files.md`.
 
 **Goal**
 Optional Postgres backend so the controller can run multi-replica / HA. File backend remains the default for air-gapped and simple labs.
 
 **Acceptance criteria**
 - [x] `KAVACH_STORE=file|postgres` (default `file`).
-- [ ] All current state files have a Postgres equivalent (findings, incidents, cases, content versions, exposure, etc.). (Findings, identity, analyst and events.)
+- [x] All current state files have a Postgres equivalent (findings, incidents, cases, content versions, exposure, etc.).
 - [x] Schema migrations are versioned and automatic on start.
 - [x] Helm chart gains optional Postgres values (external database).
 - [x] No behaviour change when `KAVACH_STORE=file`.

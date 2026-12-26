@@ -17,22 +17,24 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
 	pgWriterLock  = 0x6b617677 // "kavw"
-	pgImportTime  = 5 * time.Minute
+	pgImportTime  = 10 * time.Minute
 	pgImportBatch = 1000
 	pgMaxQueued   = 10000
 )
 
 type pgOp struct {
 	name   string
-	body   []byte
-	append bool // a ledger line; otherwise a whole document
+	body   []byte // nil: remove the document
+	append bool   // a ledger line; otherwise a whole document
 }
 
 type pgState struct {
@@ -41,11 +43,12 @@ type pgState struct {
 	epoch int64
 
 	mu     sync.Mutex
-	conn   *sql.Conn // holds the writer lock
-	fenced bool
+	conn   *sql.Conn   // holds the writer lock
+	fenced atomic.Bool // readable without mu, so /livez never waits for a slow write
 	docs   map[string][]byte
 	known  map[string]bool  // names the database owns: their files are never imported again
 	sizes  map[string]int64 // bytes per ledger
+	vers   map[string]int64 // changes per document since start
 	alias  map[string]string
 	queue  []pgOp // writes waiting for the database
 }
@@ -54,7 +57,7 @@ type pgState struct {
 // documents. The schema must already be migrated.
 func openPostgresState(db *sql.DB, base string, wait time.Duration) (*pgState, error) {
 	p := &pgState{db: db, base: filepath.Clean(base), docs: map[string][]byte{}, known: map[string]bool{},
-		sizes: map[string]int64{}, alias: map[string]string{}}
+		sizes: map[string]int64{}, vers: map[string]int64{}, alias: map[string]string{}}
 	deadline := time.Now().Add(wait)
 	for {
 		err := p.lockLocked()
@@ -79,7 +82,7 @@ func openPostgresState(db *sql.DB, base string, wait time.Duration) (*pgState, e
 
 // lockLocked makes sure there is a connection holding the writer lock.
 func (p *pgState) lockLocked() error {
-	if p.fenced {
+	if p.fenced.Load() {
 		return errStateFenced
 	}
 	if p.conn != nil {
@@ -106,7 +109,7 @@ func (p *pgState) lockLocked() error {
 	} else {
 		var now int64
 		if err = conn.QueryRowContext(ctx, `SELECT epoch FROM kavach_writer`).Scan(&now); err == nil && now != p.epoch {
-			p.fenced = true
+			p.fenced.Store(true)
 			err = errStateFenced
 		}
 	}
@@ -248,6 +251,9 @@ func (p *pgState) applyLocked(op pgOp) error {
 		q = pgAddLine
 	}
 	var err error
+	if !op.append && op.body == nil {
+		return p.exec(pgTimeout, `DELETE FROM kavach_documents WHERE name = $1`, op.name)
+	}
 	if p.known[op.name] {
 		err = p.exec(pgTimeout, q, op.name, op.body) // one round trip
 	} else {
@@ -384,6 +390,20 @@ func (p *pgState) adoptExisting() error {
 			}
 		}
 	}
+	reports, err := os.ReadDir(p.base + stateReportDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range reports {
+		if name := stateReportDir + e.Name(); e.Type().IsRegular() && !strings.HasSuffix(e.Name(), ".tmp") {
+			if err := p.adoptLocked(name, p.base+name, false); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -411,8 +431,9 @@ func (p *pgState) write(name, path string, b []byte) error {
 		log.Printf("store: %v", err)
 		return err
 	}
-	op := pgOp{name: name, body: bytes.Clone(b)}
+	op := pgOp{name: name, body: append([]byte{}, b...)} // never nil: that marks a removal
 	p.docs[name] = op.body
+	p.vers[name]++
 	err := p.flushLocked()
 	if err == nil {
 		err = p.applyLocked(op)
@@ -564,10 +585,45 @@ func (p *pgState) size(name, path string) (int64, bool) {
 	return n, ok
 }
 
-func (p *pgState) isFenced() bool {
+func (p *pgState) isFenced() bool { return p.fenced.Load() }
+
+func (p *pgState) version(name string) int64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.fenced
+	return p.vers[name]
+}
+
+// list returns the names under prefix, without it.
+func (p *pgState) list(prefix string) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []string
+	for name := range p.docs {
+		if rest, ok := strings.CutPrefix(name, prefix); ok && rest != "" {
+			out = append(out, rest)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (p *pgState) remove(name string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.docs[name]; !ok {
+		return nil
+	}
+	delete(p.docs, name)
+	p.vers[name]++
+	op := pgOp{name: name}
+	err := p.flushLocked()
+	if err == nil {
+		err = p.applyLocked(op)
+	}
+	if err != nil {
+		p.queueLocked(op)
+	}
+	return err
 }
 
 // health reports whether writes can reach the database, retrying any that are waiting.
@@ -581,7 +637,7 @@ func (p *pgState) health() (error, bool) {
 			return err
 		})
 	}
-	return err, p.fenced
+	return err, p.fenced.Load()
 }
 
 func (p *pgState) release() {

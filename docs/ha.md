@@ -1,7 +1,8 @@
 # External state store and high availability
 
-**Kavach does not run with more than one controller replica.** With `KAVACH_STORE=postgres` some of its state is kept
-in Postgres; the rest is still in files next to `-state`, and a second controller on the same database is refused.
+**Kavach does not run with more than one controller replica.** With `KAVACH_STORE=postgres` its state is kept in
+Postgres instead of in files next to `-state`, but a second controller on the same database is refused. This gives
+database backups and survives a lost data volume; it is not high availability.
 
 ## Using Postgres
 
@@ -21,7 +22,7 @@ helm upgrade --install kavach ./helm/kavach -n kavach-system \
 The chart does not install a database. Use one you run and back up. It can be on the same private network with no
 outbound access. Connect directly or through a session-mode pooler: the writer lock needs a session of its own.
 
-The data volume is still needed: keep the PVC and `replicaCount: 1`.
+Keep `replicaCount: 1`. Keep the PVC as well: it holds the files that are not in the database, and what was imported.
 
 ## What is in the database
 
@@ -32,7 +33,14 @@ The data volume is still needed: keep the PVC and `replicaCount: 1`.
 | analyst | incident ledger and detection timings, cases and case templates, notes, journal and saved searches, exceptions, containment requests, evidence cases, feedback, suggested actions, hunt schedules and history, retention and redaction settings, the governance audit |
 | events | process, file, network and telemetry event ledgers (so replay de-duplication survives too) |
 
-Everything else is still a file.
+| detection | custom content and versions, content snapshots, lab rules, scheduled detections, rule health and tuning, regression results, alert rules, canaries, tripwires, the local behaviour models |
+| intel | intel feeds and indicators, imported indicators, CERT feed, KEV/EPSS and vulnerability caches |
+| posture | posture assets and trend, regulatory profile, exposure (SBOMs, advisories), offline VM assets, Kubernetes imports, live inventory, fleet SLO series, report schedules and rendered reports |
+
+Files named by an environment variable instead of derived from `-state` (for example `KAVACH_AUDIT_FILE`,
+`KAVACH_INVENTORY`), `<store>.beacon_allowlist.json` (you write it, Kavach only reads it) and the alert outboxes on
+agents stay on disk. Documents are held in the controller's memory as well as the database (rendered reports and
+caches included), so memory use is higher than with files.
 
 The event ledgers grow with ingestion, as the files did: set retention (`/v1/governance/retention`). Each event is one
 database round trip, one at a time, so database latency bounds the ingest rate; this has not been load tested.
@@ -66,10 +74,6 @@ database, or with large imports.
 
 Until all of this is done, run one replica.
 
-- **State still in files** (see [persistence-files.md](persistence-files.md)): custom content and versions, content
-  snapshots, rule health and tuning, alert rules, scheduled detections and reports, intel feeds and indicators,
-  exposure (SBOMs, advisories) and vulnerability caches, deception canaries and tripwires, posture and compliance
-  trends, and the other sidecars.
 - **In-memory state** that replicas would not share: rate limits, sign-in lockouts, live stream subscribers, and the
   lists that are not persisted at all.
 - **Background jobs** (scheduled detections and reports, digests, feed refresh, pollers) have no leader election. The

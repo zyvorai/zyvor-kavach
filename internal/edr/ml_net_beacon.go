@@ -8,7 +8,6 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,7 +323,7 @@ func beaconAllowed(dest string, p BeaconParams) (bool, string) {
 func loadBeaconAllow(store *Store) []string {
 	out := append([]string(nil), defaultBeaconAllow...)
 	if store != nil && store.path != "" {
-		if b, err := os.ReadFile(store.path + ".beacon_allowlist.json"); err == nil {
+		if b, err := stateReadFile(store.path + ".beacon_allowlist.json"); err == nil {
 			var extra []string
 			if json.Unmarshal(b, &extra) == nil {
 				out = append(out, extra...)

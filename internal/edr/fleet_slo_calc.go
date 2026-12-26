@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"math"
-	"os"
 	"sort"
 	"sync"
 	"time"
@@ -128,7 +127,7 @@ func newSLOEngine(storePath string) *sloEngine {
 	// sample persists immediately, writing a file from a goroutine the instant
 	// the server (or a test) starts.
 	e := &sloEngine{path: storePath + sloExt, cfg: sloDefaults(), series: map[string][]sloPoint{}, stop: make(chan struct{}), lastP: time.Now()}
-	if b, err := os.ReadFile(e.path); err == nil {
+	if b, err := stateReadFile(e.path); err == nil {
 		var f struct {
 			Config sloConfig             `json:"config"`
 			Series map[string][]sloPoint `json:"series"`
