@@ -262,3 +262,12 @@ func TestNavigatorLayer(t *testing.T) {
 		t.Fatal("observed hit for T1486 missing")
 	}
 }
+
+// The push sink's datagram needs all seven RFC 5424 header fields; without the structured-data "-" strict
+// receivers reject it because the JSON body starts where structured data is expected.
+func TestSyslogSinkFraming(t *testing.T) {
+	got := syslogMessage(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), []byte(`{"a":"b c"}`))
+	if got != `<134>1 2026-12-01T10:00:00Z kavach - - - - {"a":"b c"}` {
+		t.Fatal(got)
+	}
+}

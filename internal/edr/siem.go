@@ -239,6 +239,12 @@ func (s *SIEMExporter) postWebhookOnce(b []byte) (retry bool, err error) {
 	return false, nil
 }
 
+// syslogMessage frames a finding as RFC 5424: PRI and version, time, host, app name, process id, message id,
+// structured data, then the JSON message. The unused fields are "-".
+func syslogMessage(at time.Time, body []byte) string {
+	return fmt.Sprintf("<134>1 %s kavach - - - - %s", at.UTC().Format(time.RFC3339), body)
+}
+
 func (s *SIEMExporter) sendSyslog(f Finding, jsonBody []byte) {
 	conn, err := net.DialTimeout("udp", s.cfg.SyslogAddr, 2*time.Second)
 	if err != nil {
@@ -246,7 +252,7 @@ func (s *SIEMExporter) sendSyslog(f Finding, jsonBody []byte) {
 		return
 	}
 	defer conn.Close()
-	msg := fmt.Sprintf("<134>1 %s kavach - - - %s", f.Time.UTC().Format(time.RFC3339), string(jsonBody))
+	msg := syslogMessage(f.Time, jsonBody)
 	if _, err := conn.Write([]byte(msg)); err != nil {
 		s.noteErr(err)
 		return

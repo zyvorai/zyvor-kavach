@@ -252,12 +252,22 @@ func baseName(p string) string {
 	return p
 }
 
+// ocsfFile is an OCSF file object; type_id 1 is a regular file.
+func ocsfFile(path string) map[string]any {
+	return map[string]any{"path": path, "name": baseName(path), "type_id": 1}
+}
+
+// ocsfDevice is an OCSF device object; Kavach does not record the device type, so type_id is 0 (unknown).
+func ocsfDevice(host string) map[string]any {
+	return map[string]any{"hostname": host, "name": host, "type_id": 0}
+}
+
 func procObj(e Event) map[string]any {
 	p := map[string]any{"pid": e.PID, "cmd_line": e.Command,
-		"file": map[string]any{"path": e.Executable, "name": baseName(e.Executable)},
+		"file": ocsfFile(e.Executable),
 		"user": map[string]any{"uid": strconv.Itoa(e.UID)}}
 	if e.ParentExe != "" || e.PPID != 0 {
-		p["parent_process"] = map[string]any{"pid": e.PPID, "file": map[string]any{"path": e.ParentExe, "name": baseName(e.ParentExe)}}
+		p["parent_process"] = map[string]any{"pid": e.PPID, "file": ocsfFile(e.ParentExe)}
 	}
 	return p
 }
@@ -273,7 +283,7 @@ func ocsfRecord(rc siemRec) map[string]any {
 			"class_uid": 1007, "class_name": "Process Activity", "category_uid": 1, "category_name": "System Activity",
 			"activity_id": 1, "activity_name": "Launch", "type_uid": 100701, "type_name": "Process Activity: Launch",
 			"severity_id": 1, "severity": "Informational", "time": e.Time.UnixMilli(), "metadata": meta,
-			"device":  map[string]any{"hostname": e.Host, "name": e.Host},
+			"device":  ocsfDevice(e.Host),
 			"process": procObj(*e),
 			"actor":   map[string]any{"process": procObj(*e)},
 		}
@@ -283,8 +293,10 @@ func ocsfRecord(rc siemRec) map[string]any {
 	sid := sevRank(f.Severity)
 	sname := []string{"Unknown", "Informational", "Low", "Medium", "High", "Critical"}[sid]
 	fi := map[string]any{"uid": f.ID, "title": f.Rule, "desc": f.Description, "types": []string{"Kavach detection rule"}}
+	// device, action and disposition come from these OCSF profiles, which the record must declare.
+	meta["profiles"] = []string{"host", "security_control"}
 	if len(f.Tags) > 0 {
-		fi["tags"] = f.Tags
+		meta["labels"] = f.Tags
 	}
 	if tac, tech, id, ok := ruleMitre(f.Rule); ok {
 		fi["attacks"] = []any{map[string]any{"tactic": map[string]any{"name": tac}, "technique": map[string]any{"uid": id, "name": tech}}}
@@ -299,7 +311,7 @@ func ocsfRecord(rc siemRec) map[string]any {
 		"severity_id": sid, "severity": sname, "time": f.Time.UnixMilli(), "message": f.Description,
 		"status_id": 1, "status": "New", "action_id": 1, "action": "Allowed", "disposition_id": 15, "disposition": "Detected",
 		"metadata": meta, "finding_info": fi,
-		"device":    map[string]any{"hostname": f.Host, "name": f.Host},
+		"device":    ocsfDevice(f.Host),
 		"evidences": []any{ev},
 	}
 }

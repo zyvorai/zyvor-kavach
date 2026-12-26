@@ -82,7 +82,7 @@ that matters. Findings are held in a bounded store, so very old records can age 
 | evidence.command | `evidences[].process.cmd_line` | `process.command_line` | `cs1` (`cs1Label=command`) | `cmd` |
 | evidence.uid | `evidences[].process.user.uid` | `process.user.id` | `suid` | `usrName` |
 | evidence.parent_exe / ppid | `process.parent_process.file.path/pid` | `process.parent.executable/pid` | (events: `cs2` parentExecutable) | not mapped |
-| tags | `finding_info.tags` | `tags` | `cs2` (`cs2Label=tags`) | not mapped |
+| tags | `metadata.labels` | `tags` | `cs2` (`cs2Label=tags`) | not mapped |
 | destination | `evidences[].dst_endpoint.name` | `destination.address` | `dst` (IP) or `dhost` | `dst` / `dstName` |
 | MITRE (from rule) | `finding_info.attacks[]` tactic/technique | `threat.framework/tactic/technique` | `cs3` (`mitreTechnique`) | `mitre` |
 
@@ -139,7 +139,7 @@ only from the server environment (or the Helm `siem.*` values), never from reque
 | Variable | Meaning |
 |---|---|
 | `KAVACH_SIEM_WEBHOOK` (alias `KAVACH_SIEM_WEBHOOK_URL`) | HTTP endpoint that receives one JSON POST per finding (5 s client timeout) |
-| `KAVACH_SIEM_SYSLOG` (alias `KAVACH_SIEM_SYSLOG_ADDR`) | `host:port` of a UDP syslog receiver; one RFC 5424-style datagram per finding (`<134>1 <time> kavach - - - <json>`) |
+| `KAVACH_SIEM_SYSLOG` (alias `KAVACH_SIEM_SYSLOG_ADDR`) | `host:port` of a UDP syslog receiver; one RFC 5424-style datagram per finding (`<134>1 <time> kavach - - - - <json>`) |
 | `KAVACH_SIEM_ALLOW_PRIVATE` | `1` allows RFC1918/ULA webhook targets (internal collectors). Loopback, link-local (including `169.254.169.254`), unspecified and multicast stay refused |
 | `KAVACH_SIEM_HEADERS` | Extra webhook headers as `k=v,k2=v2` |
 | `KAVACH_SIEM_SINK` | `webhook`, `syslog`, `both` (default) or `none` |
@@ -173,11 +173,37 @@ notification. Neither can change anything on a host.
 | `ok_count` stays 0 with a webhook set | Webhook returned HTTP 300 or above, timed out (5 s) or refused; read `last_error` |
 | Fields look redacted | Data-governance redaction is on (`GET /v1/governance/redaction`); it applies to finding exports |
 
+## Checked with third-party tools
+
+`scripts/siem-validate.py` starts a Kavach server and [Vector](https://vector.dev) on loopback, raises findings
+from command lines containing `|`, `=`, `\`, quotes, newlines and non-ASCII text, and checks:
+
+| Output | Checked by |
+|---|---|
+| `splunk-hec` | accepted by Vector's `splunk_hec` source |
+| `cef` | parsed by Vector's `parse_cef`; command and host round-trip |
+| syslog push sink | received over UDP, parsed by `parse_syslog` |
+| `ocsf` | OCSF 1.3.0 JSON Schema |
+| `ecs` (pull) | field names, types and allowed values in ECS 8.11 `ecs_flat.yml` |
+| `stix` | OASIS `stix2-validator` |
+
+Last run 2026-12-26 with Vector 0.64.0 on macOS arm64: all passed. It is not part of CI. The webhook sink is
+not covered (it refuses loopback targets), and nor is the push sink's ECS-flavoured body against ECS.
+
+```bash
+pip install stix2-validator jsonschema pyyaml       # in a virtualenv
+curl -o ecs_flat.yml https://raw.githubusercontent.com/elastic/ecs/v8.11.0/generated/ecs/ecs_flat.yml
+curl -o finding.json 'https://schema.ocsf.io/schema/1.3.0/classes/detection_finding?profiles=host,security_control'
+curl -o process.json 'https://schema.ocsf.io/schema/1.3.0/classes/process_activity?profiles='
+go build -o kavach ./cmd/kavach
+python3 scripts/siem-validate.py --kavach ./kavach --vector /path/to/vector \
+  --ocsf-finding finding.json --ocsf-process process.json --ecs ecs_flat.yml
+```
+
 ## Honest limits
 
-- No live SIEM (Splunk, Elastic, QRadar, ArcSight, Sentinel) was used. Output is validated by unit tests with
-  golden files and structural checks only; field choices follow the public specs but are not
-  certified by any vendor parser or schema validator (no OCSF/ECS/STIX validator was run).
+- No live SIEM (Splunk, Elastic, QRadar, ArcSight, Sentinel) was used, and no vendor certifies the output.
+  The third-party checks below are the closest there is. LEEF has golden-file tests only.
 - CEF/LEEF key choices (`cs1..cs3`, `dvchost`, `sproc`) are conventional, not tied to a vendor parser.
 - Events are process events only, unredacted by data-governance rules (findings are redacted when enabled).
 - ATT&CK version in the layer (16) is an assumption about the Navigator in use; adjust in your tool if it warns.
