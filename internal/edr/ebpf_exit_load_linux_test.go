@@ -94,3 +94,70 @@ func TestKernelExitSensorOnALiveKernel(t *testing.T) {
 		t.Logf("note: the multi-threaded process produced only %d record(s), so the one-per-thread behaviour was not exercised", len(all))
 	}
 }
+
+// Threads that end together on several CPUs (os._exit is exit_group, which ends them all at once) must still give
+// exactly one record saying the process ended. Reading signal->live alone let two threads both see zero.
+func TestKernelExitSensorMarksOneThreadLastUnderLoad(t *testing.T) {
+	obj := os.Getenv("KAVACH_BPF_TEST_OBJ")
+	if obj == "" || os.Geteuid() != 0 {
+		t.Skip("needs root and KAVACH_BPF_TEST_OBJ")
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("needs python3")
+	}
+	var mu sync.Mutex
+	records, lasts := map[int]int{}, map[int]int{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stop, err := StartKernelExits(ctx, obj, func(ev KernelEvent) {
+		mu.Lock()
+		defer mu.Unlock()
+		records[int(ev.PID)]++
+		if ev.Last {
+			lasts[int(ev.PID)]++
+		}
+	}, nil)
+	if err != nil {
+		t.Fatalf("sensor did not start: %v", err)
+	}
+	defer stop()
+
+	const procs, workers = 400, 8
+	script := "import threading,time,os\nfor _ in range(16): threading.Thread(target=time.sleep,args=(5,)).start()\nos._exit(0)"
+	pids := make(chan int, procs)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < procs/workers; i++ {
+				cmd := exec.Command("python3", "-c", script)
+				if err := cmd.Run(); err != nil {
+					t.Error(err)
+					return
+				}
+				pids <- cmd.Process.Pid
+			}
+		}()
+	}
+	wg.Wait()
+	close(pids)
+	time.Sleep(time.Second) // let the reader drain the ring buffer
+
+	mu.Lock()
+	defer mu.Unlock()
+	n, none, twice := 0, 0, 0
+	for pid := range pids {
+		n++
+		switch {
+		case lasts[pid] == 0:
+			none++
+		case lasts[pid] > 1:
+			twice++
+			t.Logf("pid %d: %d of %d records marked last", pid, lasts[pid], records[pid])
+		}
+	}
+	if n != procs || none != 0 || twice != 0 {
+		t.Fatalf("%d processes: %d never reported as ended, %d reported more than once", n, none, twice)
+	}
+}
