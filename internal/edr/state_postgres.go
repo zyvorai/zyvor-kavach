@@ -6,12 +6,14 @@ package edr
 // lets the documents be cached here and read without a database round trip.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -65,6 +67,10 @@ func openPostgresState(db *sql.DB, base string, wait time.Duration) (*pgState, e
 		time.Sleep(time.Second)
 	}
 	if err := p.load(); err != nil {
+		p.release()
+		return nil, err
+	}
+	if err := p.adoptExisting(); err != nil {
 		p.release()
 		return nil, err
 	}
@@ -197,14 +203,33 @@ func (p *pgState) inTx(timeout time.Duration, fn func(context.Context, *sql.Tx) 
 		}
 	}
 	if err != nil {
-		ping, stop := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stop()
-		if p.conn.PingContext(ping) != nil {
-			discard(p.conn)
-			p.conn = nil
-		}
+		p.checkConn()
 	}
 	return err
+}
+
+// exec runs one statement on the locked connection.
+func (p *pgState) exec(timeout time.Duration, query string, args ...any) error {
+	if err := p.lockLocked(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	_, err := p.conn.ExecContext(ctx, query, args...)
+	if err != nil {
+		p.checkConn()
+	}
+	return err
+}
+
+// checkConn drops the locked connection after an error if it no longer answers.
+func (p *pgState) checkConn() {
+	ping, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	if p.conn.PingContext(ping) != nil {
+		discard(p.conn)
+		p.conn = nil
+	}
 }
 
 func own(ctx context.Context, tx *sql.Tx, name string) error {
@@ -218,16 +243,21 @@ const (
 )
 
 func (p *pgState) applyLocked(op pgOp) error {
-	err := p.inTx(pgTimeout, func(ctx context.Context, tx *sql.Tx) error {
-		q := pgPutDoc
-		if op.append {
-			q = pgAddLine
-		}
-		if _, err := tx.ExecContext(ctx, q, op.name, op.body); err != nil {
-			return err
-		}
-		return own(ctx, tx, op.name)
-	})
+	q := pgPutDoc
+	if op.append {
+		q = pgAddLine
+	}
+	var err error
+	if p.known[op.name] {
+		err = p.exec(pgTimeout, q, op.name, op.body) // one round trip
+	} else {
+		err = p.inTx(pgTimeout, func(ctx context.Context, tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, q, op.name, op.body); err != nil {
+				return err
+			}
+			return own(ctx, tx, op.name)
+		})
+	}
 	if err == nil {
 		p.known[op.name] = true
 		if op.append {
@@ -267,34 +297,31 @@ func (p *pgState) adoptLocked(name, path string, ledger bool) error {
 	if p.known[name] {
 		return nil
 	}
-	b, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	var lines [][]byte
+	defer f.Close()
+	var doc []byte
 	var size int64
-	if ledger {
-		for _, l := range bytes.Split(b, []byte("\n")) {
-			if len(l) > 0 {
-				lines = append(lines, l)
-				size += int64(len(l) + 1)
-			}
+	if !ledger {
+		if doc, err = io.ReadAll(f); err != nil {
+			return err
 		}
 	}
 	err = p.inTx(pgImportTime, func(ctx context.Context, tx *sql.Tx) error {
 		if !ledger {
-			if _, err := tx.ExecContext(ctx, pgPutDoc, name, b); err != nil {
+			if _, err := tx.ExecContext(ctx, pgPutDoc, name, doc); err != nil {
 				return err
 			}
+			return own(ctx, tx, name)
 		}
-		for i := 0; i < len(lines); i += pgImportBatch {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO kavach_ledger (name, line) SELECT $1, t.line FROM unnest($2::bytea[]) WITH ORDINALITY AS t(line, n) ORDER BY t.n`,
-				name, lines[i:min(i+pgImportBatch, len(lines))]); err != nil {
-				return err
-			}
+		var err error
+		if size, err = importLines(ctx, tx, name, f); err != nil {
+			return err
 		}
 		return own(ctx, tx, name)
 	})
@@ -305,9 +332,58 @@ func (p *pgState) adoptLocked(name, path string, ledger bool) error {
 	if ledger {
 		p.sizes[name] += size
 	} else {
-		p.docs[name] = b
+		p.docs[name] = doc
 	}
 	logAdopted(path, name)
+	return nil
+}
+
+// importLines copies a ledger file without holding it in memory, and returns its size.
+func importLines(ctx context.Context, tx *sql.Tx, name string, r io.Reader) (int64, error) {
+	var size int64
+	var batch [][]byte
+	var held int
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO kavach_ledger (name, line) SELECT $1, t.line FROM unnest($2::bytea[]) WITH ORDINALITY AS t(line, n) ORDER BY t.n`, name, batch)
+		batch, held = batch[:0], 0
+		return err
+	}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 4096), stateMaxLine)
+	for sc.Scan() {
+		if len(sc.Bytes()) == 0 {
+			continue
+		}
+		l := bytes.Clone(sc.Bytes())
+		batch = append(batch, l)
+		size += int64(len(l) + 1)
+		if held += len(l); len(batch) >= pgImportBatch || held >= 8<<20 {
+			if err := flush(); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return 0, err
+	}
+	return size, flush()
+}
+
+// adoptExisting imports every listed file the database does not have yet, so that a failure stops the start instead
+// of leaving the server running without that state.
+func (p *pgState) adoptExisting() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, list := range stateDomains {
+		for _, f := range list {
+			if err := p.adoptLocked(f.suffix, p.base+f.suffix, f.ledger); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -376,7 +452,7 @@ func (p *pgState) eachLine(name, path string, fn func(seq int64, line []byte)) e
 	if !exists {
 		return &os.PathError{Op: "open", Path: path, Err: os.ErrNotExist}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), pgImportTime)
 	defer cancel()
 	rows, err := p.db.QueryContext(ctx, `SELECT seq, line FROM kavach_ledger WHERE name = $1 ORDER BY seq`, name)
 	if err != nil {
@@ -435,16 +511,8 @@ func (p *pgState) rewrite(name, path string, dryRun bool, drop func([]byte) bool
 func (p *pgState) rename(from, path, to string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	_, ledger := p.sizes[from]
-	if !p.known[from] {
-		_, err := os.Stat(path)
-		if err != nil {
-			return err
-		}
-		ledger = strings.Contains(from, ".jsonl")
-		if err := p.adoptLocked(from, path, ledger); err != nil {
-			return err
-		}
+	if !p.known[from] { // whatever exists has been imported by now
+		return &os.PathError{Op: "rename", Path: path, Err: os.ErrNotExist}
 	}
 	if err := p.flushLocked(); err != nil {
 		return err

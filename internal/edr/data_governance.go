@@ -82,7 +82,7 @@ func govRedactCount(s string) (string, map[string]int) {
 }
 
 func govRedactionEnabled(store *Store) bool {
-	b, err := os.ReadFile(store.path + govRedactionExt)
+	b, err := stateReadFile(store.path + govRedactionExt)
 	if err != nil {
 		return false
 	}
@@ -150,7 +150,7 @@ type govPolicy struct {
 
 func govLoadPolicy(store *Store) govPolicy {
 	p := govPolicy{Days: map[string]int{}}
-	if b, err := os.ReadFile(store.path + govRetentionExt); err == nil {
+	if b, err := stateReadFile(store.path + govRetentionExt); err == nil {
 		_ = json.Unmarshal(b, &p)
 	}
 	if p.Days == nil {
@@ -162,14 +162,7 @@ func govLoadPolicy(store *Store) govPolicy {
 func govAudit(store *Store, actor, action, detail string) {
 	govMu.Lock()
 	defer govMu.Unlock()
-	line, _ := json.Marshal(map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "actor": actor, "action": action, "detail": detail})
-	f, err := os.OpenFile(store.path+govAuditExt, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	_, _ = f.Write(append(line, '\n'))
-	_ = f.Sync()
+	_ = appendRecordQueued(store.path+govAuditExt, map[string]any{"time": time.Now().UTC().Format(time.RFC3339Nano), "actor": actor, "action": action, "detail": detail})
 }
 
 // ---------------- scanning ----------------
@@ -259,7 +252,7 @@ func govInventory(store *Store, registry *CredentialRegistry) []govStat {
 
 	var ws workspaceData
 	wsPath := store.path + ".workspace.json"
-	if b, err := os.ReadFile(wsPath); err == nil {
+	if b, err := stateReadFile(wsPath); err == nil {
 		_ = json.Unmarshal(b, &ws)
 	}
 	size := func(v any) int64 { b, _ := json.Marshal(v); return int64(len(b)) }
@@ -278,7 +271,7 @@ func govInventory(store *Store, registry *CredentialRegistry) []govStat {
 	out = append(out, notes, journal, searches)
 
 	alerts := govStat{Class: "alert_rules", Where: rel(store.path + ".alerts.json"), Note: "webhook destinations; not purged by retention"}
-	if b, err := os.ReadFile(store.path + ".alerts.json"); err == nil {
+	if b, err := stateReadFile(store.path + ".alerts.json"); err == nil {
 		var rs []json.RawMessage
 		if json.Unmarshal(b, &rs) == nil {
 			alerts.Records = len(rs)
@@ -520,7 +513,7 @@ func govSubject(store *Store, q string) map[string]any {
 		searchErr = "the findings store could not be read; the finding count is incomplete"
 	}
 	store.mu.Unlock()
-	if b, err := os.ReadFile(store.path + ".workspace.json"); err == nil {
+	if b, err := stateReadFile(store.path + ".workspace.json"); err == nil {
 		var ws workspaceData
 		if json.Unmarshal(b, &ws) == nil {
 			for _, n := range ws.Notes {

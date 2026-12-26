@@ -40,7 +40,7 @@ func NewActionLedger(path string, max int) *ActionLedger {
 	}
 	al := &ActionLedger{path: path, max: max}
 	if path != "" {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := stateReadFile(path); err == nil {
 			var list []SuggestedAction
 			if json.Unmarshal(b, &list) == nil {
 				al.actions = list
@@ -60,11 +60,7 @@ func (al *ActionLedger) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := al.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, al.path)
+	return stateWriteFile(al.path, b)
 }
 
 func (al *ActionLedger) Add(a SuggestedAction) error {

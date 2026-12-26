@@ -432,7 +432,7 @@ func (c *EvidenceCase) metadataOnly() *EvidenceCase {
 }
 
 func (m *evManager) load() {
-	b, err := os.ReadFile(m.path)
+	b, err := stateReadFile(m.path)
 	if err != nil || len(b) > 64<<20 {
 		return
 	}

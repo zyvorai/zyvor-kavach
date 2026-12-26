@@ -35,7 +35,7 @@ func loadContainment(path string) {
 	if path == "" {
 		return
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return
 	}
@@ -44,7 +44,7 @@ func loadContainment(path string) {
 	}
 	if err != nil {
 		log.Printf("containment ledger %s is unreadable (%v); moved aside, starting empty", path, err)
-		_ = os.Rename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405Z"))
+		_ = stateRename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405Z"))
 		containment = nil
 	}
 }
@@ -57,11 +57,7 @@ func saveContainmentLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := containPath + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, containPath)
+	return stateWriteFile(containPath, b)
 }
 
 // containActor names the caller from the credential. named is true when it identifies one person; a name the client

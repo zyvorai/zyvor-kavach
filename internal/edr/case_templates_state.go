@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -63,7 +62,7 @@ type ctState struct {
 
 func newCTState(path string) *ctState {
 	s := &ctState{path: path}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := stateReadFile(path); err == nil {
 		_ = json.Unmarshal(b, &s.d)
 	}
 	if s.d.Workflows == nil {
@@ -80,11 +79,7 @@ func (s *ctState) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 // journalLocked appends a hash-chained record (same scheme as the analyst journal).

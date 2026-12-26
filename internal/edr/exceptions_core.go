@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -108,7 +107,7 @@ func (s *exceptionService) load() {
 	if s.path == "" {
 		return
 	}
-	b, err := os.ReadFile(s.path)
+	b, err := stateReadFile(s.path)
 	if err != nil {
 		return
 	}
@@ -128,10 +127,7 @@ func (s *exceptionService) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, b, 0600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
+	_ = stateWriteFile(s.path, b)
 }
 
 func (s *exceptionService) flush() {

@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Analyst records and event ledgers in Postgres.** Incidents, cases, notes, exceptions, containment requests, evidence cases, feedback, hunt history, governance settings and the process, file, network and telemetry ledgers join `KAVACH_STORE=postgres`; existing files are imported at the next start, which can take a while for large ledgers.
 - **GuestKit HTML and PDF exports** are accepted by `POST /v1/guestkit/report` as offline VM inventory (they carry nothing to raise findings from).
 
 - **Identity state in Postgres.** With `KAVACH_STORE=postgres`, users, sessions, personal tokens, agent credentials and the action audit record are kept in the database too; existing files (and findings, into an empty table) are imported once. A second controller on the same database is now refused. Schema version 2, so back up before upgrading.

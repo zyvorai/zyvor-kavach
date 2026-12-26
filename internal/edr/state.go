@@ -21,9 +21,21 @@ import (
 
 const stateMaxLine = govMaxLine
 
-// stateDomains lists, by domain, the sidecar suffixes (after the -state path) that the database backend holds.
-var stateDomains = map[string][]string{
-	"identity": {".users.json", ".sessions.json", ".tokens.json", ".audit.jsonl", ".audit.jsonl.1"},
+// stateFile is a sidecar the database backend holds: a suffix after the -state path, and whether it is a ledger of
+// lines rather than one document.
+type stateFile struct {
+	suffix string
+	ledger bool
+}
+
+// stateDomains lists those files by domain.
+var stateDomains = map[string][]stateFile{
+	"identity": {{".users.json", false}, {".sessions.json", false}, {".tokens.json", false}, {".audit.jsonl", true}, {".audit.jsonl.1", true}},
+	"analyst": {{".incidents", true}, {".transitions", true}, {".cases.json", false}, {".casetemplates.json", false},
+		{".workspace.json", false}, {".exceptions.json", false}, {".containment.json", false}, {".evidence.json", false},
+		{".feedback.json", false}, {".actions.json", false}, {".hunts", false}, {".retention.json", false},
+		{".redaction.json", false}, {".governance.audit.jsonl", true}},
+	"events": {{".events", true}, {".events.telemetry", true}},
 }
 
 // credentialsState is the name of the agent credential registry, which has a path of its own (-credentials).
@@ -31,8 +43,8 @@ const credentialsState = "credentials"
 
 func stateManaged(suffix string) bool {
 	for _, list := range stateDomains {
-		for _, s := range list {
-			if s == suffix {
+		for _, f := range list {
+			if f.suffix == suffix {
 				return true
 			}
 		}
@@ -69,6 +81,24 @@ func stateWriteFile(path string, b []byte) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// stateWriteWhole is stateWriteFile for the callers that have always rewritten their file in place.
+func stateWriteWhole(path string, b []byte) error {
+	if p, name, ok := inDatabase(path); ok {
+		return p.write(name, path, b)
+	}
+	return os.WriteFile(path, b, 0o600)
+}
+
+// stateReadLedger returns a whole ledger.
+func stateReadLedger(path string) ([]byte, error) {
+	f, err := stateOpen(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
 }
 
 // stateRename moves a document or ledger, replacing the destination.

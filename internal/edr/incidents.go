@@ -33,7 +33,7 @@ type IncidentStore struct {
 
 func NewIncidentStore(s *Store) (*IncidentStore, error) {
 	x := &IncidentStore{store: s, path: s.path + ".incidents", entries: map[string]IncidentAction{}}
-	b, err := os.ReadFile(x.path)
+	b, err := stateReadLedger(x.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return x, nil
 	}
@@ -50,7 +50,7 @@ func NewIncidentStore(s *Store) (*IncidentStore, error) {
 			// Never abort startup on a corrupt ledger: move it aside for inspection and
 			// start empty.
 			bad := fmt.Sprintf("%s.corrupt-%d", x.path, time.Now().Unix())
-			if rerr := os.Rename(x.path, bad); rerr != nil {
+			if rerr := stateRename(x.path, bad); rerr != nil {
 				return nil, fmt.Errorf("corrupt incident ledger %s and it could not be moved aside: %w", x.path, rerr)
 			}
 			log.Printf("incidents: ledger %s is corrupt; moved aside to %s and starting empty", x.path, bad)
