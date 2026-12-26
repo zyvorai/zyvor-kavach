@@ -34,6 +34,8 @@ struct task_struct {
 	int exit_code;
 	struct task_struct *real_parent;
 	struct signal_struct *signal;
+	struct task_struct *group_leader;
+	__u64 start_time;
 	char comm[16];
 } __attribute__((preserve_access_index));
 
