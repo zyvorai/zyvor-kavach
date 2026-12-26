@@ -47,6 +47,8 @@ type expSBOM struct {
 	Spec       string         `json:"spec,omitempty"`
 	Updated    time.Time      `json:"updated"`
 	Components []ExpComponent `json:"components"`
+	// RunningKernel is `uname -r` of the host, when the uploader said.
+	RunningKernel string `json:"running_kernel,omitempty"`
 }
 
 // ExpRange is one affected interval. Empty Introduced means "from the start".
@@ -186,6 +188,12 @@ func ExpParseSBOM(b []byte) (*expSBOM, error) {
 		SPDXVersion string    `json:"spdxVersion"`
 		Components  []cdxComp `json:"components"`
 		Packages    []spdxPkg `json:"packages"`
+		Metadata    struct {
+			Properties []struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			} `json:"properties"`
+		} `json:"metadata"`
 	}
 	if err := json.Unmarshal(b, &probe); err != nil {
 		return nil, fmt.Errorf("invalid JSON: %w", err)
@@ -201,6 +209,11 @@ func ExpParseSBOM(b []byte) (*expSBOM, error) {
 		c.Name, c.Version, c.PURL, c.Type = expClip(c.Name, 256), expClip(c.Version, 128), expClip(c.PURL, 512), expClip(c.Type, 64)
 		out.Components = append(out.Components, c)
 		return nil
+	}
+	for _, p := range probe.Metadata.Properties {
+		if p.Name == "kavach:running_kernel" {
+			out.RunningKernel = expClip(p.Value, 128)
+		}
 	}
 	switch {
 	case strings.EqualFold(probe.BomFormat, "CycloneDX"):
@@ -734,6 +747,9 @@ func (s *expSvc) inventory() ([]map[string]any, []VMFinding) {
 				ver = pver
 			}
 			row := map[string]any{"host": h, "component": name, "version": ver, "source": "sbom-upload", "purl": c.PURL}
+			if sb.RunningKernel != "" {
+				row["running_kernel"] = sb.RunningKernel
+			}
 			switch typ {
 			case "", "generic":
 			case "deb":
@@ -865,6 +881,9 @@ func RegisterExposure(mux *http.ServeMux, token string, store *Store) {
 			return
 		}
 		sb.Updated = time.Now().UTC()
+		if k := r.URL.Query().Get("running_kernel"); k != "" {
+			sb.RunningKernel = expClip(k, 128)
+		}
 		s.mu.Lock()
 		if _, exists := s.st.SBOMs[host]; !exists && len(s.st.SBOMs) >= expMaxHosts {
 			s.mu.Unlock()

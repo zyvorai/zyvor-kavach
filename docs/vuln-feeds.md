@@ -71,6 +71,14 @@ The console's Vulnerabilities page shows each source with the time its data was 
 - `POST /v1/vulns/feeds/refresh` (auth): refresh now; 409 if feeds are disabled.
 - `/v1/vulns/{advisories,findings,exposure,top}` include `source_status` and `feed_errors`.
 
+## Grouping, the default view and export
+
+- `GET /v1/vulns/findings?host=&view=all|actionable&limit=&offset=` returns one row per host, source package and CVE, with `binaries` and `versions`, sorted by known exploited, then EPSS, then CVSS. `limit` is 1 to 1000 (default 100); follow `next_offset`. `summary` counts what `view=actionable` leaves out.
+- `view` defaults to `all`. The console asks for `actionable`: known exploited, or a fix is available and the row is not limited to a kernel that is not running.
+- `kernel_status` is `running`, `not_running` or `unknown`. The agent reports the running kernel on its kernel packages. For an uploaded SBOM, add `?running_kernel=$(uname -r)` to the upload, or a CycloneDX `metadata.properties` entry named `kavach:running_kernel`. If it is unknown, rows are grouped and none are left out of the default view for that reason.
+- `GET /v1/vulns/findings/export?format=json|csv` returns every matched binary and CVE, ungrouped and unpaged.
+- The exposure score leaves out rows that concern only a kernel that is not running, unless they are known exploited.
+
 ## Worked examples
 
 ```sh
@@ -87,7 +95,7 @@ With no feed enabled, status reports `source: "embedded-sample"` and a note sayi
 
 ## Details and limits
 
-- Exposure score per host (`vmExposure`): `min(100, int(8 x highest CVSS) + 2 x findings)`, plus 20 when any finding is KEV-listed. Advisory summaries are cut at 200 characters.
+- Exposure score per host (`vmExposure`): `min(100, int(8 x highest CVSS) + 2 x grouped findings)`, plus 20 when any finding is KEV-listed. Advisory summaries are cut at 200 characters.
 - Refresh budgets: 10 min per background run, 5 min for a manual refresh.
 - Offline sources for air-gapped installs keep working with every network feed off. The advisory file matches OS packages by name and a plain version comparison, without release or source package awareness.
 - Cache: `<store path>.vulncache.json` (KEV map with date added, OSV per-package results, OSV advisory records), written atomically with mode 0600.

@@ -3595,22 +3595,24 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </div>
       <div class="table-wrap">
         <h3 style="margin:0 0 12px;font-size:17px">Exposure by host</h3>
-        <table><thead><tr><th>Host</th><th>Exposure score</th><th>Vulnerabilities</th></tr></thead><tbody id="vm-exp-rows"></tbody></table>
+        <table><thead><tr><th>Host</th><th>Exposure score</th><th>Vulnerabilities</th><th>Fix available or exploited</th></tr></thead><tbody id="vm-exp-rows"></tbody></table>
       </div>
       <div class="table-wrap">
         <h3 style="margin:0 0 12px;font-size:17px">Top vulnerable packages</h3>
         <table><thead><tr><th>Package</th><th>Affected hosts</th><th>Max CVSS</th><th>CVEs</th><th>Guidance</th></tr></thead><tbody id="vm-top-rows"></tbody></table>
       </div>
       <div class="table-wrap">
-        <h3 style="margin:0 0 12px;font-size:17px">Findings <small class="hint" id="vm-find-count"></small></h3>
-        <table><thead><tr><th>Host</th><th>Package</th><th>Version</th><th>CVE</th><th>CVSS</th><th>Known exploited</th><th>Fixed in</th><th>Summary</th></tr></thead><tbody id="vm-find-rows"></tbody></table>
+        <h3 style="margin:0 0 12px;font-size:17px">Findings</h3>
+        <p class="hint" id="vm-find-count" role="status"></p>
+        <div class="field px-actions"><button type="button" id="vm-find-view" class="secondary">Show everything</button><button type="button" id="vm-find-prev" class="secondary">Previous</button><button type="button" id="vm-find-next" class="secondary">Next</button><span class="hint" id="vm-find-page"></span><button type="button" id="vm-find-csv" class="secondary">Export all (CSV)</button><button type="button" id="vm-find-json" class="secondary">Export all (JSON)</button></div>
+        <table><thead><tr><th>Host</th><th>Package</th><th>Version</th><th>CVE</th><th>CVSS</th><th>Exploitation</th><th>Fixed in</th><th>Summary</th></tr></thead><tbody id="vm-find-rows"></tbody></table>
       </div>
       <div class="table-wrap">
         <h3 style="margin:0 0 12px;font-size:17px">Advisories</h3>
         <table><thead><tr><th>CVE</th><th>Package</th><th>Fixed in</th><th>CVSS</th><th>Summary</th></tr></thead><tbody id="vm-adv-rows"></tbody></table>
       </div>
       <div class="table-wrap">
-        <h3 style="margin:0 0 12px;font-size:17px">Software inventory</h3>
+        <h3 style="margin:0 0 12px;font-size:17px">Software inventory <small class="hint" id="vm-sw-count"></small></h3>
         <table><thead><tr><th>Host</th><th>Component</th><th>Version</th></tr></thead><tbody id="vm-sw-rows"></tbody></table>
       </div>
     </section>
@@ -12044,27 +12046,76 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 
   /* vulnerabilities and sbom */
   function vmHost() { return $('vm-host').value.trim(); }
+  const VM_PAGE = 100;
+  let vmView = 'actionable', vmOffset = 0;
+  function vmFindPath() {
+    const h = vmHost();
+    return '/v1/vulns/findings?view=' + vmView + '&limit=' + VM_PAGE + '&offset=' + vmOffset + (h ? '&host=' + encodeURIComponent(h) : '');
+  }
+  function vmPackageCell(x) {
+    const bins = x.binaries || [];
+    const box = el('div', x.package);
+    if (bins.length > 1) {
+      const d = document.createElement('details');
+      d.appendChild(el('summary', bins.length + ' binaries'));
+      d.appendChild(el('span', bins.join(', '), 'hint'));
+      box.appendChild(d);
+    }
+    const note = { running: 'running kernel', not_running: 'not the running kernel', unknown: 'running kernel unknown' }[x.kernel_status];
+    if (note) box.appendChild(el('div', note, 'hint'));
+    return box;
+  }
+  function vmShowFindings(v) {
+    const s = v.summary || {}, list = v.findings || [];
+    const parts = [s.total + ' findings (from ' + s.matched_rows + ' package matches), ' + s.known_exploited + ' known exploited.'];
+    if (v.view === 'actionable') parts.push('Showing fix available or known exploited: ' + s.actionable + '. Filtered out: ' + s.filtered_out + ' (' + s.filtered_no_fix + ' with no fix yet, ' + s.filtered_kernel_not_running + ' only in a kernel that is not running).');
+    else parts.push('Showing everything.');
+    if (s.hosts_running_kernel_unknown) parts.push('Running kernel not reported by ' + s.hosts_running_kernel_unknown + ' host(s): their kernel findings count all installed kernels.');
+    $('vm-find-count').textContent = s.total ? parts.join(' ') : '';
+    $('vm-find-view').textContent = v.view === 'actionable' ? 'Show everything' : 'Show fix available or known exploited';
+    $('vm-find-page').textContent = v.count ? (v.offset + 1) + '-' + (v.offset + list.length) + ' of ' + v.count : '';
+    $('vm-find-prev').disabled = v.offset <= 0;
+    $('vm-find-next').disabled = v.next_offset === undefined;
+    pxFill('vm-find-rows', 8, list, 'No findings', s.total ? 'Nothing has a fix or is known exploited. Show everything to see the rest.' : 'No vulnerable packages detected.', (tb, x) =>
+      tableRow(tb, [x.host, vmPackageCell(x), rxJoin(x.versions), x.cve, x.cvss, [x.known_exploited ? 'Yes (CISA KEV)' : '', x.epss !== undefined ? 'EPSS ' + (x.epss * 100).toFixed(1) + '%' : ''].filter(Boolean).join(', ') || '-', x.fixed_in || '-', x.summary]));
+  }
+  async function vmLoadFindings() {
+    try { vmShowFindings(await pgApi(vmFindPath())); } catch (e) { pxFail('vm-find-rows', 8, 'findings', e); }
+  }
+  async function vmExport(format) {
+    const h = vmHost();
+    try {
+      const t = await rxText('/v1/vulns/findings/export?format=' + format + (h ? '&host=' + encodeURIComponent(h) : ''));
+      rxSave('kavach-vulnerabilities.' + format, t, format === 'csv' ? 'text/csv' : 'application/json');
+      setMsg('vm-msg', 'All findings downloaded.', false);
+    } catch (e) { setMsg('vm-msg', 'Export failed: ' + e.message, true); }
+  }
+  $('vm-find-view').addEventListener('click', () => { vmView = vmView === 'actionable' ? 'all' : 'actionable'; vmOffset = 0; vmLoadFindings(); });
+  $('vm-find-prev').addEventListener('click', () => { vmOffset = Math.max(0, vmOffset - VM_PAGE); vmLoadFindings(); });
+  $('vm-find-next').addEventListener('click', () => { vmOffset += VM_PAGE; vmLoadFindings(); });
+  $('vm-find-csv').addEventListener('click', () => vmExport('csv'));
+  $('vm-find-json').addEventListener('click', () => vmExport('json'));
   async function loadVulns() {
     setMsg('vm-msg', '', false);
     loadVulnFeeds();
     const h = vmHost(), q = h ? '?host=' + encodeURIComponent(h) : '';
-    const [ex, top, fi, ad, sw] = await Promise.allSettled([pgApi('/v1/vulns/exposure'), pgApi('/v1/vulns/top' + q), pgApi('/v1/vulns/findings' + q), pgApi('/v1/vulns/advisories'), pgApi('/v1/vulns/software' + q)]);
+    vmOffset = 0;
+    const [ex, top, fi, ad, sw] = await Promise.allSettled([pgApi('/v1/vulns/exposure'), pgApi('/v1/vulns/top' + q), pgApi(vmFindPath()), pgApi('/v1/vulns/advisories'), pgApi('/v1/vulns/software' + q)]);
     if (ex.status === 'fulfilled' && ex.value) {
       $('vm-source').textContent = 'Advisory source: ' + ex.value.advisory_source + '. Remediation is advice only.';
-      pxFill('vm-exp-rows', 3, (ex.value.hosts || []).filter((x) => !h || x.host === h), 'No hosts', 'No software inventory has been collected.', (tb, x) => tableRow(tb, [x.host, x.exposure_score, x.vulnerabilities]));
-    } else pxFail('vm-exp-rows', 3, 'exposure', ex.reason);
-    if (top.status === 'fulfilled' && top.value) pxFill('vm-top-rows', 5, top.value.top, 'Nothing vulnerable', 'No installed package matches an advisory.', (tb, x) => tableRow(tb, [x.package, x.affected_hosts, x.max_cvss, x.cves.length > 8 ? rxJoin(x.cves.slice(0, 8)) + ' and ' + (x.cves.length - 8) + ' more' : rxJoin(x.cves), x.remediation_guidance]));
+      pxFill('vm-exp-rows', 4, (ex.value.hosts || []).filter((x) => !h || x.host === h), 'No hosts', 'No software inventory has been collected.', (tb, x) => tableRow(tb, [x.host, x.exposure_score, x.vulnerabilities, x.actionable]));
+    } else pxFail('vm-exp-rows', 4, 'exposure', ex.reason);
+    if (top.status === 'fulfilled' && top.value) pxFill('vm-top-rows', 5, (top.value.top || []).slice(0, 50), 'Nothing vulnerable', 'No installed package matches an advisory.', (tb, x) => tableRow(tb, [x.package, x.affected_hosts, x.max_cvss, x.cve_count > 8 ? rxJoin(x.cves.slice(0, 8)) + ' and ' + (x.cve_count - 8) + ' more' : rxJoin(x.cves), x.remediation_guidance]));
     else pxFail('vm-top-rows', 5, 'top packages', top.reason);
-    if (fi.status === 'fulfilled' && fi.value) {
-      // Real feeds return thousands of rows: show known-exploited first and cap what is drawn.
-      const all = (fi.value.findings || []).slice().sort((a, b) => (b.known_exploited ? 1 : 0) - (a.known_exploited ? 1 : 0) || b.cvss - a.cvss);
-      const kev = all.filter((x) => x.known_exploited).length;
-      $('vm-find-count').textContent = all.length ? all.length + ' total, ' + kev + ' known exploited' + (all.length > 500 ? '; showing the first 500, filter by host or use the API for the rest' : '') : '';
-      pxFill('vm-find-rows', 8, all.slice(0, 500), 'No findings', 'No vulnerable packages detected.', (tb, x) => tableRow(tb, [x.host, x.package, x.version, x.cve, x.cvss, x.known_exploited ? 'Yes (CISA KEV)' : '-', x.fixed_in || '-', x.summary]));
-    } else pxFail('vm-find-rows', 8, 'findings', fi.reason);
+    if (fi.status === 'fulfilled' && fi.value) vmShowFindings(fi.value);
+    else pxFail('vm-find-rows', 8, 'findings', fi.reason);
     if (ad.status === 'fulfilled' && ad.value) pxFill('vm-adv-rows', 5, ad.value.advisories, 'No advisories', ad.value.source === 'osv' ? 'OSV is queried per installed package; its matches are listed under Findings.' : 'The advisory dataset is empty.', (tb, x) => tableRow(tb, [x.cve, x.package, x.fixed_in, x.cvss, x.summary]));
     else pxFail('vm-adv-rows', 5, 'advisories', ad.reason);
-    if (sw.status === 'fulfilled' && sw.value) pxFill('vm-sw-rows', 3, sw.value.software, 'No software', 'No SBOM inventory rows have been reported.', (tb, x) => tableRow(tb, [x.host, x.component, x.version]));
+    if (sw.status === 'fulfilled' && sw.value) {
+      const list = sw.value.software || [];
+      $('vm-sw-count').textContent = list.length > 200 ? list.length + ' packages; showing 200. Download the SBOM for all of them.' : '';
+      pxFill('vm-sw-rows', 3, list.slice(0, 200), 'No software', 'No SBOM inventory rows have been reported.', (tb, x) => tableRow(tb, [x.host, x.component, x.version]));
+    }
     else pxFail('vm-sw-rows', 3, 'software', sw.reason);
   }
   async function loadVulnFeeds() {

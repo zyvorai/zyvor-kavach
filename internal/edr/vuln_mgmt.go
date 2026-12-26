@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -240,12 +241,15 @@ func vmHosts() []string {
 	return hs
 }
 
+const vmTopCVEs = 20
+
 type vmTop struct {
-	Package string   `json:"package"`
-	Hosts   int      `json:"affected_hosts"`
-	CVEs    []string `json:"cves"`
-	MaxCVSS float64  `json:"max_cvss"`
-	Fix     string   `json:"remediation_guidance"`
+	Package  string   `json:"package"`
+	Hosts    int      `json:"affected_hosts"`
+	CVEs     []string `json:"cves"`
+	MaxCVSS  float64  `json:"max_cvss"`
+	CVECount int      `json:"cve_count"`
+	Fix      string   `json:"remediation_guidance"`
 }
 
 // RegisterVulnMgmt registers /v1/vulns/* and /v1/sbom/{host}.
@@ -270,17 +274,29 @@ func RegisterVulnMgmt(mux *http.ServeMux, token string) {
 		}
 		return map[string]any{"source": src, "source_status": st, "feed_errors": st["feed_errors"], "note": "sample dataset unless KAVACH_CVE_FILE or KAVACH_VULN_FEED is set", "count": len(a), "advisories": a}
 	})
-	get("/v1/vulns/findings", func(r *http.Request) any {
-		f, st := vmFindings(vmPackages(r.URL.Query().Get("host")))
-		return map[string]any{"advisory_source": st["advisory_source"], "source_status": st, "feed_errors": st["feed_errors"], "count": len(f), "findings": f}
-	})
+	registerVulnFindingRoutes(mux, token)
 	get("/v1/vulns/exposure", func(r *http.Request) any {
 		rows := []map[string]any{}
 		var st map[string]any
 		for _, h := range vmHosts() {
 			var f []VMFinding
-			f, st = vmFindings(vmPackages(h))
-			rows = append(rows, map[string]any{"host": h, "exposure_score": vmExposure(f), "vulnerabilities": len(f), "known_exploited": vmAnyKEV(f)})
+			pkgs := vmPackages(h)
+			f, st = vmFindings(pkgs)
+			groups := vmGroup(f, pkgs)
+			// A kernel that is installed but not running does not drive the score unless it is known exploited.
+			live, actionable, idle := []VMFinding{}, 0, 0
+			for _, g := range groups {
+				if g.actionable() {
+					actionable++
+				}
+				if g.KernelStatus == vmKernelNotRunning && !g.KnownExploited {
+					idle++
+					continue
+				}
+				live = append(live, g.VMFinding)
+			}
+			rows = append(rows, map[string]any{"host": h, "exposure_score": vmExposure(live), "vulnerabilities": len(groups), "actionable": actionable,
+				"not_running_kernel": idle, "known_exploited": vmAnyKEV(f)})
 		}
 		sort.Slice(rows, func(i, j int) bool { return rows[i]["exposure_score"].(int) > rows[j]["exposure_score"].(int) })
 		if st == nil {
@@ -289,18 +305,21 @@ func RegisterVulnMgmt(mux *http.ServeMux, token string) {
 		return map[string]any{"advisory_source": st["advisory_source"], "source_status": st, "feed_errors": st["feed_errors"], "hosts": rows}
 	})
 	get("/v1/vulns/top", func(r *http.Request) any {
-		allF, st := vmFindings(vmPackages(""))
+		pkgs := vmPackages("")
+		allF, st := vmFindings(pkgs)
 		hosts := map[string]map[string]bool{}
 		m := map[string]*vmTop{}
-		for _, f := range allF {
-			g := m[f.Package]
+		for _, f := range vmGroup(allF, pkgs) {
+			g := m[f.SourcePackage]
 			if g == nil {
-				g = &vmTop{Package: f.Package, Fix: f.Guidance}
-				m[f.Package] = g
-				hosts[f.Package] = map[string]bool{}
+				g = &vmTop{Package: f.SourcePackage, Fix: f.Guidance}
+				m[f.SourcePackage] = g
+				hosts[f.SourcePackage] = map[string]bool{}
 			}
-			hosts[f.Package][f.Host] = true
-			g.CVEs = append(g.CVEs, f.CVE)
+			hosts[f.SourcePackage][f.Host] = true
+			if !slices.Contains(g.CVEs, f.CVE) {
+				g.CVEs = append(g.CVEs, f.CVE)
+			}
 			if f.CVSS > g.MaxCVSS {
 				g.MaxCVSS = f.CVSS
 			}
@@ -308,13 +327,18 @@ func RegisterVulnMgmt(mux *http.ServeMux, token string) {
 		out := []*vmTop{}
 		for k, g := range m {
 			g.Hosts = len(hosts[k])
+			g.CVECount = len(g.CVEs)
+			g.CVEs = g.CVEs[:min(len(g.CVEs), vmTopCVEs)] // the export has all of them
 			out = append(out, g)
 		}
 		sort.Slice(out, func(i, j int) bool {
 			if out[i].Hosts != out[j].Hosts {
 				return out[i].Hosts > out[j].Hosts
 			}
-			return out[i].MaxCVSS > out[j].MaxCVSS
+			if out[i].MaxCVSS != out[j].MaxCVSS {
+				return out[i].MaxCVSS > out[j].MaxCVSS
+			}
+			return out[i].Package < out[j].Package
 		})
 		return map[string]any{"advisory_source": st["advisory_source"], "source_status": st, "feed_errors": st["feed_errors"], "top": out}
 	})
