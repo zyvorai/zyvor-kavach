@@ -84,6 +84,10 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.nodeName
+        {{- if .Values.agent.selfEnroll }}
+        - name: KAVACH_SELF_ENROLL
+          value: "1"
+        {{- end }}
         volumeMounts:
         - name: outbox
           mountPath: {{ .Values.agent.queuePath | quote }}

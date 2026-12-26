@@ -156,6 +156,9 @@ func SendHeartbeat(ctx context.Context, endpoint, token, host, sensor string, qu
 	}
 	defer resp.Body.Close()
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode == http.StatusUnauthorized {
+		return errHeartbeatUnauthorized
+	}
 	if resp.StatusCode != 204 {
 		return fmt.Errorf("heartbeat returned %d", resp.StatusCode)
 	}
@@ -229,9 +232,10 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 	// not a host credential), which leaves the fleet view showing no online
 	// agent. Say so, once per change.
 	var lastBeat string
+	heartbeats := newHeartbeater(endpoint, token, scanner.Host, q.Dir, client)
 	beat := func(count int) {
 		msg := ""
-		if err := SendHeartbeat(ctx, endpoint, token, scanner.Host, string(ProbeSensor()), count, client); err != nil && ctx.Err() == nil {
+		if err := heartbeats.send(ctx, string(ProbeSensor()), count); err != nil && ctx.Err() == nil {
 			msg = err.Error()
 		}
 		if msg != "" && msg != lastBeat {
