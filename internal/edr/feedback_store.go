@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"os"
 	"sync"
 	"time"
 )
@@ -64,7 +63,7 @@ type feedbackSvc struct {
 
 func newFeedbackSvc(store *Store) *feedbackSvc {
 	s := &feedbackSvc{path: store.path + ".feedback.json"}
-	if b, err := os.ReadFile(s.path); err == nil {
+	if b, err := stateReadFile(s.path); err == nil {
 		_ = json.Unmarshal(b, &s.data)
 	}
 	return s
@@ -75,11 +74,7 @@ func (s *feedbackSvc) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 // appendLocked chains and stores a new entry; on a save failure the in-memory

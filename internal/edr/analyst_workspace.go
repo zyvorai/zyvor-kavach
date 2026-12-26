@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -95,7 +94,7 @@ func cleanText(s string, multiline bool) string {
 
 func NewWorkspace(store *Store) *Workspace {
 	w := &Workspace{path: store.path + ".workspace.json"}
-	if b, err := os.ReadFile(w.path); err == nil {
+	if b, err := stateReadFile(w.path); err == nil {
 		_ = json.Unmarshal(b, &w.data)
 	}
 	return w
@@ -106,11 +105,7 @@ func (w *Workspace) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := w.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, w.path)
+	return stateWriteFile(w.path, b)
 }
 
 func (w *Workspace) appendJournalLocked(actor, action, target string) {

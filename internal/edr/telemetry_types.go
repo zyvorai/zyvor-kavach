@@ -1,8 +1,8 @@
 package edr
 
 import (
-	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -266,30 +266,34 @@ func NewTelemetryStore(path string, max int) (*TelemetryStore, error) {
 	if path == "" {
 		return s, nil
 	}
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return s, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 4096), 1<<20)
-	line := 0
-	for sc.Scan() {
+	line, bad := 0, 0
+	err := stateEachLine(path, func(l []byte) {
 		line++
 		var rec struct {
 			Type string `json:"type"`
 			TelemetryEvent
 		}
-		if json.Unmarshal(sc.Bytes(), &rec) != nil || telemetryCounters[rec.Type] == nil {
-			return nil, fmt.Errorf("corrupt telemetry ledger %s at line %d", path, line)
+		if bad != 0 || json.Unmarshal(l, &rec) != nil || telemetryCounters[rec.Type] == nil {
+			if bad == 0 {
+				bad = line
+			}
+			return
 		}
 		s.addLocked(rec.Type, rec.TelemetryEvent)
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
 	}
-	return s, sc.Err()
+	if err != nil {
+		return nil, err
+	}
+	if bad != 0 {
+		return nil, fmt.Errorf("%w %s at line %d", errCorruptTelemetry, path, bad)
+	}
+	return s, nil
 }
+
+var errCorruptTelemetry = errors.New("corrupt telemetry ledger")
 
 func (s *TelemetryStore) addLocked(typ string, e TelemetryEvent) {
 	r := append(s.ring[typ], e)
@@ -465,11 +469,16 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 		path = store.eventPath + ".telemetry"
 	}
 	ts, err := NewTelemetryStore(path, telemetryRingMax)
+	if _, _, db := inDatabase(path); db && err != nil && !errors.Is(err, errCorruptTelemetry) {
+		// The database could not be read: leave the ledger alone and keep appending to it.
+		log.Printf("telemetry: history not loaded: %v", err)
+		ts, err = &TelemetryStore{max: telemetryRingMax, ring: map[string][]TelemetryEvent{}, path: path}, nil
+	}
 	if err != nil {
 		// Never silent: say what is wrong and what we did about it. The corrupt file is moved
 		// aside (not deleted) so it can be inspected, and persistence restarts on a fresh file.
 		bad := path + ".corrupt-" + time.Now().UTC().Format("20060102T150405Z")
-		if rerr := os.Rename(path, bad); rerr == nil {
+		if rerr := stateRename(path, bad); rerr == nil {
 			log.Printf("telemetry: persisted ledger unreadable (%v); moved aside to %s and starting empty with persistence on %s", err, bad, path)
 			ts, err = NewTelemetryStore(path, telemetryRingMax)
 		} else {

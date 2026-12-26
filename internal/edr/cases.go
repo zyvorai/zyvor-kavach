@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -162,11 +161,7 @@ func (m *caseManager) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := m.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, m.path)
+	return stateWriteFile(m.path, b)
 }
 
 // journal records the change in the analyst workspace's hash-chained journal.
@@ -284,7 +279,7 @@ func cleanTags(in []string) []string {
 // GET /v1/incidents is the legacy per-finding workflow list.
 func RegisterCaseManagement(mux *http.ServeMux, token string, store *Store, ws *Workspace) {
 	m := &caseManager{path: store.path + ".cases.json", ws: ws}
-	if b, err := os.ReadFile(m.path); err == nil {
+	if b, err := stateReadFile(m.path); err == nil {
 		_ = json.Unmarshal(b, &m.cases)
 	}
 

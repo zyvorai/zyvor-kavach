@@ -53,7 +53,7 @@ func loadSOCLog(path string) {
 	socLog.mu.Lock()
 	defer socLog.mu.Unlock()
 	socLog.path = path
-	f, err := os.Open(path)
+	f, err := stateOpen(path)
 	if err != nil {
 		return
 	}
@@ -79,7 +79,7 @@ func allTransitions(store *Store) map[string][]Transition {
 		out[t.FindingID] = append(out[t.FindingID], t)
 	}
 	socLog.mu.Unlock()
-	if f, err := os.Open(store.path + ".incidents"); err == nil {
+	if f, err := stateOpen(store.path + ".incidents"); err == nil {
 		sc := bufio.NewScanner(f)
 		for sc.Scan() {
 			var a IncidentAction

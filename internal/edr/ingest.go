@@ -1,10 +1,10 @@
 package edr
 
 import (
-	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -117,20 +117,12 @@ func appendRecord(path string, value any) error {
 	return f.Sync()
 }
 func (s *Store) loadEvents() error {
-	f, err := os.Open(s.eventPath)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 4096), 1024*1024)
-	for sc.Scan() {
+	corrupt := false
+	err := stateEachLine(s.eventPath, func(line []byte) {
 		var v ledgerEntry
-		if json.Unmarshal(sc.Bytes(), &v) != nil {
-			return fmt.Errorf("corrupt event ledger")
+		if corrupt || json.Unmarshal(line, &v) != nil {
+			corrupt = true
+			return
 		}
 		if v.Process != nil {
 			e := *v.Process
@@ -147,9 +139,22 @@ func (s *Store) loadEvents() error {
 			s.seen["n:"+networkID(n)] = struct{}{}
 			s.networkEvents = append(s.networkEvents, n)
 		}
+		// Trim as we go, so a long ledger is not held in memory whole.
+		if len(s.recentEvents)+len(s.fileEvents)+len(s.networkEvents) > 4*s.max+3000 {
+			s.trimRecent()
+		}
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if corrupt {
+		return fmt.Errorf("corrupt event ledger")
 	}
 	s.trimRecent()
-	return sc.Err()
+	return nil
 }
 func (s *Store) trimRecent() {
 	if len(s.recentEvents) > s.max {

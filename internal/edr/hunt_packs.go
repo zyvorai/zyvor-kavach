@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -188,7 +187,7 @@ func (h *huntState) load() {
 	if h.path == "" {
 		return
 	}
-	b, err := os.ReadFile(h.path)
+	b, err := stateReadFile(h.path)
 	if err != nil {
 		return
 	}
@@ -203,7 +202,7 @@ func (h *huntState) saveLocked() {
 		return
 	}
 	b, _ := json.Marshal(huntDisk{h.schedules, h.history, h.seq})
-	_ = os.WriteFile(h.path, b, 0600)
+	_ = stateWriteWhole(h.path, b)
 }
 
 func (h *huntState) record(r HuntResult) {

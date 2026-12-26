@@ -247,3 +247,81 @@ func TestStateIdentityThroughStores(t *testing.T) {
 	open(false)
 	open(true)
 }
+
+// What analysts write and what agents send survives a lost data volume, driven through the API.
+func TestStateAnalystAndEventsThroughAPI(t *testing.T) {
+	dsn, db := testPostgresDSN(t)
+	dir := t.TempDir()
+	base := filepath.Join(dir, "findings.jsonl")
+	t.Setenv("KAVACH_STORE", "postgres")
+	t.Setenv("KAVACH_POSTGRES_DSN", dsn)
+	const token = "test-admin-token-123456"
+	now := time.Now().UTC().Format(time.RFC3339)
+
+	start := func() (func(method, path, body string) string, func()) {
+		t.Helper()
+		store, err := OpenStore(base, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := activeState.Load()
+		if err := store.Append(Finding{ID: "f-1", Host: "web1", Rule: "r", Severity: "low", Time: time.Now().UTC()}); err != nil {
+			t.Fatal(err)
+		}
+		h := API(token, store)
+		call := func(method, path, body string) string {
+			t.Helper()
+			req := httptest.NewRequest(method, path, strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+token)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code >= 300 {
+				t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
+			}
+			return rec.Body.String()
+		}
+		return call, func() { stopState(p); _ = store.db().Close() }
+	}
+
+	call, stop := start()
+	call("POST", "/v1/events", `{"id":"e1","host":"web1","pid":5,"time":"`+now+`","command":"cat /etc/hostname","executable":"/bin/cat"}`)
+	call("POST", "/v1/events/dns", `{"host":"web1","time":"`+now+`","query":"state-test.example"}`)
+	call("POST", "/v1/incidents/transition", `{"finding_id":"f-1","status":"investigating","note":"state-test-note","actor":"a"}`)
+	call("POST", "/v1/notes", `{"finding_id":"f-1","text":"state-test-workspace"}`)
+	call("POST", "/v1/cases", `{"title":"state-test-case","severity":"low"}`)
+	stop()
+
+	// The data volume is lost.
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		for _, list := range stateDomains {
+			for _, f := range list {
+				if e.Name() == "findings.jsonl"+f.suffix {
+					t.Errorf("%s was written to disk", e.Name())
+				}
+			}
+		}
+		_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+	}
+
+	call, stop = start()
+	defer stop()
+	for path, want := range map[string]string{
+		"/v1/xdr/storyline?host=web1": "cat /etc/hostname",
+		"/v1/events/dns":              "state-test.example",
+		"/v1/cases":                   "state-test-case",
+		"/v1/notes?finding_id=f-1":    "state-test-workspace",
+	} {
+		if got := call("GET", path, ""); !strings.Contains(got, want) {
+			t.Errorf("%s does not have %q: %.300s", path, want, got)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM kavach_ledger WHERE name = '.incidents' AND position('state-test-note'::bytea in line) > 0`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("incident ledger rows %d %v", n, err)
+	}
+}

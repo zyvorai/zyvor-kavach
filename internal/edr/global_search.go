@@ -6,7 +6,6 @@ package edr
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -271,11 +270,10 @@ func RunGlobalSearch(store *Store, ws *Workspace, q string, want map[string]bool
 }
 
 func readCasesForSearch(path string) []IncCase {
-	fi, err := os.Stat(path)
-	if err != nil || fi.Size() > searchMaxCaseBytes {
+	if size, ok := stateSize(path); !ok || size > searchMaxCaseBytes {
 		return nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		return nil
 	}

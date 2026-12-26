@@ -29,8 +29,13 @@ The data volume is still needed: keep the PVC and `replicaCount: 1`.
 |---|---|
 | findings | findings |
 | identity | console users, sessions, personal API tokens, agent enrolment credentials, the action audit record |
+| analyst | incident ledger and detection timings, cases and case templates, notes, journal and saved searches, exceptions, containment requests, evidence cases, feedback, suggested actions, hunt schedules and history, retention and redaction settings, the governance audit |
+| events | process, file, network and telemetry event ledgers (so replay de-duplication survives too) |
 
 Everything else is still a file.
+
+The event ledgers grow with ingestion, as the files did: set retention (`/v1/governance/retention`). Each event is one
+database round trip, one at a time, so database latency bounds the ingest rate; this has not been load tested.
 
 ## What happens
 
@@ -61,11 +66,10 @@ database, or with large imports.
 
 Until all of this is done, run one replica.
 
-- **State still in files** (see [persistence-files.md](persistence-files.md)): the process, network, file and telemetry
-  event ledgers (and so replay de-duplication and process/network correlation), the incident ledger, cases, notes and
-  the analyst journal, exceptions, custom content and versions, content snapshots, rule health and tuning, alert
-  rules, scheduled detections and reports, intel feeds and indicators, exposure (SBOMs, advisories) and vulnerability
-  caches, evidence cases, deception canaries and tripwires, posture and compliance trends, and the other sidecars.
+- **State still in files** (see [persistence-files.md](persistence-files.md)): custom content and versions, content
+  snapshots, rule health and tuning, alert rules, scheduled detections and reports, intel feeds and indicators,
+  exposure (SBOMs, advisories) and vulnerability caches, deception canaries and tripwires, posture and compliance
+  trends, and the other sidecars.
 - **In-memory state** that replicas would not share: rate limits, sign-in lockouts, live stream subscribers, and the
   lists that are not persisted at all.
 - **Background jobs** (scheduled detections and reports, digests, feed refresh, pollers) have no leader election. The
