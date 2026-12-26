@@ -6,6 +6,8 @@ Kavach is observation-only. This feature reports which assets carry software tha
 
 ## Ingesting SBOMs
 
+An SBOM posted here is also inventory for the Vulnerabilities page and `/v1/vulns/*`: its components are listed there, operating-system packages (deb, rpm, apk, generic or no purl) are matched by name like agent inventory, and every component is matched by purl against the exposure advisories below. A language package is never matched by name alone.
+
 `PUT /v1/exposure/sboms/{host}` (also `POST`) with the SBOM JSON as the body. Requires the admin token (a browser session is refused with 403); body capped at 8 MiB, 20000 components per SBOM, 2000 hosts. Accepted: CycloneDX JSON (`bomFormat`, nested components are walked) and SPDX 2.x JSON (`spdxVersion`; the purl is taken from `externalRefs` of type `purl`). SPDX 3 and XML/tag-value forms are rejected with 400.
 
 Only counts and component metadata are retained: name, version, purl, type. Hashes, licences, dependency graphs, supplier data and everything else are dropped. A re-ingest replaces the host's SBOM. Reads (`GET /v1/exposure/sboms`, `GET /v1/exposure/sboms/{host}`) need normal auth; `DELETE` needs the admin token.

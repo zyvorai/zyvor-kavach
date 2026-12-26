@@ -234,7 +234,7 @@ func (p vfPkg) key() string { return p.eco + "|" + p.name + "|" + p.ver }
 func vfInventory() []vfPkg {
 	seen := map[string]bool{}
 	var out []vfPkg
-	for _, r := range Live.List("sbom") {
+	for _, r := range vmInventory() {
 		p := vfPkg{vfEcosystem(r), rowStr(r, "component"), rowStr(r, "version")}
 		if p.eco == "" || p.name == "" || p.ver == "" || seen[p.key()] {
 			continue
@@ -558,6 +558,32 @@ func (f *vulnFeeds) markKEV(fs []VMFinding) {
 	}
 }
 
+// vmSBOMFindings adds the purl matches of the posted SBOMs for the hosts in pkgs, leaving out what the name and
+// OSV matching already found.
+func vmSBOMFindings(pkgs []map[string]any, have []VMFinding) []VMFinding {
+	hook := expInventoryHook.Load()
+	if hook == nil {
+		return nil
+	}
+	hosts, seen := map[string]bool{}, map[string]bool{}
+	for _, r := range pkgs {
+		hosts[rowStr(r, "host")] = true
+	}
+	key := func(f VMFinding) string { return f.Host + "\x00" + strings.ToUpper(f.CVE) + "\x00" + f.Version }
+	for _, f := range have {
+		seen[key(f)] = true
+	}
+	var out []VMFinding
+	_, finds := (*hook)()
+	for _, f := range finds {
+		if hosts[f.Host] && !seen[key(f)] {
+			seen[key(f)] = true
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // vmFindings is the pluggable advisory source: advisory set (sample or
 // KAVACH_CVE_FILE) + OSV cache, with KEV marking, plus a source_status map.
 func vmFindings(pkgs []map[string]any) ([]VMFinding, map[string]any) {
@@ -567,6 +593,7 @@ func vmFindings(pkgs []map[string]any) ([]VMFinding, map[string]any) {
 		fs[i].Source = src
 	}
 	fs = append(fs, vmFeeds.osvFindings(pkgs)...)
+	fs = append(fs, vmSBOMFindings(pkgs, fs)...)
 	vmFeeds.markKEV(fs)
 	st := vmFeeds.Status()
 	errs := st.FeedErrors

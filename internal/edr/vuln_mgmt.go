@@ -148,9 +148,34 @@ type VMFinding struct {
 	KEVDateAdded   string `json:"kev_date_added,omitempty"`
 }
 
+// vmInventory is every package Kavach has been told about: what agents and /v1/inventory reported, then the SBOMs
+// posted to /v1/exposure/sboms/{host}. A package in both is listed once.
+func vmInventory() []map[string]any {
+	out := Live.List("sbom")
+	hook := expInventoryHook.Load()
+	if hook == nil {
+		return out
+	}
+	key := func(r map[string]any) string {
+		return rowStr(r, "host") + "\x00" + strings.ToLower(rowStr(r, "component")) + "\x00" + rowStr(r, "version")
+	}
+	seen := map[string]bool{}
+	for _, r := range out {
+		seen[key(r)] = true
+	}
+	rows, _ := (*hook)()
+	for _, r := range rows {
+		if !seen[key(r)] {
+			seen[key(r)] = true
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 func vmPackages(host string) []map[string]any {
 	var out []map[string]any
-	for _, r := range Live.List("sbom") {
+	for _, r := range vmInventory() {
 		if host == "" || rowStr(r, "host") == host {
 			out = append(out, r)
 		}
@@ -163,6 +188,9 @@ func vmMatch(pkgs []map[string]any, adv []VMAdvisory) []VMFinding {
 	for _, p := range pkgs {
 		name := strings.ToLower(rowStr(p, "component"))
 		ver := rowStr(p, "version")
+		if _, _, typ, _ := expParsePURL(rowStr(p, "purl")); !expOSPurl[typ] {
+			continue // a language package is matched by its purl, not by name
+		}
 		for _, a := range adv {
 			if name != strings.ToLower(a.Package) || ver == "" || vmCmpVersion(ver, a.FixedIn) >= 0 {
 				continue
@@ -202,7 +230,7 @@ func vmExposure(f []VMFinding) int {
 func vmHosts() []string {
 	seen := map[string]bool{}
 	var hs []string
-	for _, r := range Live.List("sbom") {
+	for _, r := range vmInventory() {
 		if h := rowStr(r, "host"); h != "" && !seen[h] {
 			seen[h] = true
 			hs = append(hs, h)
@@ -302,8 +330,12 @@ func vmCycloneDX(host string) map[string]any {
 	comps := []map[string]any{}
 	for _, p := range pkgs {
 		n, v := rowStr(p, "component"), rowStr(p, "version")
+		purl := rowStr(p, "purl")
+		if purl == "" {
+			purl = "pkg:generic/" + n + "@" + v
+		}
 		comps = append(comps, map[string]any{"type": "library", "name": n, "version": v,
-			"bom-ref": n + "@" + v, "purl": "pkg:generic/" + n + "@" + v})
+			"bom-ref": n + "@" + v, "purl": purl})
 	}
 	vulns := []map[string]any{}
 	for _, f := range vmFindingsOnly(pkgs) {

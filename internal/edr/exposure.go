@@ -701,6 +701,68 @@ func (s *expSvc) exposedAssets() []ExpAsset {
 	return out
 }
 
+// SBOMs posted to /v1/exposure/sboms/{host} are inventory like any other: the vulnerability pages read them too
+// (vmPackages), so both halves of the console answer from the same data. expInventoryHook is nil until
+// RegisterExposure has run.
+var expInventoryHook atomic.Pointer[func() ([]map[string]any, []VMFinding)]
+
+// expOSPurl lists the purl types whose packages the vulnerability pages may match by name. An npm or PyPI package
+// that happens to be called "curl" is not the curl of a name-keyed advisory; those are matched by purl only.
+var expOSPurl = map[string]bool{"": true, "deb": true, "rpm": true, "apk": true, "generic": true}
+
+// inventory returns the posted SBOMs as inventory rows, and what matches them by purl.
+func (s *expSvc) inventory() ([]map[string]any, []VMFinding) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	advs, src, _ := s.advisories()
+	hosts := make([]string, 0, len(s.st.SBOMs))
+	for h := range s.st.SBOMs {
+		hosts = append(hosts, h)
+	}
+	sort.Strings(hosts)
+	var rows []map[string]any
+	var finds []VMFinding
+	for _, h := range hosts {
+		sb := s.st.SBOMs[h]
+		for _, c := range sb.Components {
+			_, pver, typ, _ := expParsePURL(c.PURL)
+			name, ver := c.Name, c.Version
+			if ver == "" {
+				ver = pver
+			}
+			row := map[string]any{"host": h, "component": name, "version": ver, "source": "sbom-upload", "purl": c.PURL}
+			switch typ {
+			case "", "generic":
+			case "deb":
+				row["ecosystem"] = "deb"
+				if strings.HasPrefix(strings.ToLower(c.PURL), "pkg:deb/ubuntu/") {
+					row["ecosystem"] = "ubuntu"
+				}
+			default:
+				row["ecosystem"] = typ
+			}
+			rows = append(rows, row)
+		}
+		for _, m := range expAnalyse(h, sb, advs, 0).Matches {
+			cve := m.ID
+			if m.IntelCVE != "" {
+				cve = m.IntelCVE
+			}
+			cvss := m.CVSS
+			if cvss == 0 {
+				cvss = expSevRank[m.Severity]
+			}
+			g := "Advice only: upgrade " + m.Package + " via your package manager. Kavach does not apply patches."
+			if m.FixedIn != "" {
+				g = "Advice only: upgrade " + m.Package + " to " + m.FixedIn + " or later via your package manager. Kavach does not apply patches."
+			}
+			finds = append(finds, VMFinding{Host: h, Package: m.Package, Version: m.Version, CVE: cve, CVSS: cvss,
+				FixedIn: m.FixedIn, Summary: m.Summary, Guidance: g, Source: src, KnownExploited: m.KEV})
+		}
+	}
+	return rows, finds
+}
+
 func (s *expSvc) hostScore(host string) (float64, string, bool) {
 	s.mu.Lock()
 	sb := s.st.SBOMs[host]
@@ -726,6 +788,9 @@ func RegisterExposure(mux *http.ServeMux, token string, store *Store) {
 	{
 		fn := expAssetsFn(s.exposedAssets)
 		expAssetsHook.Store(&fn)
+		inv := s.inventory
+		expInventoryHook.Store(&inv)
+		RegisterStopper("exposure-inventory", func(context.Context) error { expInventoryHook.CompareAndSwap(&inv, nil); return nil })
 	}
 	if os.Getenv("KAVACH_EXPOSURE_PRIORITY") == "1" {
 		fn := expPriorityFn(s.hostScore)
