@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -21,8 +21,9 @@ import (
 // Real vulnerability feeds (observation only). Network feeds are OPT-IN via
 // KAVACH_VULN_FEED=kev,osv. Default (unset) keeps the embedded SAMPLE set.
 //
-// Privacy: to api.osv.dev Kavach sends ONLY {package name, ecosystem,
-// version} tuples and OSV ids. No hostnames, IPs or tenant data. To cisa.gov
+// Privacy: to api.osv.dev Kavach sends ONLY {package name, ecosystem (with the
+// distro release), version} tuples, OSV ids and paging tokens. No hostnames,
+// IPs or tenant data. To cisa.gov
 // it sends a plain GET with no inventory data. Only the fixed hosts below are
 // contacted, over https, with limited redirects.
 
@@ -35,7 +36,10 @@ var (
 
 const (
 	vfBatchSize   = 500
-	vfMaxDetails  = 200
+	vfMaxDetails  = 5000 // detail records fetched per refresh
+	vfDetailConc  = 8
+	vfMaxPages    = 20
+	vfStaleAfter  = 48 * time.Hour
 	vfMaxKEVBytes = 16 << 20
 	vfMaxOSVBytes = 8 << 20
 	vfCacheTTL    = 24 * time.Hour
@@ -51,7 +55,7 @@ type vfCache struct {
 	KEV        map[string]string     `json:"kev"` // CVE -> dateAdded
 	KEVFetched time.Time             `json:"kev_fetched"`
 	OSV        map[string]vfOSVEntry `json:"osv"` // eco|name|version
-	Vulns      map[string]VMAdvisory `json:"vulns"`
+	Vulns      map[string]vfRecord   `json:"records"`
 }
 
 // VulnFeedStatus is exposed on /v1/vulns/feeds/status.
@@ -65,6 +69,24 @@ type VulnFeedStatus struct {
 	FeedErrors  []string  `json:"feed_errors"`
 	OfflineFile string    `json:"offline_file,omitempty"`
 	Note        string    `json:"note"`
+
+	// Freshness and coverage.
+	Feeds          []VulnFeedInfo `json:"feeds"`
+	Skipped        map[string]int `json:"skipped_packages"` // reason -> inventory packages OSV is not asked about
+	OSVPending     int            `json:"osv_pending_packages"`
+	DetailsPending int            `json:"osv_pending_vulns"`
+}
+
+// VulnFeedInfo says how old one data source is. AsOf is when Kavach fetched it
+// (network feeds) or when it was imported or last modified (offline sources).
+type VulnFeedInfo struct {
+	Name     string    `json:"name"`
+	Mode     string    `json:"mode"` // network | offline
+	AsOf     time.Time `json:"as_of"`
+	AgeHours float64   `json:"age_hours"`
+	Entries  int       `json:"entries"`
+	Stale    bool      `json:"stale"`
+	Detail   string    `json:"detail,omitempty"`
 }
 
 type vulnFeeds struct {
@@ -80,7 +102,7 @@ type vulnFeeds struct {
 var vmFeeds = &vulnFeeds{cache: vfNewCache()}
 
 func vfNewCache() vfCache {
-	return vfCache{KEV: map[string]string{}, OSV: map[string]vfOSVEntry{}, Vulns: map[string]VMAdvisory{}}
+	return vfCache{KEV: map[string]string{}, OSV: map[string]vfOSVEntry{}, Vulns: map[string]vfRecord{}}
 }
 
 // SetVulnCachePath sets the on-disk cache location and loads it.
@@ -106,7 +128,7 @@ func SetVulnCachePath(p string) {
 		c.OSV = map[string]vfOSVEntry{}
 	}
 	if c.Vulns == nil {
-		c.Vulns = map[string]VMAdvisory{}
+		c.Vulns = map[string]vfRecord{}
 	}
 	f.cache = c
 }
@@ -186,63 +208,29 @@ func (f *vulnFeeds) do(ctx context.Context, method, rawurl string, body []byte, 
 	return b, nil
 }
 
-// vfEcosystem maps an inventory row to an OSV ecosystem; "" = unsupported.
-// Rows may carry "ecosystem" or "manager"; otherwise Linux hosts are assumed
-// to be dpkg-based (what CollectPackages reads).
-func vfEcosystem(row map[string]any) string {
-	e := strings.ToLower(rowStr(row, "ecosystem"))
-	if e == "" {
-		e = strings.ToLower(rowStr(row, "manager"))
-	}
-	switch e {
-	case "dpkg", "deb", "debian", "apt":
-		return "Debian"
-	case "ubuntu":
-		return "Ubuntu"
-	case "apk", "alpine":
-		return "Alpine"
-	case "rpm", "rocky":
-		return "Rocky Linux"
-	case "almalinux":
-		return "AlmaLinux"
-	case "pip", "pypi", "python":
-		return "PyPI"
-	case "npm":
-		return "npm"
-	case "go", "golang":
-		return "Go"
-	case "cargo", "crates.io":
-		return "crates.io"
-	case "gem", "rubygems":
-		return "RubyGems"
-	case "maven":
-		return "Maven"
-	case "nuget":
-		return "NuGet"
-	case "":
-		if runtime.GOOS == "linux" {
-			return "Debian"
-		}
-	}
-	return ""
-}
-
 type vfPkg struct{ eco, name, ver string }
 
 func (p vfPkg) key() string { return p.eco + "|" + p.name + "|" + p.ver }
 
-func vfInventory() []vfPkg {
+// vfInventory is the distinct packages OSV can be asked about, and how many
+// inventory packages are left out, by reason.
+func vfInventory() ([]vfPkg, map[string]int) {
 	seen := map[string]bool{}
+	skipped := map[string]int{}
 	var out []vfPkg
 	for _, r := range vmInventory() {
-		p := vfPkg{vfEcosystem(r), rowStr(r, "component"), rowStr(r, "version")}
-		if p.eco == "" || p.name == "" || p.ver == "" || seen[p.key()] {
+		p, why := vfTarget(r)
+		if why != "" {
+			skipped[why]++
+			continue
+		}
+		if seen[p.key()] {
 			continue
 		}
 		seen[p.key()] = true
 		out = append(out, p)
 	}
-	return out
+	return out, skipped
 }
 
 // Refresh fetches enabled feeds and updates the cache. Errors are recorded.
@@ -295,155 +283,154 @@ func (f *vulnFeeds) refreshKEV(ctx context.Context) error {
 	return nil
 }
 
-func (f *vulnFeeds) refreshOSV(ctx context.Context) []string {
-	var errs []string
-	f.mu.Lock()
-	var todo []vfPkg
-	for _, p := range vfInventory() {
-		if e, ok := f.cache.OSV[p.key()]; !ok || time.Since(e.Fetched) > vfCacheTTL {
-			todo = append(todo, p)
-		}
+type vfQuery struct {
+	Package struct {
+		Name      string `json:"name"`
+		Ecosystem string `json:"ecosystem"`
+	} `json:"package"`
+	Version   string `json:"version"`
+	PageToken string `json:"page_token,omitempty"`
+}
+
+// queryBatch asks OSV for the ids affecting each package, following pages.
+func (f *vulnFeeds) queryBatch(ctx context.Context, batch []vfPkg) ([][]string, error) {
+	ids := make([][]string, len(batch))
+	qs := make([]vfQuery, len(batch))
+	idx := make([]int, len(batch))
+	for j, p := range batch {
+		qs[j].Package.Name, qs[j].Package.Ecosystem, qs[j].Version = p.name, p.eco, p.ver
+		ids[j], idx[j] = []string{}, j
 	}
-	f.mu.Unlock()
-	type osvQuery struct {
-		Package struct {
-			Name      string `json:"name"`
-			Ecosystem string `json:"ecosystem"`
-		} `json:"package"`
-		Version string `json:"version"`
-	}
-	for i := 0; i < len(todo); i += vfBatchSize {
-		end := i + vfBatchSize
-		if end > len(todo) {
-			end = len(todo)
-		}
-		batch := todo[i:end]
-		qs := make([]osvQuery, len(batch))
-		for j, p := range batch {
-			qs[j].Package.Name, qs[j].Package.Ecosystem, qs[j].Version = p.name, p.eco, p.ver
+	for page := 0; len(qs) > 0; page++ {
+		if page >= vfMaxPages {
+			return nil, fmt.Errorf("more than %d result pages", vfMaxPages)
 		}
 		body, _ := json.Marshal(map[string]any{"queries": qs})
 		b, err := f.do(ctx, "POST", vfOSVBase+"/v1/querybatch", body, vfMaxOSVBytes)
 		if err != nil {
-			errs = append(errs, "osv querybatch: "+err.Error())
-			continue
+			return nil, err
 		}
 		var res struct {
 			Results []struct {
 				Vulns []struct {
 					ID string `json:"id"`
 				} `json:"vulns"`
+				Next string `json:"next_page_token"`
 			} `json:"results"`
 		}
 		if err := json.Unmarshal(b, &res); err != nil {
-			errs = append(errs, "osv querybatch parse: "+err.Error())
-			continue
+			return nil, fmt.Errorf("parse: %w", err)
 		}
-		if len(res.Results) != len(batch) {
-			errs = append(errs, fmt.Sprintf("osv querybatch: got %d results for %d queries", len(res.Results), len(batch)))
-			continue
+		if len(res.Results) != len(qs) {
+			return nil, fmt.Errorf("got %d results for %d queries", len(res.Results), len(qs))
 		}
-		f.mu.Lock()
+		var moreQ []vfQuery
+		var moreI []int
 		for j, r := range res.Results {
-			ids := []string{}
 			for _, v := range r.Vulns {
-				ids = append(ids, v.ID)
+				ids[idx[j]] = append(ids[idx[j]], v.ID)
 			}
-			f.cache.OSV[batch[j].key()] = vfOSVEntry{IDs: ids, Fetched: time.Now().UTC()}
+			if r.Next != "" {
+				q := qs[j]
+				q.PageToken = r.Next
+				moreQ, moreI = append(moreQ, q), append(moreI, idx[j])
+			}
 		}
-		f.mu.Unlock()
+		qs, idx = moreQ, moreI
 	}
-	f.mu.Lock()
-	need := map[string]string{} // id -> package name
-	for _, p := range vfInventory() {
+	return ids, nil
+}
+
+// pendingDetails lists OSV ids matched by the inventory whose record is not cached.
+func (f *vulnFeeds) pendingDetails(pkgs []vfPkg) []string {
+	need := map[string]bool{}
+	for _, p := range pkgs {
 		for _, id := range f.cache.OSV[p.key()].IDs {
 			if _, ok := f.cache.Vulns[id]; !ok {
-				need[id] = p.name
+				need[id] = true
 			}
 		}
 	}
-	f.mu.Unlock()
 	ids := make([]string, 0, len(need))
 	for id := range need {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	return ids
+}
+
+func (f *vulnFeeds) refreshOSV(ctx context.Context) []string {
+	var errs []string
+	inv, _ := vfInventory()
+	f.mu.Lock()
+	var todo []vfPkg
+	for _, p := range inv {
+		if e, ok := f.cache.OSV[p.key()]; !ok || time.Since(e.Fetched) > vfCacheTTL {
+			todo = append(todo, p)
+		}
+	}
+	f.mu.Unlock()
+	for i := 0; i < len(todo); i += vfBatchSize {
+		batch := todo[i:min(i+vfBatchSize, len(todo))]
+		res, err := f.queryBatch(ctx, batch)
+		if err != nil {
+			errs = append(errs, "osv querybatch: "+err.Error())
+			continue
+		}
+		f.mu.Lock()
+		for j, ids := range res {
+			f.cache.OSV[batch[j].key()] = vfOSVEntry{IDs: ids, Fetched: time.Now().UTC()}
+		}
+		f.mu.Unlock()
+	}
+	f.mu.Lock()
+	ids := f.pendingDetails(inv)
+	f.mu.Unlock()
 	if len(ids) > vfMaxDetails {
 		errs = append(errs, fmt.Sprintf("osv details: %d ids pending, fetching first %d (rest next refresh)", len(ids), vfMaxDetails))
 		ids = ids[:vfMaxDetails]
 	}
+	var (
+		wg      sync.WaitGroup
+		emu     sync.Mutex
+		failed  int
+		firstEr string
+		sem     = make(chan struct{}, vfDetailConc)
+	)
 	for _, id := range ids {
-		b, err := f.do(ctx, "GET", vfOSVBase+"/v1/vulns/"+url.PathEscape(id), nil, vfMaxOSVBytes)
-		if err != nil {
-			errs = append(errs, "osv vuln "+id+": "+err.Error())
-			continue
-		}
-		adv, err := vfParseOSV(b, need[id])
-		if err != nil {
-			errs = append(errs, "osv vuln "+id+" parse: "+err.Error())
-			continue
-		}
-		f.mu.Lock()
-		f.cache.Vulns[id] = adv
-		f.mu.Unlock()
-	}
-	return errs
-}
-
-func vfParseOSV(b []byte, pkg string) (VMAdvisory, error) {
-	var v struct {
-		ID       string   `json:"id"`
-		Aliases  []string `json:"aliases"`
-		Summary  string   `json:"summary"`
-		Details  string   `json:"details"`
-		Affected []struct {
-			Package struct {
-				Name string `json:"name"`
-			} `json:"package"`
-			Ranges []struct {
-				Events []map[string]string `json:"events"`
-			} `json:"ranges"`
-		} `json:"affected"`
-		DB struct {
-			Severity string `json:"severity"`
-		} `json:"database_specific"`
-	}
-	if err := json.Unmarshal(b, &v); err != nil {
-		return VMAdvisory{}, err
-	}
-	if v.ID == "" {
-		return VMAdvisory{}, errors.New("missing id")
-	}
-	a := VMAdvisory{CVE: v.ID, Package: pkg, Summary: v.Summary}
-	for _, al := range v.Aliases {
-		if strings.HasPrefix(strings.ToUpper(al), "CVE-") {
-			a.CVE = strings.ToUpper(al)
+		if ctx.Err() != nil {
 			break
 		}
-	}
-	if a.Summary == "" {
-		a.Summary = v.Details
-		if len(a.Summary) > 200 {
-			a.Summary = a.Summary[:200]
-		}
-	}
-	for _, af := range v.Affected {
-		if !strings.EqualFold(af.Package.Name, pkg) {
-			continue
-		}
-		for _, r := range af.Ranges {
-			for _, e := range r.Events {
-				if fx := e["fixed"]; fx != "" {
-					a.FixedIn = fx
-				}
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(id string) {
+			defer func() { <-sem; wg.Done() }()
+			b, err := f.do(ctx, "GET", vfOSVBase+"/v1/vulns/"+url.PathEscape(id), nil, vfMaxOSVBytes)
+			var rec vfRecord
+			if err == nil {
+				_, rec, err = vfParseOSV(b)
 			}
-		}
+			if err != nil {
+				emu.Lock()
+				if failed++; firstEr == "" {
+					firstEr = id + ": " + err.Error()
+				}
+				emu.Unlock()
+				return
+			}
+			f.mu.Lock()
+			f.cache.Vulns[id] = rec
+			f.mu.Unlock()
+		}(id)
 	}
-	a.CVSS = map[string]float64{"LOW": 3.5, "MODERATE": 5.5, "MEDIUM": 5.5, "HIGH": 8.0, "CRITICAL": 9.5}[strings.ToUpper(v.DB.Severity)]
-	if a.CVSS == 0 {
-		a.CVSS = 5.0 // OSV record gave no severity label; neutral default
+	wg.Wait()
+	if failed > 0 {
+		errs = append(errs, fmt.Sprintf("osv details: %d failed, first %s", failed, firstEr))
 	}
-	return a, nil
+	if err := ctx.Err(); err != nil {
+		errs = append(errs, "osv: refresh stopped early: "+err.Error())
+	}
+	return errs
 }
 
 func (f *vulnFeeds) save() {
@@ -464,12 +451,84 @@ func (f *vulnFeeds) save() {
 
 // Status reports feed state.
 func (f *vulnFeeds) Status() VulnFeedStatus {
-	_, _, names := vfEnabled()
+	kev, osv, names := vfEnabled()
+	inv, skipped := vfInventory()
+	now := time.Now().UTC()
+	info := func(name, mode string, asOf time.Time, n int, stale bool, detail string) VulnFeedInfo {
+		i := VulnFeedInfo{Name: name, Mode: mode, AsOf: asOf, Entries: n, Stale: stale, Detail: detail}
+		if !asOf.IsZero() {
+			i.AgeHours = math.Round(now.Sub(asOf).Hours()*10) / 10
+		}
+		return i
+	}
+	old := func(t time.Time) bool { return t.IsZero() || now.Sub(t) > vfStaleAfter }
+
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	st := VulnFeedStatus{Enabled: names, LastRefresh: f.last, KEVCount: len(f.cache.KEV),
 		OSVPackages: len(f.cache.OSV), OSVVulns: len(f.cache.Vulns), FeedErrors: append([]string{}, f.errs...),
-		OfflineFile: os.Getenv("KAVACH_CVE_FILE")}
+		OfflineFile: os.Getenv("KAVACH_CVE_FILE"), Skipped: skipped, Feeds: []VulnFeedInfo{}}
+	if kev {
+		st.Feeds = append(st.Feeds, info("CISA KEV", "network", f.cache.KEVFetched, len(f.cache.KEV), old(f.cache.KEVFetched), ""))
+	}
+	if osv {
+		// The oldest answer among the current packages: that is how fresh the matches are.
+		var oldest time.Time
+		for _, p := range inv {
+			e, ok := f.cache.OSV[p.key()]
+			if !ok {
+				st.OSVPending++
+				continue
+			}
+			if oldest.IsZero() || e.Fetched.Before(oldest) {
+				oldest = e.Fetched
+			}
+		}
+		st.DetailsPending = len(f.pendingDetails(inv))
+		st.Feeds = append(st.Feeds, info("OSV", "network", oldest, len(inv)-st.OSVPending, len(inv) > 0 && (old(oldest) || st.OSVPending > 0),
+			fmt.Sprintf("%d of %d packages checked, %d advisory records pending", len(inv)-st.OSVPending, len(inv), st.DetailsPending)))
+	}
+	f.mu.Unlock()
+
+	if vpEPSSEnabled() {
+		vpEPSS.mu.Lock()
+		at, n, date := vpEPSS.cache.Fetched, len(vpEPSS.cache.Scores), vpEPSS.cache.ScoreDate
+		vpEPSS.mu.Unlock()
+		if date != "" {
+			date = "scores dated " + date
+		}
+		st.Feeds = append(st.Feeds, info("EPSS", "network", at, n, old(at), date))
+	}
+	xiIntel.mu.Lock()
+	for _, x := range []struct {
+		name string
+		m    *XIRecord
+		n    int
+	}{{"Imported KEV", xiIntel.d.KEVMeta, len(xiIntel.d.KEV)}, {"Imported EPSS", xiIntel.d.EPSSMet, len(xiIntel.d.EPSS)}} {
+		if x.m == nil {
+			continue
+		}
+		expired := !xiIntel.active(x.m)
+		detail := "expires " + x.m.Expires.UTC().Format("2006-01-02")
+		if expired {
+			detail = "expired, ignored"
+		}
+		st.Feeds = append(st.Feeds, info(x.name, "offline", x.m.Imported, x.n,
+			expired || xiIntel.now().Sub(x.m.Imported) >= xiStaleDays*24*time.Hour, detail))
+	}
+	xiIntel.mu.Unlock()
+	if p := st.OfflineFile; p != "" {
+		var at time.Time
+		if fi, err := os.Stat(p); err == nil {
+			at = fi.ModTime().UTC()
+		}
+		a, src := vmLoadAdvisories()
+		n := len(a)
+		if src == "embedded-sample" {
+			n = 0
+		}
+		st.Feeds = append(st.Feeds, info("Advisory file", "offline", at, n, at.IsZero() || n == 0, "KAVACH_CVE_FILE"))
+	}
+
 	if st.Enabled == nil {
 		st.Enabled = []string{}
 	}
@@ -478,7 +537,10 @@ func (f *vulnFeeds) Status() VulnFeedStatus {
 		st.Note = "network feeds disabled (set KAVACH_VULN_FEED=kev,osv to opt in); results use the small embedded SAMPLE set unless KAVACH_CVE_FILE is set"
 	} else {
 		st.Source = "feeds:" + strings.Join(names, ",")
-		st.Note = "osv.dev receives package name, ecosystem and version only; cisa.gov receives a plain GET"
+		st.Note = "osv.dev receives package name, ecosystem with distro release, and version only; cisa.gov receives a plain GET"
+		if !osv {
+			st.Note += "; osv is off, so matching still uses the SAMPLE set unless KAVACH_CVE_FILE is set"
+		}
 	}
 	return st
 }
@@ -502,6 +564,10 @@ func (f *vulnFeeds) Start() {
 		for lctx.Err() == nil {
 			ctx, cancel := context.WithTimeout(lctx, 10*time.Minute)
 			f.Refresh(ctx)
+			// EPSS keeps only matched CVEs, so fetch it again once matches exist.
+			if vpEPSSEnabled() && vpEPSS.wanted != nil {
+				vpEPSS.Refresh(ctx)
+			}
 			cancel()
 			lcSleep(lctx, vfInterval)
 		}
@@ -518,20 +584,11 @@ func (f *vulnFeeds) osvFindings(pkgs []map[string]any) []VMFinding {
 	defer f.mu.Unlock()
 	var out []VMFinding
 	for _, r := range pkgs {
-		p := vfPkg{vfEcosystem(r), rowStr(r, "component"), rowStr(r, "version")}
-		for _, id := range f.cache.OSV[p.key()].IDs {
-			a, ok := f.cache.Vulns[id]
-			if !ok {
-				continue
-			}
-			fix := a.FixedIn
-			if fix == "" {
-				fix = "a fixed release"
-			}
-			out = append(out, VMFinding{Host: rowStr(r, "host"), Package: p.name, Version: p.ver, CVE: a.CVE,
-				CVSS: a.CVSS, FixedIn: a.FixedIn, Summary: a.Summary, Source: "osv",
-				Guidance: "Advice only: upgrade " + p.name + " to " + fix + " via your package manager. Kavach does not apply patches."})
+		p, why := vfTarget(r)
+		if why != "" {
+			continue
 		}
+		out = append(out, vfMergeFindings(rowStr(r, "host"), r, p, f.cache.OSV[p.key()].IDs, f.cache.Vulns)...)
 	}
 	return out
 }
@@ -585,6 +642,10 @@ func vmSBOMFindings(pkgs []map[string]any, have []VMFinding) []VMFinding {
 // KAVACH_CVE_FILE) + OSV cache, with KEV marking, plus a source_status map.
 func vmFindings(pkgs []map[string]any) ([]VMFinding, map[string]any) {
 	adv, src, loadErr := vmLoadAdvisoriesErr()
+	// With OSV on, the demonstration entries would only add name-only guesses next to real matches.
+	if _, osv, _ := vfEnabled(); osv && src == "embedded-sample" {
+		adv, src = nil, "osv"
+	}
 	fs := vmMatch(pkgs, adv)
 	for i := range fs {
 		fs[i].Source = src
@@ -597,7 +658,7 @@ func vmFindings(pkgs []map[string]any) ([]VMFinding, map[string]any) {
 	if loadErr != nil {
 		errs = append(errs, loadErr.Error())
 	}
-	return fs, map[string]any{"advisory_source": src, "source": st.Source, "enabled_feeds": st.Enabled,
+	return fs, map[string]any{"feeds": st.Feeds, "skipped_packages": st.Skipped, "advisory_source": src, "source": st.Source, "enabled_feeds": st.Enabled,
 		"last_refresh": st.LastRefresh, "kev_count": st.KEVCount, "feed_errors": errs, "note": st.Note}
 }
 
@@ -632,7 +693,12 @@ func registerVulnFeedRoutes(mux *http.ServeMux, token string) {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 		defer cancel()
-		writeJSON(w, vmFeeds.Refresh(ctx))
+		st := vmFeeds.Refresh(ctx)
+		if vpEPSSEnabled() && vpEPSS.wanted != nil {
+			vpEPSS.Refresh(ctx)
+			st = vmFeeds.Status()
+		}
+		writeJSON(w, st)
 	})
 	vmFeeds.Start()
 }

@@ -255,43 +255,101 @@ func CollectTLSCerts(host string) []map[string]any {
 	return out
 }
 
+// collectMaxPackages keeps one host's POST /v1/inventory under its 1 MiB limit.
+const collectMaxPackages = 3000
+
+// hostDistro is "ubuntu-22.04" style, from /etc/os-release. It is empty inside a
+// container: the packages there are the image's, not the node's, so they must not
+// be matched as the host's (post an SBOM of the host instead).
+func hostDistro(osRelease string) string {
+	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+		return ""
+	}
+	for _, p := range []string{"/.dockerenv", "/run/.containerenv"} {
+		if _, err := os.Stat(p); err == nil {
+			return ""
+		}
+	}
+	return parseOSRelease(osRelease)
+}
+
+func parseOSRelease(s string) string {
+	kv := map[string]string{}
+	for _, line := range strings.Split(s, "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
+			kv[k] = strings.Trim(v, `"'`)
+		}
+	}
+	if kv["ID"] == "" || kv["VERSION_ID"] == "" {
+		return ""
+	}
+	return kv["ID"] + "-" + kv["VERSION_ID"]
+}
+
 // CollectPackages returns a lightweight SBOM from package managers.
 func CollectPackages(host string) []map[string]any {
 	out := []map[string]any{}
+	release, _ := os.ReadFile("/etc/os-release")
+	distro := hostDistro(string(release))
 	addLine := func(component, version string) {
 		sev := "low"
 		low := strings.ToLower(component)
 		if strings.Contains(low, "openssl") || strings.Contains(low, "curl") || strings.Contains(low, "openssh") {
 			sev = "medium"
 		}
-		out = append(out, map[string]any{
+		row := map[string]any{
 			"component": component, "version": version, "host": host, "severity": sev,
 			"cves": []string{}, "source": "agent",
-		})
+		}
+		if distro != "" {
+			row["distro"] = distro
+		}
+		out = append(out, row)
+	}
+	// source records the source package, which is what distro advisories name.
+	source := func(manager, name, version string) {
+		row := out[len(out)-1]
+		row["manager"] = manager
+		if name != "" {
+			row["source_package"] = name
+		}
+		if version != "" {
+			row["source_version"] = version
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if b, err := exec.CommandContext(ctx, "dpkg-query", "-W", "-f=${Package}\t${Version}\n").Output(); err == nil {
+	if b, err := exec.CommandContext(ctx, "dpkg-query", "-W", "-f=${Package}\t${Version}\t${source:Package}\t${source:Version}\t${db:Status-Abbrev}\n").Output(); err == nil {
 		sc := bufio.NewScanner(bytes.NewReader(b))
 		for sc.Scan() {
 			parts := strings.Split(sc.Text(), "\t")
-			if len(parts) >= 2 {
+			if len(parts) >= 5 && strings.HasPrefix(parts[4], "ii") {
 				addLine(parts[0], parts[1])
+				source("dpkg", parts[2], parts[3])
 			}
-			if len(out) >= 300 {
+			if len(out) >= collectMaxPackages {
 				break
 			}
 		}
 		return out
 	}
-	if b, err := exec.CommandContext(ctx, "rpm", "-qa", "--qf", "%{NAME}\t%{VERSION}\n").Output(); err == nil {
+	if b, err := exec.CommandContext(ctx, "rpm", "-qa", "--qf", "%{NAME}\t%{EPOCH}\t%{VERSION}-%{RELEASE}\t%{SOURCERPM}\n").Output(); err == nil {
 		sc := bufio.NewScanner(bytes.NewReader(b))
 		for sc.Scan() {
 			parts := strings.Split(sc.Text(), "\t")
-			if len(parts) >= 2 {
-				addLine(parts[0], parts[1])
+			if len(parts) >= 4 {
+				v := parts[2]
+				if parts[1] != "(none)" && parts[1] != "0" {
+					v = parts[1] + ":" + v
+				}
+				addLine(parts[0], v)
+				src := ""
+				if s := strings.Split(strings.TrimSuffix(parts[3], ".src.rpm"), "-"); len(s) > 2 {
+					src = strings.Join(s[:len(s)-2], "-")
+				}
+				source("rpm", src, "")
 			}
-			if len(out) >= 300 {
+			if len(out) >= collectMaxPackages {
 				break
 			}
 		}
@@ -311,6 +369,7 @@ func CollectPackages(host string) []map[string]any {
 			idx := strings.LastIndex(line, "-")
 			if idx <= 0 {
 				addLine(line, "")
+				source("apk", "", "")
 				continue
 			}
 			rest := line[:idx]
@@ -321,7 +380,8 @@ func CollectPackages(host string) []map[string]any {
 			} else {
 				addLine(rest, ver)
 			}
-			if len(out) >= 300 {
+			source("apk", "", "")
+			if len(out) >= collectMaxPackages {
 				break
 			}
 		}
