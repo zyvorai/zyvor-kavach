@@ -124,7 +124,9 @@ The paths and command names this sends can name sensitive files and what users d
 
 **Lost records.** Two kinds are counted, and filtered records are not among them. `ringbuf`: a program could not
 reserve space in its ring buffer (the per-CPU `lost_events` map in every object, read every 5 seconds). `agent_queue`:
-more than 5000 events of one type were waiting in the agent. Both are sent as `sensor_loss` and added to
+more than 5000 events of one type were waiting in the agent. Process events made from
+`exec` records are counted under `exec_process`; events the agent could neither write to its queue nor hold (more
+than 10000 waiting while the queue is full or the disk refuses) under `process`. Both are sent as `sensor_loss` and added to
 `lost_events` on `/v1/ebpf/drops`, `/v1/ebpf/status` and the console. The queue and the counts are in memory only:
 they do not survive an agent restart.
 

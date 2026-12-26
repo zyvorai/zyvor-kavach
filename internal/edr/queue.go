@@ -12,44 +12,136 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// Queue is an on-disk, bounded, at-least-once outbox. Files are removed only on server ACK.
+// Queue is an on-disk, bounded, at-least-once outbox. Events are removed only on server ACK.
+//
+// A file is either one event (<nanos>-<id>.json, the only form older agents write and read) or a batch of events, one
+// per line (<nanos>-<id>.n<count>.jsonl), so that a burst costs one disk sync rather than one per event. Limit counts
+// events, not files. An agent rolled back to a version without batches leaves .jsonl files where they are; they are
+// sent once a newer agent runs again.
 type Queue struct {
 	Dir   string
 	Limit int
 }
 
-func (q Queue) Enqueue(e Event) error {
-	if q.Limit < 1 {
-		return errors.New("queue limit must be positive")
+const (
+	eventBatchMax     = 500       // events in one queue file and in one request
+	eventBatchBytes   = 768 << 10 // their encoded size, so that a request stays under eventBatchBodyMax
+	eventBatchBodyMax = 1 << 20
+)
+
+type eventBatchReply struct {
+	Accepted int   `json:"accepted"`
+	Findings int   `json:"findings"`
+	Rejected []int `json:"rejected,omitempty"` // positions in the request of events the server will never take
+}
+
+// syncFile is File.Sync; tests replace it to model a slow disk.
+var syncFile = (*os.File).Sync
+
+var errQueueFull = errors.New("event queue full; refuse to drop events silently")
+
+// queuedIn is how many events a queue file holds, 0 for anything that is not a queue file.
+func queuedIn(name string) int {
+	if strings.HasSuffix(name, ".json") {
+		return 1
 	}
-	if err := os.MkdirAll(q.Dir, 0700); err != nil {
-		return err
+	base, ok := strings.CutSuffix(name, ".jsonl")
+	if !ok {
+		return 0
 	}
+	n, err := strconv.Atoi(base[strings.LastIndex(base, ".n")+2:])
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
+}
+
+// files lists the queue files, oldest first, and counts their events.
+func (q Queue) files() (names []string, events int, err error) {
 	entries, err := os.ReadDir(q.Dir)
-	if err != nil {
-		return err
+	if os.IsNotExist(err) {
+		return nil, 0, nil
 	}
-	count := 0
+	if err != nil {
+		return nil, 0, err
+	}
 	for _, v := range entries {
-		if strings.HasSuffix(v.Name(), ".json") {
-			count++
+		if n := queuedIn(v.Name()); n > 0 && !v.IsDir() {
+			names = append(names, v.Name())
+			events += n
 		}
 	}
-	if count >= q.Limit {
-		return errors.New("event queue full; refuse to drop events silently")
+	sort.Strings(names)
+	return names, events, nil
+}
+
+func (q Queue) Enqueue(e Event) error {
+	_, err := q.EnqueueBatch([]Event{e})
+	return err
+}
+
+// EnqueueBatch writes events from the front of the slice to one file and returns how many it took: at most
+// eventBatchMax, fewer if the queue is nearly full or they are large. They are on disk when it returns: the file is
+// synced, renamed into place and the directory synced.
+func (q Queue) EnqueueBatch(events []Event) (int, error) {
+	if q.Limit < 1 {
+		return 0, errors.New("queue limit must be positive")
 	}
-	if e.ID == "" {
-		e.ID = eventID(e)
+	if len(events) == 0 {
+		return 0, nil
 	}
-	b, err := json.Marshal(e)
+	if err := os.MkdirAll(q.Dir, 0700); err != nil {
+		return 0, err
+	}
+	_, held, err := q.files()
 	if err != nil {
-		return err
+		return 0, err
 	}
-	name := fmt.Sprintf("%020d-%s.json", time.Now().UnixNano(), e.ID[:min(16, len(e.ID))])
+	room := min(q.Limit-held, eventBatchMax)
+	if room <= 0 {
+		return 0, errQueueFull
+	}
+	var buf []byte
+	var first string
+	n := 0
+	for _, e := range events {
+		if n == room {
+			break
+		}
+		if e.ID == "" {
+			e.ID = eventID(e)
+		}
+		b, err := json.Marshal(e)
+		if err != nil {
+			return 0, err
+		}
+		if n > 0 && len(buf)+len(b)+1 > eventBatchBytes {
+			break
+		}
+		if n == 0 {
+			first = e.ID[:min(16, len(e.ID))]
+		} else {
+			buf = append(buf, '\n')
+		}
+		buf = append(buf, b...)
+		n++
+	}
+	name := fmt.Sprintf("%020d-%s.json", time.Now().UnixNano(), first)
+	if n > 1 {
+		name = fmt.Sprintf("%020d-%s.n%d.jsonl", time.Now().UnixNano(), first, n)
+	}
+	if err := q.writeFile(name, buf); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+func (q Queue) writeFile(name string, b []byte) error {
 	temp, err := os.CreateTemp(q.Dir, ".pending-*")
 	if err != nil {
 		return err
@@ -63,79 +155,232 @@ func (q Queue) Enqueue(e Event) error {
 		temp.Close()
 		return err
 	}
-	if err = temp.Sync(); err != nil {
+	if err = syncFile(temp); err != nil {
 		temp.Close()
 		return err
 	}
 	if err = temp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), filepath.Join(q.Dir, name))
+	if err = os.Rename(temp.Name(), filepath.Join(q.Dir, name)); err != nil {
+		return err
+	}
+	// Best effort: not every file system can sync a directory, and the file is in place either way.
+	if dir, err := os.Open(q.Dir); err == nil {
+		_ = syncFile(dir)
+		dir.Close()
+	}
+	return nil
 }
+
+// Flush sends what is queued, oldest first, and returns how many events the server acknowledged.
 func (q Queue) Flush(ctx context.Context, endpoint, token string, client *http.Client) (int, error) {
+	return newQueueSender(q, endpoint, token, client).flush(ctx)
+}
+
+func (q Queue) Pending() (int, error) {
+	_, n, err := q.files()
+	return n, err
+}
+
+// queueSender delivers a queue. It remembers whether the server takes batches.
+type queueSender struct {
+	q               Queue
+	endpoint, token string
+	client          *http.Client
+	singleUntil     time.Time      // the server had no batch route; ask again after this
+	singleSent      map[string]int // events of a file already acknowledged one at a time
+	lastSingle      time.Time
+}
+
+const (
+	batchRouteRetry = 5 * time.Minute
+	// singleSpacing paces one-at-a-time delivery under the server's default limit of 100 writes a second per
+	// address, which heartbeats and the other signals share.
+	singleSpacing = 12500 * time.Microsecond
+)
+
+func newQueueSender(q Queue, endpoint, token string, client *http.Client) *queueSender {
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Second}
 	}
-	entries, err := os.ReadDir(q.Dir)
-	if os.IsNotExist(err) {
-		return 0, nil
+	return &queueSender{q: q, endpoint: endpoint, token: token, client: client, singleSent: map[string]int{}}
+}
+
+type queuedFile struct {
+	name   string
+	events []json.RawMessage
+}
+
+func (s *queueSender) read(name string) (queuedFile, error) {
+	b, err := os.ReadFile(filepath.Join(s.q.Dir, name))
+	if err != nil {
+		return queuedFile{}, err
 	}
+	f := queuedFile{name: name}
+	if !strings.HasSuffix(name, ".jsonl") {
+		f.events = []json.RawMessage{b}
+	} else {
+		for _, line := range bytes.Split(b, []byte("\n")) {
+			if len(line) > 0 {
+				f.events = append(f.events, line)
+			}
+		}
+	}
+	for i := 0; i < len(f.events); i++ {
+		if !json.Valid(f.events[i]) {
+			if err := s.setAside(f.events[i], "it is not valid JSON"); err != nil {
+				return f, err
+			}
+			f.events = append(f.events[:i], f.events[i+1:]...)
+			i--
+		}
+	}
+	return f, nil
+}
+
+// setAside keeps an event that can never be delivered in a .rejected file, which is not sent or counted.
+func (s *queueSender) setAside(event []byte, why string) error {
+	name := fmt.Sprintf("%020d.rejected", time.Now().UnixNano())
+	if err := s.q.writeFile(name, event); err != nil {
+		return err
+	}
+	log.Printf("agent: an event cannot be delivered (%s); kept in %s", why, filepath.Join(s.q.Dir, name))
+	return nil
+}
+
+func (s *queueSender) post(ctx context.Context, path string, body []byte) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "POST", s.endpoint+path, bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	reply, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	return resp.StatusCode, reply, err
+}
+
+func (s *queueSender) flush(ctx context.Context) (int, error) {
+	names, _, err := s.q.files()
 	if err != nil {
 		return 0, err
 	}
-	names := []string{}
-	for _, v := range entries {
-		if strings.HasSuffix(v.Name(), ".json") {
-			names = append(names, v.Name())
-		}
-	}
-	sort.Strings(names)
 	sent := 0
-	for _, name := range names {
-		path := filepath.Join(q.Dir, name)
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return sent, err
+	for len(names) > 0 {
+		// Whole files, up to one request's worth.
+		var files []queuedFile
+		var events []json.RawMessage
+		size := 0
+		for len(names) > 0 {
+			n := queuedIn(names[0])
+			if len(events) > 0 && len(events)+n > eventBatchMax {
+				break
+			}
+			f, err := s.read(names[0])
+			if err != nil {
+				return sent, err
+			}
+			fsize := 0
+			for _, e := range f.events {
+				fsize += len(e) + 1
+			}
+			if len(events) > 0 && size+fsize > eventBatchBytes {
+				break
+			}
+			names = names[1:]
+			files, events, size = append(files, f), append(events, f.events...), size+fsize
 		}
-		req, err := http.NewRequestWithContext(ctx, "POST", endpoint+"/v1/events", strings.NewReader(string(b)))
-		if err != nil {
-			return sent, err
+		if time.Now().Before(s.singleUntil) {
+			n, err := s.sendSingly(ctx, files)
+			sent += n
+			if err != nil {
+				return sent, err
+			}
+			continue
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := client.Do(req)
-		if err != nil {
-			return sent, err
+		if len(events) > 0 {
+			body, err := json.Marshal(events)
+			if err != nil {
+				return sent, err
+			}
+			code, reply, err := s.post(ctx, "/v1/events/batch", body)
+			if err != nil {
+				return sent, err
+			}
+			if code == http.StatusNotFound || code == http.StatusMethodNotAllowed {
+				if s.singleUntil.IsZero() {
+					log.Printf("agent: the server does not take batches of events (older than this agent); sending one at a time, which is slow")
+				}
+				s.singleUntil = time.Now().Add(batchRouteRetry)
+				n, err := s.sendSingly(ctx, files)
+				sent += n
+				if err != nil {
+					return sent, err
+				}
+				continue
+			}
+			if code != http.StatusOK {
+				return sent, fmt.Errorf("ingest returned %d", code)
+			}
+			var r eventBatchReply
+			if err := json.Unmarshal(reply, &r); err != nil {
+				return sent, fmt.Errorf("unreadable ingest reply: %w", err)
+			}
+			for _, i := range r.Rejected {
+				if i >= 0 && i < len(events) {
+					if err := s.setAside(events[i], "the server refused it"); err != nil {
+						return sent, err
+					}
+				}
+			}
+			sent += len(events) - len(r.Rejected)
 		}
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return sent, fmt.Errorf("ingest returned %d", resp.StatusCode)
+		for _, f := range files {
+			if err := os.Remove(filepath.Join(s.q.Dir, f.name)); err != nil {
+				return sent, err
+			}
+			delete(s.singleSent, f.name)
 		}
-		if err := os.Remove(path); err != nil {
-			return sent, err
-		}
-		sent++
 	}
 	return sent, nil
 }
 
-func (q Queue) Pending() (int, error) {
-	entries, err := os.ReadDir(q.Dir)
-	if os.IsNotExist(err) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			n++
+// sendSingly is delivery to a server without the batch route. A file is removed when all its events are
+// acknowledged; how far it got is kept in memory, so a restart sends some again and the server ignores them.
+func (s *queueSender) sendSingly(ctx context.Context, files []queuedFile) (int, error) {
+	sent := 0
+	for _, f := range files {
+		for i := s.singleSent[f.name]; i < len(f.events); i++ {
+			select {
+			case <-ctx.Done():
+				return sent, ctx.Err()
+			case <-time.After(time.Until(s.lastSingle.Add(singleSpacing))):
+			}
+			s.lastSingle = time.Now()
+			code, _, err := s.post(ctx, "/v1/events", f.events[i])
+			if err != nil {
+				return sent, err
+			}
+			if code != http.StatusOK {
+				return sent, fmt.Errorf("ingest returned %d", code)
+			}
+			s.singleSent[f.name] = i + 1
+			sent++
 		}
+		if err := os.Remove(filepath.Join(s.q.Dir, f.name)); err != nil {
+			return sent, err
+		}
+		delete(s.singleSent, f.name)
 	}
-	return n, nil
+	return sent, nil
 }
+
 func SendHeartbeat(ctx context.Context, endpoint, token, host, sensor string, queued int, client *http.Client) error {
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Second}
@@ -163,139 +408,4 @@ func SendHeartbeat(ctx context.Context, endpoint, token, host, sensor string, qu
 		return fmt.Errorf("heartbeat returned %d", resp.StatusCode)
 	}
 	return nil
-}
-
-// enqueueAll persists events until ctx is cancelled. Each one is synced to
-// disk, so a first pass over a busy host can take minutes on a slow disk and
-// must not hold up shutdown.
-func enqueueAll(ctx context.Context, q Queue, events []Event) error {
-	for _, e := range events {
-		if ctx.Err() != nil {
-			return nil
-		}
-		if err := q.Enqueue(e); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func RunAgent(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, q Queue) error {
-	return RunAgentWithOptions(ctx, scanner, endpoint, token, interval, q, nil, "")
-}
-
-func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, q Queue, client *http.Client, fileRoot string) error {
-	if interval < time.Second {
-		return errors.New("interval must be >=1s")
-	}
-	kernel, err := WatchEBPF(ctx)
-	if err != nil || kernel == nil {
-		kernel, err = WatchExec(ctx)
-		if err != nil {
-			kernel = nil
-		}
-	} // eBPF pin → proc connector → polling
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	heartbeat := time.NewTicker(30 * time.Second)
-	defer heartbeat.Stop()
-	retry := time.NewTicker(2 * time.Second)
-	var files *FileScanner
-	if fileRoot != "" {
-		files = NewFileScanner(fileRoot, scanner.Host)
-		_, err := files.Scan(time.Now())
-		if err != nil {
-			return err
-		}
-	}
-	fileTicker := time.NewTicker(3 * time.Second)
-	defer fileTicker.Stop()
-	defer retry.Stop()
-	var sigLog signalLogger
-	collect := func() error {
-		if err := enqueueAll(ctx, q, scanner.DrainKernelExecs()); err != nil {
-			return err
-		}
-		if err := enqueueAll(ctx, q, scanner.Scan(time.Now())); err != nil {
-			return err
-		}
-		if _, err := scanner.CollectSignals(ctx, endpoint, token, client, time.Now()); ctx.Err() == nil {
-			sigLog.report(err) // best effort: a failure here never stops the agent
-		}
-		return nil
-	}
-	if err := collect(); err != nil {
-		return err
-	}
-	if ctx.Err() != nil {
-		return nil
-	}
-	_, _ = q.Flush(ctx, endpoint, token, client)
-	// Events can be accepted while heartbeats are refused (the admin token is
-	// not a host credential), which leaves the fleet view showing no online
-	// agent. Say so, once per change.
-	var lastBeat string
-	heartbeats := newHeartbeater(endpoint, token, scanner.Host, q.Dir, client)
-	beat := func(count int) {
-		msg := ""
-		if err := heartbeats.send(ctx, string(ProbeSensor()), count); err != nil && ctx.Err() == nil {
-			msg = err.Error()
-		}
-		if msg != "" && msg != lastBeat {
-			log.Printf("agent: heartbeat failed, this host will not show as online: %s (heartbeats need an enrolled per-host credential)", msg)
-		}
-		lastBeat = msg
-	}
-	if count, err := q.Pending(); err == nil {
-		beat(count)
-	}
-	// Host inventories (persistence/firewall/browser/sbom) — observation only.
-	go RunHostCollectors(ctx, endpoint, token, scanner.Host, client)
-	// Default FIM roots when -watch-files unset: observe /etc metadata.
-	if fileRoot == "" {
-		if _, err := os.Stat("/etc"); err == nil {
-			files = NewFileScanner("/etc", scanner.Host)
-			_, _ = files.Scan(time.Now())
-		}
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-heartbeat.C:
-			count, err := q.Pending()
-			if err == nil {
-				beat(count)
-			}
-		case pid, ok := <-kernel:
-			if !ok {
-				kernel = nil
-				continue
-			}
-			if e, found := scanner.ScanPID(pid, time.Now()); found {
-				if err := q.Enqueue(e); err != nil {
-					return err
-				}
-			}
-		case <-ticker.C:
-			if err := collect(); err != nil {
-				return err
-			}
-		case <-fileTicker.C:
-			if files != nil {
-				if events, err := files.Scan(time.Now()); err == nil {
-					for _, e := range events {
-						if err := SendFileEvent(ctx, endpoint, token, e, client); err != nil { // file events need durable delivery; never drop silently
-							_ = SpoolFileEvent(q.Dir+"-files", e)
-						}
-					}
-				}
-			}
-		case <-retry.C:
-			if files != nil {
-				_ = FlushFileEvents(ctx, q.Dir+"-files", endpoint, token, client)
-			}
-			_, _ = q.Flush(ctx, endpoint, token, client)
-		}
-	}
 }

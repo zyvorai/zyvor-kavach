@@ -462,6 +462,32 @@ func (p *pgState) appendLine(name, path string, line []byte, queue bool) error {
 	return err
 }
 
+// appendLines adds many lines to one ledger in a single transaction: all of them or none.
+func (p *pgState) appendLines(name, path string, lines [][]byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.adoptLocked(name, path, true); err != nil {
+		return err
+	}
+	if err := p.flushLocked(); err != nil {
+		return err
+	}
+	err := p.inTx(pgTimeout, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kavach_ledger (name, line) SELECT $1, t.line FROM unnest($2::bytea[]) WITH ORDINALITY AS t(line, n) ORDER BY t.n`, name, lines); err != nil {
+			return err
+		}
+		return own(ctx, tx, name)
+	})
+	if err != nil {
+		return err
+	}
+	p.known[name] = true
+	for _, l := range lines {
+		p.sizes[name] += int64(len(l) + 1)
+	}
+	return nil
+}
+
 func (p *pgState) eachLine(name, path string, fn func(seq int64, line []byte)) error {
 	p.mu.Lock()
 	err := p.adoptLocked(name, path, true)

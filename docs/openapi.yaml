@@ -501,6 +501,25 @@ paths:
       responses:
         "200":
           description: findings count
+  /v1/events/batch:
+    post:
+      summary: Ingest up to 500 process events with one disk sync
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Event"
+      responses:
+        "200":
+          description: >-
+            accepted and findings counts; rejected lists the positions of events that are missing fields and will
+            never be accepted. Events already seen are accepted again and stored once.
+        "401":
+          description: an event names a host the credential is not for; nothing is stored
+        "500":
+          description: storage error; send the batch again
   /v1/network-events:
     post:
       summary: Ingest Netra network event

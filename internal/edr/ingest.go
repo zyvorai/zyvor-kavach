@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -107,6 +108,7 @@ func appendRecords(path string, values []any) error {
 		return nil
 	}
 	var buf []byte
+	var lines [][]byte
 	p, name, db := inDatabase(path)
 	for _, v := range values {
 		b, err := json.Marshal(v)
@@ -114,15 +116,13 @@ func appendRecords(path string, values []any) error {
 			return err
 		}
 		if db {
-			if err := p.appendLine(name, path, b, false); err != nil {
-				return err
-			}
+			lines = append(lines, b)
 			continue
 		}
 		buf = append(append(buf, b...), '\n')
 	}
 	if db {
-		return nil
+		return p.appendLines(name, path, lines) // one transaction
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err != nil {
@@ -132,7 +132,7 @@ func appendRecords(path string, values []any) error {
 	if _, err = f.Write(buf); err != nil {
 		return err
 	}
-	return f.Sync()
+	return syncFile(f)
 }
 
 func appendRecord(path string, value any) error {
@@ -151,7 +151,7 @@ func appendRecord(path string, value any) error {
 	if _, err = f.Write(append(b, '\n')); err != nil {
 		return err
 	}
-	return f.Sync()
+	return syncFile(f)
 }
 func (s *Store) loadEvents() error {
 	corrupt := false
@@ -260,6 +260,98 @@ func (s *Store) Ingest(e Event) ([]Finding, error) {
 		}
 	}
 	return findings, nil
+}
+
+// IngestBatch is Ingest for many events at once: the event lines are written with one sync, then the findings they
+// raise with one more, before anything is acknowledged. Events already seen are skipped. On an error no event of the
+// batch is marked as seen, so sending the batch again processes it again; the ledger may then hold a line twice.
+func (s *Store) IngestBatch(events []Event) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var fresh []Event
+	var keys []string
+	var lines []any
+	inBatch := map[string]struct{}{}
+	at := time.Now().UTC()
+	for i := range events {
+		e := events[i]
+		if len(e.ID) > 128 {
+			return 0, fmt.Errorf("oversized id")
+		}
+		key := "p:" + eventID(e)
+		if _, ok := s.seen[key]; ok {
+			continue
+		}
+		if _, ok := inBatch[key]; ok {
+			continue
+		}
+		inBatch[key] = struct{}{}
+		fresh, keys = append(fresh, e), append(keys, key)
+		lines = append(lines, ledgerEntry{At: at, Process: &e})
+	}
+	if len(fresh) == 0 {
+		return 0, nil
+	}
+	if err := appendRecords(s.eventPath, lines); err != nil {
+		return 0, err
+	}
+	var findings []Finding
+	for _, e := range fresh {
+		findings = append(findings, Detect(e)...)
+		for _, n := range s.networkEvents {
+			if correlates(e, n) {
+				findings = append(findings, correlationFinding(e, n))
+			}
+		}
+	}
+	if err := s.appendFindingsLocked(findings); err != nil {
+		return len(findings), err
+	}
+	for _, key := range keys {
+		s.markSeen(key)
+	}
+	s.recentEvents = append(s.recentEvents, fresh...)
+	s.trimRecent()
+	s.eventRetention.apply(s.eventPath, time.Now())
+	return len(findings), nil
+}
+
+// appendFindingsLocked is appendFindingLocked for many findings. The file store writes them with one sync; a shared
+// backend takes them one at a time.
+func (s *Store) appendFindingsLocked(in []Finding) error {
+	if s.shared() || s.backend != nil {
+		var first error
+		for _, x := range in {
+			if err := s.appendFindingLocked(x); err != nil && first == nil {
+				first = err
+			}
+		}
+		return first
+	}
+	var keep []Finding
+	var values []any
+	for _, x := range in {
+		if ruleShadowed(x) || exceptionSuppress(x) {
+			continue
+		}
+		keep, values = append(keep, x), append(values, x)
+	}
+	if len(keep) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
+		return err
+	}
+	if err := appendRecords(s.path, values); err != nil {
+		return err
+	}
+	for _, x := range keep {
+		s.keepLocked(x)
+		if DefaultSIEM != nil {
+			DefaultSIEM.ExportFinding(x)
+		}
+	}
+	return nil
 }
 func correlates(e Event, n NetworkEvent) bool {
 	d := e.Time.Sub(n.Time)

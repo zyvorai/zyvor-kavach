@@ -120,12 +120,26 @@ tests' file names or strings.
 ## Limits of the new sensor code
 
 - Every exec is now a process event: more events, more disk (the ledgers are capped) and more rule evaluations. Load
-  on a busy host was not measured. Losses at the agent queue are counted as `sensor_loss` with key `exec_process`.
+  on a busy host was not measured in this evaluation (see below). Losses at the agent queue are counted as `sensor_loss` with key `exec_process`.
 - argv is read after the exec from user memory and cut at 2047 bytes. A process can rewrite it.
 - File rules exclude known programs by their 15-character name, which any program can give itself.
 - Only `openat` is watched (not `openat2` or `creat`), and a relative path is reported as written.
 - The sensor is opt-in. A default install gets only the rule changes.
 - Verified on arm64 6.8 here; CI loads the objects on its x86-64 and arm64 runners.
+
+## The first real deployment fell behind
+
+The sensor figures above come from a lightly loaded throwaway VM with a fast disk, running one test at a time. Nothing
+here measured throughput. On the first real host (single-node k3s, slow `fsync`, about 4 execs a second) the agent
+with the `exec` sensor could not keep up: its queue grew by about 4 files a second past 1,700, heartbeats stopped, the
+server showed the host offline and kernel telemetry froze for minutes. The deployment was rolled back. The causes were
+a disk sync and a directory listing for every event, one request and one server sync per event, and one loop that did
+all of that before it could heartbeat.
+
+What changed: events are written, sent and stored in batches with one sync each, and heartbeats, queue writing and
+sending run independently. In a test on a developer Mac with every sync slowed by 50 ms, the old code delivered about
+6 events a second and the new code kept up with 100 a second (`TestAgentKeepsUpWithExecsOnSlowDisk`). That is a
+simulation with no kernel sensor attached; the change has not yet run on the host where the problem was seen.
 
 ## Regression check in CI
 
