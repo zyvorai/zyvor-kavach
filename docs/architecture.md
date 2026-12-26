@@ -233,7 +233,7 @@ Chart: `helm/kavach`. Deploy script: `scripts/deploy-remote.sh`, gated by the te
 | Findings window | Only the newest 1000 findings are served from memory; exports and metrics reflect that window |
 | Evaluation budget | Telemetry and cloud-audit batches are evaluated within a time budget (150 ms and 2 s); the rest are stored or counted as `not_evaluated` |
 | Push sink failures | SIEM push is fire-and-forget with no retry; use pull export with a cursor for completeness |
-| Several controller replicas | Not supported: only findings can be shared (`KAVACH_STORE=postgres`); the rest of the state is file-backed by a single process ([ha.md](ha.md)) |
+| Several controller replicas | Not supported: with `KAVACH_STORE=postgres` some state is in the database, but one controller holds the writer lock and a second is refused ([ha.md](ha.md)) |
 | Database unreachable (`KAVACH_STORE=postgres`) | `/readyz` answers 503, ingest that produces a finding returns an error, and unwritten findings are held in memory and retried |
 
 ---

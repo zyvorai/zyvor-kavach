@@ -65,7 +65,7 @@ func openActionLog(path string) *actionLog {
 }
 
 func readActions(path string, each func(actionEntry, bool)) error {
-	f, err := os.Open(path)
+	f, err := stateOpen(path)
 	if err != nil {
 		return err
 	}
@@ -99,18 +99,10 @@ func (a *actionLog) add(e actionEntry) {
 	if a.path == "" {
 		return
 	}
-	if st, err := os.Stat(a.path); err == nil && st.Size() >= actionMaxSize {
-		_ = os.Rename(a.path, a.path+".1")
+	if size, ok := stateSize(a.path); ok && size >= actionMaxSize {
+		_ = stateRename(a.path, a.path+".1")
 	}
-	b, _ := json.Marshal(e)
-	f, err := os.OpenFile(a.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err == nil {
-		_, err = f.Write(append(b, '\n'))
-		if cerr := f.Close(); err == nil {
-			err = cerr
-		}
-	}
-	if err != nil {
+	if err := appendAction(a.path, e); err != nil {
 		log.Printf("audit: action not written: %v", err)
 	}
 }
@@ -137,6 +129,23 @@ func (a *actionLog) verify() (entries int, broken int64) {
 	_ = readActions(a.path+".1", walk)
 	_ = readActions(a.path, walk)
 	return entries, broken
+}
+
+// appendAction adds one line to the audit file. Unlike appendRecord it does not sync the file.
+func appendAction(path string, e actionEntry) error {
+	if _, _, ok := inDatabase(path); ok {
+		return appendRecordQueued(path, e)
+	}
+	b, _ := json.Marshal(e)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(b, '\n'))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 func recordAction(actor, role, method, path string, status int) {

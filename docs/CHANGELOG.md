@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Identity state in Postgres.** With `KAVACH_STORE=postgres`, users, sessions, personal tokens, agent credentials and the action audit record are kept in the database too; existing files (and findings, into an empty table) are imported once. A second controller on the same database is now refused. Schema version 2, so back up before upgrading.
 - **`kavachctl xdr timeline|edges`.** The Netra XDR timeline and observed edges from the command line.
 - **Containment ledger.** Approve, reject or withdraw requests, with history, on the Hosts page; the ledger now survives a restart; the requester is taken from the credential. Nothing is ever enforced.
 - **Console appearance** follows Zyvor Machina's Liquid Glass tokens (page and surface colours, hairlines, text greys, 20px cards).
