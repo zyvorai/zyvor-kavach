@@ -167,6 +167,24 @@ type detectionState struct {
 var detectionMu sync.Mutex
 var detectionStates = map[string]detectionState{}
 
+// incidentDetectionStatus is what an incident's state means for the detection of the same finding. The two are one
+// piece of work seen on two pages, so a finding resolved on one must not still read "new" on the other.
+var incidentDetectionStatus = map[string]string{"open": "new", "investigating": "in_progress", "resolved": "closed", "false_positive": "false_positive"}
+
+// setDetectionFromIncident carries an incident transition over to the detection, keeping its assignee. A later
+// triage of the detection overrides it. Metrics read the incident ledger itself, so nothing is logged here.
+func setDetectionFromIncident(a IncidentAction) {
+	status, ok := incidentDetectionStatus[a.Status]
+	if !ok {
+		return
+	}
+	detectionMu.Lock()
+	defer detectionMu.Unlock()
+	st := detectionStates["det-"+a.FindingID]
+	st.Status = status
+	detectionStates["det-"+a.FindingID] = st
+}
+
 func MapDetection(f Finding) Detection {
 	m, ok := mitreForFinding(f) // ok=false: explicit unmapped, never a guessed technique
 	xdr := false
