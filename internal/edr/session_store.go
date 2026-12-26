@@ -14,9 +14,10 @@ import (
 
 // Console-user sessions are recorded on the server as well as signed into the cookie, so a person can see where they
 // are signed in, end one, and so a password change or a reset can end the others. (A shared-token session stays a
-// plain signed cookie: it names nobody, so there is nobody to list it under.)
+// plain signed cookie: it names nobody, so there is nobody to list it under.) The exception is "keep me signed in":
+// such a sign-in lasts for days, so it is always recorded, the shared token's under sharedSessionUser.
 //
-// The record is small and short-lived: an hour, the same as the cookie. It is kept in a file so a restart does not
+// A record lives as long as its cookie: an hour, or KAVACH_REMEMBER_DAYS when remembered. It is kept in a file so a restart does not
 // sign everybody out, and so a revoked session does not come back to life with the process.
 
 const (
@@ -34,6 +35,9 @@ type consoleSession struct {
 	Addr    string    `json:"addr,omitempty"`
 	Agent   string    `json:"agent,omitempty"`
 	Role    string    `json:"role,omitempty"` // single sign-on only: the role the provider gave at sign-in
+	// Remembered marks a "keep me signed in" record; Stamp is what it was made with (see credentialStamp).
+	Remembered bool   `json:"remembered,omitempty"`
+	Stamp      string `json:"stamp,omitempty"`
 }
 
 // SessionStore holds the open console-user sessions.
@@ -102,19 +106,29 @@ func (s *SessionStore) Create(user, addr, agent string) (string, error) {
 
 // CreateWithRole is Create for a sign-in whose role is not in the user store.
 func (s *SessionStore) CreateWithRole(user, role, addr, agent string) (string, error) {
+	now := s.now()
+	return s.add(consoleSession{User: user, Created: now.UTC(), Expires: now.Add(sessionLifetime).UTC(), Addr: addr, Agent: agent, Role: role})
+}
+
+// CreateRemembered records a "keep me signed in" sign-in that ends at expires.
+func (s *SessionStore) CreateRemembered(user, stamp, addr, agent string, expires time.Time) (string, error) {
+	return s.add(consoleSession{User: user, Created: s.now().UTC(), Expires: expires.UTC(), Addr: addr, Agent: agent, Remembered: true, Stamp: stamp})
+}
+
+func (s *SessionStore) add(c consoleSession) (string, error) {
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
 	id := hex.EncodeToString(raw)
-	if len(agent) > maxSessionAgentLen {
-		agent = agent[:maxSessionAgentLen]
+	if len(c.Agent) > maxSessionAgentLen {
+		c.Agent = c.Agent[:maxSessionAgentLen]
 	}
-	now := s.now()
+	c.ID = id
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.byID[id] = consoleSession{ID: id, User: user, Created: now.UTC(), Expires: now.Add(sessionLifetime).UTC(), Addr: addr, Agent: agent, Role: role}
-	s.evictLocked(strings.ToLower(user), maxSessionsPerUser)
+	s.byID[id] = c
+	s.evictLocked(strings.ToLower(c.User), maxSessionsPerUser)
 	s.evictLocked("", maxSessionsTotal)
 	s.saveLocked()
 	return id, nil
@@ -143,6 +157,28 @@ func (s *SessionStore) Valid(id, user string) bool {
 	defer s.mu.Unlock()
 	c, ok := s.byID[id]
 	return ok && strings.EqualFold(c.User, user) && c.Expires.After(s.now())
+}
+
+// ValidRemembered is Valid for a remembered sign-in: the cookie's expiry and the credentials it was made with must
+// still be the recorded ones, and it must be younger than the longest a sign-in may now last.
+func (s *SessionStore) ValidRemembered(id, user, stamp string, exp int64, longest time.Duration) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.byID[id]
+	now := s.now()
+	return ok && c.Remembered && strings.EqualFold(c.User, user) && c.Stamp == stamp && c.Expires.Unix() == exp &&
+		c.Expires.After(now) && c.Created.Add(longest).After(now)
+}
+
+// Restamp moves a remembered sign-in to new credentials: the one a person changed their password from carries on.
+func (s *SessionStore) Restamp(id, stamp string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c, ok := s.byID[id]; ok && c.Remembered {
+		c.Stamp = stamp
+		s.byID[id] = c
+		s.saveLocked()
+	}
 }
 
 // Role is the role recorded with a sign-in.
