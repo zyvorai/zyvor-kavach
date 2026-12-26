@@ -38,12 +38,21 @@ paths:
       responses:
         "200": { description: OK }
         "401": { description: Unauthorized }
-  /v1/guestkit/report:
-    post:
-      summary: "Ingest an offline GuestKit inspection report as findings"
+  /v1/guestkit/assets:
+    get:
+      summary: "Offline VM assets from GuestKit reports"
       responses:
         "200": { description: OK }
         "401": { description: Unauthorized }
+  /v1/guestkit/report:
+    post:
+      summary: "Admin: ingest GuestKit inspect or security-profile JSON (max 4 MiB); host= overrides the host name"
+      responses:
+        "200": { description: OK }
+        "400": { description: Not a usable report }
+        "401": { description: Unauthorized }
+        "403": { description: Not an admin }
+        "413": { description: Too large }
   /v1/k8s/summary:
     get:
       summary: "Kubernetes observation summary"

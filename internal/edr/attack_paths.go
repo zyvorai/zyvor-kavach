@@ -157,7 +157,8 @@ func ClassifyAPFinding(f APFinding, stored bool) []string {
 			}
 		}
 	}
-	if len(kinds) == 0 && stored && (sev == "high" || sev == "critical") {
+	// An offline image's configuration issue is not activity seen on a running asset.
+	if len(kinds) == 0 && stored && (sev == "high" || sev == "critical") && !slices.Contains(f.Tags, "offline-vm") {
 		kinds = append(kinds, APActive)
 	}
 	return kinds

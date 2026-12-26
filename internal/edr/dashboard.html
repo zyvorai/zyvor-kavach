@@ -2189,6 +2189,13 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           </table>
         </div>
       </div>
+      <p class="table-caption table-caption--spaced">Offline VMs (GuestKit reports, no agent)</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Host</th><th>OS</th><th>Score</th><th>Issues</th><th>Packages</th><th>Inspected</th></tr></thead>
+          <tbody id="offline-vm-rows"></tbody>
+        </table>
+      </div>
     </section>
 
     <section id="page-prevent" class="page" hidden>
@@ -5373,6 +5380,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (current === 'xdr' && typeof loadXdr === 'function') loadXdr();
     if (current === 'fleet' && typeof loadK8sAssets === 'function') loadK8sAssets();
     if (current === 'hosts' && typeof loadContainLedger === 'function') loadContainLedger();
+    if (current === 'hosts' && typeof loadOfflineVMs === 'function') loadOfflineVMs();
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
     if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
@@ -6877,6 +6885,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       renderIntegrations(siem || {}, sensor || {});
       renderDetections(detections);
       renderHosts(hosts);
+      loadOfflineVMs();
       renderActors(actors);
       renderIOCs(iocs);
       const ind = $('indicator-rows');
@@ -11760,6 +11769,13 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('xdr-go').addEventListener('click', loadXdr);
   $('xdr-host').addEventListener('change', loadXdr);
   $('xdr-kind').addEventListener('change', loadXdr);
+  /* offline VMs */
+  async function loadOfflineVMs() {
+    try {
+      const r = await pgApi('/v1/guestkit/assets');
+      pxFill('offline-vm-rows', 6, r.assets, 'No offline VMs', 'Import a GuestKit report with kavachctl guestkit ingest.', (tb, x) => tableRow(tb, [x.host, [x.distribution || x.os_type, x.version].filter(Boolean).join(' ') || '-', x.score + ' (' + x.level + ')', Object.values(x.issues || {}).reduce((n, l) => n + (l || []).length, 0), x.package_count || '-', pxTime(x.ingested_at)]));
+    } catch (e) { pxFail('offline-vm-rows', 6, 'offline VMs', e); }
+  }
 
   /* prevalence */
   async function pvFirstSeen() {
