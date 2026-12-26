@@ -261,7 +261,7 @@ func Detect(e Event) []Finding {
 		if ioa.Description != "" {
 			desc += " — " + ioa.Description
 		}
-		add("ioa-"+ioa.ID, sev, desc, "ioa", ioa.TechniqueID)
+		add(ioaRuleName(ioa.ID), sev, desc, "ioa", ioa.TechniqueID)
 	}
 	for _, rule := range MatchCustomRules(haystack) {
 		name, _ := rule["name"].(string)

