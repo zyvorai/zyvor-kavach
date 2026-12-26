@@ -284,3 +284,17 @@ network where pid > 0 | distinct dst_ip by host
 `count [by f1[, f2]]` or `distinct f [by f1[, f2]]`, then optionally `where count >= N` (or `>`, `==`). The scan cap
 and time budget of a plain query apply; at most 1000 groups and 100 rows are returned, and `truncated` says when more
 existed. Sequences, saved searches and scheduled detections do not take aggregations.
+
+## Containment request ledger
+
+**Hosts** lists every containment or lift request with who asked, its status and its history, and lets you approve,
+reject or withdraw one that is still waiting (`POST /v1/containment/{id}/decision`). It is a record: Kavach never
+isolates or changes a host, approved or not. A signed-in user (or personal token) cannot approve their own request;
+with the shared token Kavach cannot tell people apart, records `shared credential` (with any name the client claimed
+marked as claimed) and cannot enforce a second person. Requests are kept in `<store>.containment.json` (the last
+2,000); before this they were lost on restart.
+
+## Appearance
+
+Surfaces, hairlines, text greys, card radius and the glass of the navigation and toolbars follow the tokens of
+Zyvor Machina's `web/src/styles/tokens.css`, in light and dark.

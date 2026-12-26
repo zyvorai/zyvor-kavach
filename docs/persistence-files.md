@@ -40,6 +40,7 @@ The findings file itself is read line by line; lines that do not parse are skipp
 | `<store>.incidents` | Append-only JSON-lines incident workflow ledger (finding id, status, actor, time). Feeds `GET /v1/incidents` and the SOC metrics (`docs/observability.md`). A corrupt file is moved aside to `.corrupt-<unixtime>` and the ledger restarts empty, see above |
 | `<store>.transitions` | Append-only log of detection-triage status transitions, merged with `.incidents` when computing MTTA/MTTR (`GET /v1/soc/metrics`) |
 | `<store>.events.k8s.json` | Imported Hubble edges, cluster inventory, KubeVirt VM events and the ids of findings already raised ([kubernetes.md](kubernetes.md)). Corrupt file is renamed aside at startup |
+| `<store>.containment.json` | Containment request ledger with its history (record only; [console.md](console.md)). Corrupt file is renamed aside at startup |
 | `<store>.events.telemetry` | Ring buffer of typed telemetry (registry, dns, auth, module; 5000 per type; `docs/telemetry-types.md`). Corrupt file is renamed aside at startup |
 | `<store>.events` | Append-only JSON-lines ledger of process, network and file events (retention purge rewrites it; contains full command lines and paths, so treat as personal data) |
 | `<store>.cases.json` | Incident cases (title, severity, status, assignee, comments, linked findings), written atomically |

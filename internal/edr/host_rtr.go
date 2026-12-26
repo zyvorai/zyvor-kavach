@@ -17,14 +17,15 @@ type HostGroup struct {
 }
 
 type ContainmentRequest struct {
-	ID       string    `json:"id"`
-	Host     string    `json:"host"`
-	Action   string    `json:"action"` // contain_request | lift_request
-	Actor    string    `json:"actor"`
-	Note     string    `json:"note"`
-	Status   string    `json:"status"` // recorded (never enforced)
-	Time     time.Time `json:"time"`
-	Enforced bool      `json:"enforced"`
+	ID       string                `json:"id"`
+	Host     string                `json:"host"`
+	Action   string                `json:"action"` // contain_request | lift_request
+	Actor    string                `json:"actor"`
+	Note     string                `json:"note"`
+	Status   string                `json:"status"` // recorded | approved | rejected | withdrawn (never enforced)
+	Time     time.Time             `json:"time"`
+	Enforced bool                  `json:"enforced"`
+	History  []ContainmentDecision `json:"history,omitempty"`
 }
 
 type RTRSession struct {
@@ -62,6 +63,12 @@ var rtrAllowlist = map[string]string{
 }
 
 func RegisterHostMgmt(mux *http.ServeMux, token string, store *Store, registry *CredentialRegistry) {
+	path := ""
+	if store != nil && store.path != "" {
+		path = store.path + ".containment.json"
+	}
+	loadContainment(path)
+	mux.HandleFunc("POST /v1/containment/{id}/decision", decideContainment(token))
 	mux.HandleFunc("GET /v1/hosts", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r, token) {
 			return
@@ -92,12 +99,10 @@ func RegisterHostMgmt(mux *http.ServeMux, token string, store *Store, registry *
 			}
 		}
 		containMu.Lock()
-		for _, c := range containment {
-			if c.Action == "contain_request" {
-				if h := hosts[c.Host]; h != nil {
-					h["containment_requested"] = true
-					h["contained"] = false // never enforced
-				}
+		for name, h := range hosts {
+			if containRequested(containment, name) {
+				h["containment_requested"] = true
+				h["contained"] = false // never enforced
 			}
 		}
 		containMu.Unlock()
@@ -143,8 +148,14 @@ func RegisterHostMgmt(mux *http.ServeMux, token string, store *Store, registry *
 		if !requireAuth(w, r, token) {
 			return
 		}
+		host, status := r.URL.Query().Get("host"), r.URL.Query().Get("status")
+		out := []ContainmentRequest{}
 		containMu.Lock()
-		out := append([]ContainmentRequest{}, containment...)
+		for _, c := range containment {
+			if (host == "" || c.Host == host) && (status == "" || c.Status == status) {
+				out = append(out, c)
+			}
+		}
 		containMu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(out)
@@ -166,18 +177,28 @@ func RegisterHostMgmt(mux *http.ServeMux, token string, store *Store, registry *
 			http.Error(w, "invalid action", 400)
 			return
 		}
-		req.ID = "cnt-" + time.Now().UTC().Format("20060102150405.000")
-		req.Time = time.Now().UTC()
-		req.Status = "recorded"
-		req.Enforced = false
-		if req.Actor == "" {
-			req.Actor = "console"
+		if len(req.Host) > 255 {
+			http.Error(w, "invalid", 400)
+			return
 		}
-		req.Note = strings.TrimSpace(req.Note + " | observation-only: network isolation is never applied by Kavach")
+		now := time.Now().UTC()
+		req.Time, req.Status, req.Enforced = now, "recorded", false
+		req.Actor, _ = containActor(r, token, req.Actor)
+		req.Note = strings.TrimSpace(apClip(req.Note, 500) + " | observation-only: network isolation is never applied by Kavach")
+		req.History = []ContainmentDecision{{Time: now, Actor: req.Actor, Decision: "recorded"}}
 		containMu.Lock()
+		req.ID = newContainID(now, len(containment))
 		containment = append(containment, req)
+		if len(containment) > containMax {
+			containment = containment[len(containment)-containMax:]
+		}
+		err := saveContainmentLocked()
 		containMu.Unlock()
-		AppendAudit(token, "containment."+req.Action, req.Host)
+		if err != nil {
+			http.Error(w, "storage error", 500)
+			return
+		}
+		AppendAudit(token, "containment."+req.Action, req.Host+" by "+req.Actor)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(req)
 	})

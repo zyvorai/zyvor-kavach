@@ -6,6 +6,8 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Containment ledger.** Approve, reject or withdraw requests, with history, on the Hosts page; the ledger now survives a restart; the requester is taken from the credential. Nothing is ever enforced.
+- **Console appearance** follows Zyvor Machina's Liquid Glass tokens (page and surface colours, hairlines, text greys, 20px cards).
 - **India finance content.** Eleven `fin-in-*` rules with positive and negative examples, an informational RBI/IRDAI mapping (no compliance claim) and an India filter on the Finance page. The India filter now matches whole words (it matched "upi" inside "occupied").
 - **Rule fixes.** IOA findings are named `ioa-1`, `ioa-2`, `ioa-3` instead of `ioa-ioa-1` and so on (also custom IOAs whose id starts with `ioa-`); update exceptions or feedback keyed on the old names. `macos-reverse-shell-dev-tcp` is removed: it matched on Linux too and duplicated `lx-` reverse-shell rules.
 - **AI assist and hunt.** `kavach-seq` single-event queries can end in `| count` or `| distinct` with a threshold (bounded); `GET /v1/ai/next` and the AI Hub suggest what to look at; `/v1/ai/brief` adds network (Netra), exposure, offline VM and Kubernetes context, takes the newest findings and lists top rules in a stable order. No model needed.

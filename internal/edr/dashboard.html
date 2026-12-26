@@ -8,14 +8,14 @@
 <style>
 :root {
   color-scheme: light;
-  --bg-page: #ffffff;
-  --bg-glass: rgba(251, 251, 253, 0.8);
+  --bg-page: #f5f5f7;
+  --bg-glass: rgba(255, 255, 255, 0.85);
   --surface-1: #ffffff;
-  --surface-hover: #f5f5f7;
+  --surface-hover: #f0f0f3;
   --text-primary: #1d1d1f;
-  --text-secondary: #636366;
-  --text-tertiary: #6e6e73;
-  --text-faint: #767679;
+  --text-secondary: #515154;
+  --text-tertiary: #636368;
+  --text-faint: #6e6e73;
   --bg-elevated: #ffffff;
   --apple-blue: #0071e3;
   --viz-critical: #d70015;
@@ -27,13 +27,13 @@
   --apple-link: #0066cc;
   --zyvor-orange: #ff5a15;
   --zyvor-orange-deep: #cc420a;
-  --hairline: rgba(0, 0, 0, 0.1);
+  --hairline: #e2e2e7;
   --hairline-1: var(--hairline);
   --border: #d2d2d7;
   --border-strong: #c7c7cc;
   --fill-tertiary: rgba(0, 0, 0, 0.04);
   --hover-fill: rgba(0, 0, 0, 0.04);
-  --nav-bg: rgba(251, 251, 253, 0.8);
+  --nav-bg: rgba(255, 255, 255, 0.85);
   --nav-link: rgba(0, 0, 0, 0.8);
   --nav-link-active: #1d1d1f;
   --danger: #ff3b30;
@@ -76,7 +76,7 @@
   --shell-max: 1800px;
   --radius-sm: 10px;
   --radius-md: 12px;
-  --radius-xl: 18px;
+  --radius-xl: 20px;
   --radius-pill: 980px;
   --hit-min: 44px;
   --ease-apple: cubic-bezier(0.28, 0.11, 0.32, 1);
@@ -96,21 +96,21 @@
   --viz-low: #64d2ff;
   --viz-fill: 0.45;
   --bg-page: #000000;
-  --bg-glass: rgba(22, 22, 23, 0.8);
-  --surface-1: #1d1d1f;
-  --surface-hover: #2c2c2e;
+  --bg-glass: rgba(12, 12, 14, 0.82);
+  --surface-1: #151517;
+  --surface-hover: #1f1f22;
   --text-primary: #f5f5f7;
   --text-secondary: #a1a1a6;
   --text-tertiary: #98989d;
   --text-faint: #98989d;
-  --bg-elevated: #1d1d1f;
-  --apple-link: #2997ff;
-  --hairline: rgba(255, 255, 255, 0.12);
+  --bg-elevated: #1f1f22;
+  --apple-link: #4da3ff;
+  --hairline: #2c2c30;
   --border: rgba(255, 255, 255, 0.16);
   --border-strong: rgba(255, 255, 255, 0.24);
   --fill-tertiary: rgba(255, 255, 255, 0.08);
   --hover-fill: rgba(255, 255, 255, 0.06);
-  --nav-bg: rgba(22, 22, 23, 0.8);
+  --nav-bg: rgba(12, 12, 14, 0.82);
   --nav-link: rgba(255, 255, 255, 0.8);
   --nav-link-active: #f5f5f7;
   --danger: #ff453a;
@@ -2055,10 +2055,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           <tbody id="fleet-rows"></tbody>
         </table>
       </div>
-      <div class="work-panel">
+      <div class="work-panel" style="margin-top:16px">
         <h3>Cluster assets <small class="hint">nodes, pods and KubeVirt VMs from your last <span class="mono">kubectl get -o json</span> import</small></h3>
         <div class="field"><label for="k8s-kind">Kind</label>
-          <select class="input-field" id="k8s-kind"><option value="">All</option><option value="node">Nodes</option><option value="pod">Pods</option><option value="vm">VMs</option></select>
+          <select class="select-field" id="k8s-kind"><option value="">All</option><option value="node">Nodes</option><option value="pod">Pods</option><option value="vm">VMs</option></select>
         </div>
         <p class="hint" id="k8s-counts"></p>
         <div class="table-wrap">
@@ -2166,6 +2166,23 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           <thead><tr><th>Host</th><th>Online</th><th>Findings</th><th>Containment requested</th><th>Last activity</th></tr></thead>
           <tbody id="hosts-rows"></tbody>
         </table>
+      </div>
+      <div class="work-panel" style="margin-top:16px">
+        <h3>Request ledger</h3>
+        <p class="hint">Approvals and history. Approving records a decision; Kavach does not act on any host.</p>
+        <div class="work-grid">
+          <div class="field"><label for="contain-filter">Show</label>
+            <select class="select-field" id="contain-filter"><option value="">All</option><option value="recorded">Awaiting decision</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option></select></div>
+          <div class="field field--wide"><label for="contain-decision-note">Decision note</label>
+            <input class="input-field" id="contain-decision-note" type="text" placeholder="Added to the history of the request you decide" autocomplete="off"></div>
+        </div>
+        <p class="work-msg" id="contain-ledger-msg" role="status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Requested</th><th>Host</th><th>Action</th><th>By</th><th>Status</th><th>History</th><th></th></tr></thead>
+            <tbody id="contain-rows"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -2858,7 +2875,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <div class="work-panel">
         <h3>India</h3>
         <div class="chip-row" role="group" aria-label="Finance view">
-          <button type="button" class="secondary" id="fin-view-all" aria-pressed="true">All</button>
+          <button type="button" class="primary" id="fin-view-all" aria-pressed="true">All</button>
           <button type="button" class="secondary" id="fin-view-india" aria-pressed="false">India filter</button>
         </div>
         <div id="fin-india" hidden>
@@ -5350,6 +5367,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (typeof enhancePage === 'function') setTimeout(enhancePage, 0);
     if (current === 'xdr' && typeof loadXdr === 'function') loadXdr();
     if (current === 'fleet' && typeof loadK8sAssets === 'function') loadK8sAssets();
+    if (current === 'hosts' && typeof loadContainLedger === 'function') loadContainLedger();
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
     if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
@@ -6133,6 +6151,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   async function finView(india) {
     $('fin-view-all').setAttribute('aria-pressed', String(!india));
     $('fin-view-india').setAttribute('aria-pressed', String(india));
+    $('fin-view-all').className = india ? 'secondary' : 'primary';
+    $('fin-view-india').className = india ? 'primary' : 'secondary';
     $('fin-india').hidden = !india;
     // With the India filter on, the general finance tables are hidden.
     Array.from($('page-finance').children).forEach((c) => {
@@ -6436,6 +6456,49 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
   }
 
+  async function loadContainLedger() {
+    const tb = $('contain-rows');
+    let list;
+    try {
+      const st = $('contain-filter').value;
+      list = await request('/v1/containment' + (st ? '?status=' + st : ''));
+    } catch (e) { listEmpty(tb, 7, 'Ledger unavailable', e.message || 'Request failed', '', null); return; }
+    if (!list || !list.length) { listEmpty(tb, 7, 'No requests', 'Recorded requests appear here.', '', null); return; }
+    tb.replaceChildren();
+    list.slice().reverse().forEach((c) => {
+      const acts = el('div', '', 'work-actions');
+      if (c.status === 'recorded') {
+        [['approve', 'Approve'], ['reject', 'Reject'], ['withdraw', 'Withdraw']].forEach((d) => {
+          const b = el('button', d[1], 'apple-text-link');
+          b.type = 'button';
+          b.addEventListener('click', () => decideContain(c.id, d[0]));
+          acts.appendChild(b);
+        });
+      }
+      const hist = el('div', (c.history || []).map((h) => h.decision + ' · ' + h.actor + ' · ' + fmtLocal(h.time) + (h.note ? ' · ' + h.note : '')).join('\n'));
+      hist.style.whiteSpace = 'pre-line';
+      tableRow(tb, [fmtLocal(c.time), c.host, c.action === 'lift_request' ? 'lift' : 'contain', c.actor, c.status, hist, acts]);
+    });
+  }
+
+  async function decideContain(id, decision) {
+    const msg = $('contain-ledger-msg');
+    try {
+      await request('/v1/containment/' + encodeURIComponent(id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: decision, note: ($('contain-decision-note').value || '').trim() }),
+      });
+      $('contain-decision-note').value = '';
+      msg.className = 'work-msg is-ok';
+      msg.textContent = 'Decision recorded (nothing is enforced)';
+      renderHosts(await request('/v1/hosts'));
+    } catch (e) {
+      msg.className = 'work-msg is-error';
+      msg.textContent = e.message || 'Decision failed';
+    }
+    loadContainLedger();
+  }
+
   async function requestContainment() {
     try {
       await request('/v1/containment', {
@@ -6452,6 +6515,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       $('contain-msg').textContent = 'Request recorded (not enforced)';
       const hosts = await request('/v1/hosts');
       renderHosts(hosts);
+      loadContainLedger();
     } catch (e) {
       $('contain-msg').className = 'work-msg is-error';
       $('contain-msg').textContent = e.message || 'Failed';
@@ -6933,6 +6997,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('k8s-kind').addEventListener('change', renderK8sAssets);
   $('hunt-run').addEventListener('click', runHunt);
   $('contain-btn').addEventListener('click', requestContainment);
+  $('contain-filter').addEventListener('change', loadContainLedger);
   $('rtr-run').addEventListener('click', runRTR);
   $('ai-chat-send').addEventListener('click', sendAIChat);
   $('ai-brief-btn').addEventListener('click', loadAIBriefing);
@@ -9881,8 +9946,11 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   function hsRender(box, r) {
     box.removeAttribute('aria-busy');
     box.replaceChildren();
-    box.appendChild(el('h3', (r.count ?? 0) + ' match' + (r.count === 1 ? '' : 'es') + (r.kind ? ' (' + r.kind + ')' : '')));
-    uiMeta(box, ['Scanned: ' + (r.scanned ?? '?') + ' of ' + (r.scanned_total ?? '?') + ' events', 'Elapsed: ' + (r.elapsed_ms ?? '?') + ' ms']);
+    const noun = r.kind === 'aggregate' ? (r.count === 1 ? ' group' : ' groups') : (r.count === 1 ? ' match' : ' matches');
+    box.appendChild(el('h3', (r.count ?? 0) + noun + (r.kind ? ' (' + r.kind + ')' : '')));
+    // scanned is per category on a plain query; an aggregation reports the total only.
+    const scanned = r.scanned && typeof r.scanned === 'object' ? Object.values(r.scanned).reduce((a, b) => a + b, 0) : (r.scanned ?? r.scanned_total ?? '?');
+    uiMeta(box, ['Scanned: ' + scanned + ' of ' + (r.scanned_total ?? '?') + ' events', 'Elapsed: ' + (r.elapsed_ms ?? '?') + ' ms']);
     hsRunMeta(box, r);
     if (r.semantics) uiNote(box, 'Semantics: ' + r.semantics);
     if (r.kind === 'aggregate') {
