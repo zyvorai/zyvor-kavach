@@ -51,7 +51,7 @@ Files named by an environment variable instead of derived from `-state` (for exa
 agents stay on disk. Documents are held in the controller's memory as well as the database (rendered reports and
 caches included), so memory use is higher than with files.
 
-The event ledgers grow with ingestion, as the files did: set retention (`/v1/governance/retention`). Each event is one
+The event ledgers are limited in size as the files are ([operations.md](operations.md#event-ledger-retention)). Each event is one
 database round trip, one at a time, so database latency bounds the ingest rate; this has not been load tested.
 
 ## What happens

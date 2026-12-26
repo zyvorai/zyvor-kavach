@@ -280,7 +280,10 @@ func Detect(e Event) []Finding {
 }
 
 type Store struct {
-	seen          map[string]struct{}
+	seen          map[string]struct{} // ids already ingested, at most seenLimit (markSeen)
+	seenOrder     []string
+	seenNext      int
+	seenLimit     int
 	eventPath     string
 	recentEvents  []Event
 	networkEvents []NetworkEvent
@@ -293,13 +296,16 @@ type Store struct {
 	backend FindingStore     // nil: the file at path
 	pending []pendingFinding // shared backend only: findings waiting for the database
 	synced  time.Time        // shared backend only: when findings was last read from it
+
+	eventRetention     ledgerRetention // limits of eventPath, applied under mu
+	telemetryRetention ledgerRetention // limits of the telemetry ledger, handed to its store
 }
 
 func NewStore(path string, max int) (*Store, error) {
 	if max < 1 {
 		max = 1000
 	}
-	s := &Store{path: path, max: max, seen: map[string]struct{}{}, eventPath: path + ".events"}
+	s := &Store{path: path, max: max, seen: map[string]struct{}{}, seenLimit: seenMax, eventPath: path + ".events"}
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
@@ -308,6 +314,13 @@ func NewStore(path string, max int) (*Store, error) {
 		return nil, err
 	}
 	s.findings = findings
+	if s.eventRetention, err = retentionFromEnv("KAVACH_EVENT_LEDGER"); err != nil {
+		return nil, err
+	}
+	if s.telemetryRetention, err = retentionFromEnv("KAVACH_TELEMETRY_LEDGER"); err != nil {
+		return nil, err
+	}
+	s.eventRetention.apply(s.eventPath, time.Now()) // before loading, so the start reads only what is kept
 	if err := s.loadEvents(); err != nil {
 		return nil, err
 	}

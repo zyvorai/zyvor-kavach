@@ -77,6 +77,7 @@ func (n NetworkEvent) validTuple() bool {
 }
 
 type ledgerEntry struct {
+	At      time.Time     `json:"ingested_at"` // when the server received it; retention goes by this
 	Process *Event        `json:"process,omitempty"`
 	Network *NetworkEvent `json:"network,omitempty"`
 	File    *FileEvent    `json:"file,omitempty"`
@@ -162,17 +163,17 @@ func (s *Store) loadEvents() error {
 		}
 		if v.Process != nil {
 			e := *v.Process
-			s.seen["p:"+eventID(e)] = struct{}{}
+			s.markSeen("p:" + eventID(e))
 			s.recentEvents = append(s.recentEvents, e)
 		}
 		if v.File != nil {
 			fe := *v.File
-			s.seen["f:"+fileID(fe)] = struct{}{}
+			s.markSeen("f:" + fileID(fe))
 			s.fileEvents = append(s.fileEvents, fe)
 		}
 		if v.Network != nil {
 			n := *v.Network
-			s.seen["n:"+networkID(n)] = struct{}{}
+			s.markSeen("n:" + networkID(n))
 			s.networkEvents = append(s.networkEvents, n)
 		}
 		// Trim as we go, so a long ledger is not held in memory whole.
@@ -240,10 +241,11 @@ func (s *Store) Ingest(e Event) ([]Finding, error) {
 	if _, ok := s.seen[key]; ok {
 		return nil, nil
 	}
-	if err := appendRecord(s.eventPath, ledgerEntry{Process: &e}); err != nil {
+	if err := appendRecord(s.eventPath, ledgerEntry{At: time.Now().UTC(), Process: &e}); err != nil {
 		return nil, err
 	}
-	s.seen[key] = struct{}{}
+	s.markSeen(key)
+	s.eventRetention.apply(s.eventPath, time.Now())
 	s.recentEvents = append(s.recentEvents, e)
 	s.trimRecent()
 	findings := Detect(e)
@@ -284,10 +286,11 @@ func (s *Store) IngestNetwork(n NetworkEvent) ([]Finding, error) {
 	if _, ok := s.seen[key]; ok {
 		return nil, nil
 	}
-	if err := appendRecord(s.eventPath, ledgerEntry{Network: &n}); err != nil {
+	if err := appendRecord(s.eventPath, ledgerEntry{At: time.Now().UTC(), Network: &n}); err != nil {
 		return nil, err
 	}
-	s.seen[key] = struct{}{}
+	s.markSeen(key)
+	s.eventRetention.apply(s.eventPath, time.Now())
 	s.networkEvents = append(s.networkEvents, n)
 	s.trimRecent()
 	findings := contentNetworkFindings(n)
@@ -324,10 +327,11 @@ func (s *Store) IngestFile(e FileEvent, detector *FileDetections) ([]Finding, er
 	if _, exists := s.seen[key]; exists {
 		return nil, nil
 	}
-	if err := appendRecord(s.eventPath, ledgerEntry{File: &e}); err != nil {
+	if err := appendRecord(s.eventPath, ledgerEntry{At: time.Now().UTC(), File: &e}); err != nil {
 		return nil, err
 	}
-	s.seen[key] = struct{}{}
+	s.markSeen(key)
+	s.eventRetention.apply(s.eventPath, time.Now())
 	s.fileEvents = append(s.fileEvents, e)
 	if len(s.fileEvents) > s.max {
 		s.fileEvents = s.fileEvents[len(s.fileEvents)-s.max:]
