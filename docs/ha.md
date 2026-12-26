@@ -19,8 +19,17 @@ helm upgrade --install kavach ./helm/kavach -n kavach-system \
   --set store.backend=postgres --set store.postgres.existingSecret=kavach-db
 ```
 
-The chart does not install a database. Use one you run and back up. It can be on the same private network with no
-outbound access. Connect directly or through a session-mode pooler: the writer lock needs a session of its own.
+Use a database you run and back up where you have one. It can be on the same private network with no outbound access.
+Or let the chart install a single Postgres pod:
+
+```bash
+helm upgrade --install kavach ./helm/kavach -n kavach-system \
+  --set store.backend=postgres --set store.postgres.bundled.enabled=true
+```
+
+The bundled pod has no replication and no backups. Its connection is unencrypted inside the cluster (a NetworkPolicy
+admits only the controller, where the network plugin enforces policies). Its volume and the `kavach-postgres` Secret
+stay after `helm uninstall`; delete both to start again. Connect directly or through a session-mode pooler: the writer lock needs a session of its own.
 
 Keep `replicaCount: 1`. Keep the PVC as well: it holds the files that are not in the database, and what was imported.
 
@@ -78,6 +87,6 @@ Until all of this is done, run one replica.
   lists that are not persisted at all.
 - **Background jobs** (scheduled detections and reports, digests, feed refresh, pollers) have no leader election. The
   writer lock refuses a second controller outright; there is no standby.
-- A bundled Postgres option in the chart and deployment docs.
+- Replication, leader election and standby: none exist.
 
 See [ROADMAP.md](ROADMAP.md#2-external-state-store-option-postgres).
