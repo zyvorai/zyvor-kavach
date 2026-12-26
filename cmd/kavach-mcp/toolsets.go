@@ -27,7 +27,7 @@ func init() {
 		"cases":       "case cases incident itsm containment rollback rtr mdr overwatch",
 		"intel":       "ioc ioa intel adversary adversaries watchlist watchlists advisories cert threat enrich sandbox",
 		"detection":   "content rules rule sigma yara lab validate tuning feedback exceptions exclusion exclusions coverage attack bas regression ml guidance custom canary deception",
-		"fleet":       "fleet hosts host agents agent device devices sensor ebpf syslog discover inventory modules mobile ot browser firewall network tls dns email persistence fim containers",
+		"fleet":       "fleet hosts host agents agent device devices sensor ebpf syslog discover inventory modules mobile ot browser firewall network tls dns email persistence fim containers guestkit",
 		"posture":     "posture compliance governance regulatory vuln vulns sbom exposure spotlight cloud cnapp casb dlp rbac retention audit auditor competitive tenants reports report digest exec world air zero geo",
 		"identity":    "itdr identity",
 		"ai":          "ai",

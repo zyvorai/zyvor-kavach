@@ -48,6 +48,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [suite-guide.md](suite-guide.md) | Which Zyvor product to use, install order, and which links work today |
 | [suite-ports.md](suite-ports.md) | Default ports and secrets across Kavach, Netra and Shukra |
 | [xdr.md](xdr.md) | Netra XDR: the timeline, hunt fields, attack-path edges, MCP tools and limits |
+| [guestkit.md](guestkit.md) | Offline VM ingest from GuestKit reports |
 | [host-identity.md](host-identity.md) | Host naming rule for joining Netra flows to Kavach processes |
 | [telemetry-types.md](telemetry-types.md) | Registry, DNS, auth and module telemetry |
 | [syslog-listener.md](syslog-listener.md) | Agentless syslog from network gear |

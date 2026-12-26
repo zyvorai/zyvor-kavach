@@ -1,0 +1,16 @@
+{
+  "profile_name": "Security Audit",
+  "sections": [
+    {"title": "SSH Configuration", "findings": [
+      {"item": "SSH Root Login", "status": "Fail", "message": "PermitRootLogin: yes (should be 'no')", "risk_level": "Critical"},
+      {"item": "SSH Password Authentication", "status": "Warning", "message": "PasswordAuthentication: yes (consider using key-based auth only)", "risk_level": "Medium"},
+      {"item": "SSH Port", "status": "Info", "message": "Port: 22 (default - consider non-standard port)", "risk_level": "Low"}
+    ]},
+    {"title": "User Account Security", "findings": [
+      {"item": "Root-Equivalent Users", "status": "Pass", "message": "Only 'root' user has UID 0", "risk_level": "Low"},
+      {"item": "Total User Accounts", "status": "Info", "message": "22 total users on system"}
+    ]}
+  ],
+  "overall_risk": "Critical",
+  "summary": "Overall security risk level: CRITICAL. Review critical and high-risk findings."
+}

@@ -88,27 +88,21 @@ First-class XDR: Netra findings, flows, drops and process attribution appear nat
 
 ## 4. GuestKit / offline VM inspection integration
 
-**Status:** Planned
+**Status:** Done for JSON reports, checked with fixtures only; see [guestkit.md](guestkit.md)
 
 **Current state**
-- Exposure scoring already accepts SBOMs (CycloneDX / SPDX).
-- Parse-only artifact analyzers exist.
-- GuestKit (sister project) can inspect QCOW2/VMDK/etc. offline and emit reports.
+- JSON ingest, findings, score, offline VM assets: [guestkit.md](guestkit.md).
+- Open: PDF/HTML reports, and a run against a real disk image.
 
 **Goal**
 Ingest GuestKit reports (or raw disk metadata) so Kavach can score VM exposure, users, packages, SSH keys, services and persistence without ever booting the guest or installing an agent.
 
 **Acceptance criteria**
-- [ ] `POST /v1/guestkit/report` (admin) accepts a GuestKit JSON/PDF/HTML report or a structured summary.
-- [ ] Findings and exposure scores are generated from the imported data.
-- [ ] Console shows “offline VM” assets alongside live agents.
-- [ ] Works fully air-gapped.
-- [ ] Docs: `docs/guestkit.md`.
-
-**Next steps**
-1. Define a minimal GuestKit report schema (or reuse whatever GuestKit already emits).
-2. Map it onto the existing exposure + inventory models.
-3. Add the ingest route + `kavachctl guestkit` subcommand.
+- [ ] `POST /v1/guestkit/report` (admin) accepts a GuestKit JSON/PDF/HTML report or a structured summary. (JSON and summary done.)
+- [x] Findings and exposure scores are generated from the imported data.
+- [x] Console shows “offline VM” assets alongside live agents.
+- [x] Works fully air-gapped.
+- [x] Docs: `docs/guestkit.md`.
 
 ---
 

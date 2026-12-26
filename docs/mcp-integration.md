@@ -55,7 +55,7 @@ HTTP calls to the controller have a 30 second timeout. By default the server spe
 
 ## How many tools
 
-Measured at this commit with `tools/list`: **439 tools in the default read-only mode, 514 with
+Measured at this commit with `tools/list`: **440 tools in the default read-only mode, 515 with
 `KAVACH_MCP_ALLOW_MUTATIONS=true`**. Names are mostly `kavach_<area>_<thing>`, but several families use a bare prefix
 (`fleet_*`, `ml_*`, `vulns_*`, `inspect_*`, `syslog_*`, `detections_scheduled_*`, `exceptions_*`, `reports_scheduled_*`,
 `tuning_*`, `digest_*`, `global_search`, `export_*`). Use your client's tool list rather than guessing names. The counts
@@ -63,7 +63,7 @@ change as tools are added; [cli-reference.md](cli-reference.md) shows how to re-
 
 ## Toolsets and tool search
 
-A client that is handed 439 tool definitions spends most of its context on them. `KAVACH_MCP_TOOLSETS` limits what
+A client that is handed 440 tool definitions spends most of its context on them. `KAVACH_MCP_TOOLSETS` limits what
 `tools/list` advertises; the default `all` keeps today's behaviour. Every tool belongs to one toolset, chosen from the
 first word of its name (`toolsetFor` in `cmd/kavach-mcp/toolsets.go`; a test fails if a new tool fits none):
 

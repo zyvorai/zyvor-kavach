@@ -85,6 +85,8 @@ func surfaceTools() []endpointTool {
 		{name: "kavach_xdr_edges", method: "GET", path: "/v1/xdr/edges",
 			description: "Host-to-host connections Netra observed between assets Kavach knows." + surfaceNote,
 			schema:      objSchema(map[string]any{"host": strProp("Only edges from or to this host")}), queryParams: []string{"host"}},
+		{name: "kavach_guestkit_assets", method: "GET", path: "/v1/guestkit/assets",
+			description: "Offline VM assets from GuestKit reports, with their issues and score." + surfaceNote, schema: emptySchema()},
 		{name: "kavach_attack_paths", method: "GET", path: "/v1/exposure/attack-paths",
 			description: "Ranked toxic combinations per asset (internet exposure + vulnerable software + excess privilege + sensitive data), built from stored findings and SBOM matches. Signals are grouped by host label and classified by keywords; the score orders review work and is not proof of exploitability." + surfaceNote,
 			schema: objSchema(map[string]any{

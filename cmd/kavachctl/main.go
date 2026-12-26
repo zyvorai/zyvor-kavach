@@ -217,6 +217,8 @@ func run(args []string) error {
 		return discoverCmd(args[1:])
 	case "spotlight":
 		return getQuery("/v1/spotlight/vulnerabilities", pickFlags(args[1:], "severity"))
+	case "guestkit":
+		return guestkitCmd(args[1:])
 	case "exposure":
 		return request("GET", "/v1/exposure", nil)
 	case "compliance":
