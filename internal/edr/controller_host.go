@@ -18,8 +18,9 @@ func controllerHost(hostname string, inCluster bool) string {
 	return hostname
 }
 
-// dropFormerPods removes self-collected rows recorded under a pod name of this Deployment
-// (<name>-<replicaset hash>-<5 characters>). Rows reported by agents or uploaded are kept.
+// dropFormerPods removes rows recorded under a pod name of this Deployment
+// (<name>-<replicaset hash>-<5 characters>). The collectors label the controller's own rows "agent", so the
+// source does not tell them apart; agent pods are named differently. Uploaded SBOMs are kept.
 func (d *DomainInventory) dropFormerPods(podName string) {
 	parts := strings.Split(podName, "-")
 	if len(parts) < 3 {
@@ -32,7 +33,7 @@ func (d *DomainInventory) dropFormerPods(podName string) {
 		kept := rows[:0]
 		for _, r := range rows {
 			source := fmt.Sprint(r["source"])
-			if source != "agent" && source != "sbom-upload" && former.MatchString(fmt.Sprint(r["host"])) {
+			if source != "sbom-upload" && former.MatchString(fmt.Sprint(r["host"])) {
 				continue
 			}
 			kept = append(kept, r)
