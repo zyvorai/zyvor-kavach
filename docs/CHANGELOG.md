@@ -8,6 +8,13 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 - **Helm: optional bundled Postgres** (`store.postgres.bundled.enabled`), one pod with no replication or backups, and Postgres backup, upgrade and restore notes in `docs/operations.md`.
 - **All server state in Postgres.** Detection content and tuning, intel, posture, exposure, offline VM assets and scheduled reports join `KAVACH_STORE=postgres`. Still one controller: no high availability.
+- **Fixes.**
+  - eBPF exit sensor: threads exiting together could both be reported as the end of one process.
+  - SBOMs posted to `/v1/exposure/sboms/{host}` now show on the Vulnerabilities page and in `/v1/vulns/*`.
+  - **Behaviour change:** `POST /v1/hunt/query` refuses bare words, unknown or repeated filters and filters without a value (it skipped them, which could return everything). `rule:` and `severity:` no longer return processes and connections.
+  - An incident transition sets the detection's status, and the console can reopen an incident (`open`).
+  - At phone width, filter labels stay with their fields.
+  - Netra: an outbound flow now makes an edge to a node whose inbound flows name its destination address and port. Senders Netra does not watch are still not shown.
 - **Analyst records and event ledgers in Postgres.** Incidents, cases, notes, exceptions, containment requests, evidence cases, feedback, hunt history, governance settings and the process, file, network and telemetry ledgers join `KAVACH_STORE=postgres`; existing files are imported at the next start, which can take a while for large ledgers.
 - **GuestKit HTML and PDF exports** are accepted by `POST /v1/guestkit/report` as offline VM inventory (they carry nothing to raise findings from).
 
