@@ -23,6 +23,10 @@ func ScoreFinding(f Finding) RiskScore {
 	score := 20
 	factors := []string{}
 	switch f.Severity {
+	case "critical":
+		// Enough that no high finding, even with the rule bonus, outranks a critical one.
+		score += 75
+		factors = append(factors, "severity:critical")
 	case "high":
 		score += 40
 		factors = append(factors, "severity:high")
