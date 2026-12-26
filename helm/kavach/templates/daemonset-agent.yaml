@@ -1,5 +1,18 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 {{- if .Values.agent.enabled }}
+{{- $ebpf := .Values.agent.ebpf | default dict }}
+{{- $sensors := "" }}
+{{- $sc := deepCopy (.Values.agent.securityContext | default dict) }}
+{{- $tracefs := false }}
+{{- if $ebpf.enabled }}
+{{- $sensors = $ebpf.sensors | default "" | toString | nospace }}
+{{- if not .Values.agent.hostPID }}{{- fail "agent.ebpf.enabled needs agent.hostPID=true (the kernel reports host process ids)" }}{{- end }}
+{{- if or (not $sc) (ne (toString $sc.runAsUser) "0") }}{{- fail "agent.ebpf.enabled needs agent.securityContext.runAsUser=0 (capabilities of another user are not effective)" }}{{- end }}
+{{- $caps := $sc.capabilities | default dict }}
+{{- $_ := set $caps "add" (concat ($caps.add | default list) (list "BPF" "PERFMON") | uniq) }}
+{{- $_ := set $sc "capabilities" $caps }}
+{{- range splitList "," $sensors }}{{- if has . (list "file" "priv" "net" "all") }}{{- $tracefs = true }}{{- end }}{{- end }}
+{{- end }}
 {{- $mtls := include "kavach.mtlsMode" . }}
 {{- /* Trust the CA of the certificate the server serves. With mTLS and your own server Secret (or agent.server), the
        CA in mtls.secretName stays in use unless tls.caKey is set. */}}
@@ -61,6 +74,13 @@ spec:
         - -watch-files
         - {{ .Values.agent.watchFiles | quote }}
         {{- end }}
+        {{- if and $ebpf.enabled $ebpf.exits }}
+        - -ebpf-exits
+        {{- end }}
+        {{- if $sensors }}
+        - -ebpf-sensors
+        - {{ $sensors | quote }}
+        {{- end }}
         {{- if $serverCA }}
         - -ca
         - /run/server-ca/ca.crt
@@ -75,6 +95,10 @@ spec:
         - /run/mtls/tls.key
         {{- end }}
         env:
+        {{- if $ebpf.enabled }}
+        - name: KAVACH_BPF_OBJ
+          value: /usr/local/share/kavach/bpf
+        {{- end }}
         - name: KAVACH_TOKEN
           valueFrom:
             secretKeyRef:
@@ -87,6 +111,11 @@ spec:
         volumeMounts:
         - name: outbox
           mountPath: {{ .Values.agent.queuePath | quote }}
+        {{- if $tracefs }}
+        - name: tracefs
+          mountPath: /sys/kernel/tracing
+          readOnly: true
+        {{- end }}
         {{- if $serverCA }}
         - name: server-ca
           mountPath: /run/server-ca
@@ -98,9 +127,9 @@ spec:
           readOnly: true
         {{- end }}
         resources: {{- toYaml .Values.agent.resources | nindent 10 }}
-        {{- if or .Values.agent.securityContext .Values.agent.appArmorUnconfined }}
+        {{- if or $sc .Values.agent.appArmorUnconfined }}
         securityContext:
-          {{- with .Values.agent.securityContext }}
+          {{- with $sc }}
           {{- toYaml . | nindent 10 }}
           {{- end }}
           {{- if .Values.agent.appArmorUnconfined }}
@@ -109,6 +138,9 @@ spec:
         {{- end }}
       volumes:
       - {name: outbox, emptyDir: {}}
+      {{- if $tracefs }}
+      - {name: tracefs, hostPath: {path: /sys/kernel/tracing, type: Directory}}
+      {{- end }}
       {{- if $serverCA }}
       - name: server-ca
         secret:

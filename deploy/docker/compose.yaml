@@ -16,7 +16,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
   # Optional; start with --profile agent. Observes the HOST via the shared PID namespace.
-  # This image has no eBPF (no kavachbpf build, no kavach_*.o): the /proc poll only.
+  # /proc poll only. The image carries eBPF objects, but loading them needs extra flags and capabilities (docs/ebpf.md).
   agent:
     profiles: [agent]
     image: kavach:local

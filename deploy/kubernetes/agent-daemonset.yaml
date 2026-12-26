@@ -1,6 +1,6 @@
 # LAB ONLY. Node agent for deploy/kubernetes/controller.yaml (same namespace and token Secret).
 # Helm (helm/kavach, agent.enabled) is the maintained path; this is the raw equivalent.
-# Needs the image to carry the same binary; /proc poll only (no eBPF in the stock image).
+# Needs the image to carry the same binary; /proc poll only; for eBPF use the chart (agent.ebpf.enabled).
 # The controller uses a self-signed certificate: mount its CA and pass -ca (see docs/run-modes.md).
 apiVersion: apps/v1
 kind: DaemonSet

@@ -124,6 +124,7 @@ func main() {
 		if msg := procMissing("/proc", runtime.GOOS); msg != "" {
 			log.Print(msg)
 		}
+		kernelRunning := false
 		if *kernelExits {
 			*reportExits = true
 			stopK, err := edr.StartKernelExits(ctx, "", func(ev edr.KernelEvent) { scanner.IngestKernelExit(ev, time.Now()) }, func(n uint64) { scanner.AddKernelLost("exit", n) })
@@ -131,13 +132,22 @@ func main() {
 				log.Printf("agent: kernel exit sensor not started, exits stay polled (no exit codes): %v", err)
 			} else {
 				defer stopK()
+				kernelRunning = true
 				log.Printf("agent: process exits and exit codes come from the kernel")
 			}
 		}
-		if sensors, err := edr.ParseKernelSensors(*kernelSensors); err != nil {
+		sensors, err := edr.ParseKernelSensors(*kernelSensors)
+		if err != nil {
 			log.Fatal(err)
-		} else if len(sensors) > 0 {
-			startKernelSensors(ctx, scanner, sensors)
+		}
+		if len(sensors) > 0 && startKernelSensors(ctx, scanner, sensors) {
+			kernelRunning = true
+		}
+		if kernelRunning {
+			edr.SetAgentSensor(edr.SensorEBPF)
+		} else if *kernelExits || len(sensors) > 0 {
+			edr.SetAgentSensor(edr.SensorProcPoll)
+			log.Printf("agent: WARNING: eBPF was asked for but no kernel sensor could be loaded; falling back to polling, so processes that live less than %s can be missed", *period)
 		}
 		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
 		if *reportExits || *reportModules || *reportConns || *reportAI {
@@ -213,7 +223,7 @@ func loopbackURL(raw string) bool {
 // sent with the other signals (see docs/ebpf.md); the agent also logs a count by type once a minute, and only when
 // it changed. No path, command or argument is logged. A sensor that fails to start is logged and the agent carries
 // on without it.
-func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []string) {
+func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []string) (running bool) {
 	var counts edr.KernelEventCounter
 	stop, statuses, err := edr.StartKernelSensors(ctx, "", sensors, func(_ string, ev edr.KernelEvent) {
 		counts.Add(ev.Type)
@@ -231,7 +241,7 @@ func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []str
 	}
 	if err != nil {
 		log.Printf("agent: no kernel sensor running: %v", err)
-		return
+		return false
 	}
 	_ = stop // StartKernelSensors detaches everything when ctx ends
 	go func() {
@@ -250,6 +260,7 @@ func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []str
 			}
 		}
 	}()
+	return true
 }
 
 // procMissing returns a warning when the process source the agent reads does not exist (macOS, Windows, a

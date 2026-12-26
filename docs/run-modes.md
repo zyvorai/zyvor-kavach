@@ -11,7 +11,7 @@ Kavach is one binary, `kavach`, with two roles: `-mode server` (API and console,
 | TLS | A non-loopback `-listen` without `-tls-cert` is refused at start |
 | Agent flags | `-url` (HTTPS unless loopback), `-queue` (durable outbox dir), `-ca`, `-agent-cert`/`-agent-key`, `-watch-files`, `-interval`, opt-in `-report-*` |
 | Agent platform | Linux only in effect: it reads `/proc`. Elsewhere it enrols and observes nothing (it logs a warning) |
-| eBPF | Opt-in: `-ebpf-exits`, `-ebpf-sensors`. Needs a build with `-tags kavachbpf`, `kavach_*.o` objects, BTF, and root (or `CAP_BPF` + `CAP_PERFMON`). See [ebpf.md](ebpf.md). The stock `Dockerfile` builds without the tag and ships no objects, so containers here get the `/proc` poll only |
+| eBPF | Opt-in: `-ebpf-exits`, `-ebpf-sensors`. Needs a build with `-tags kavachbpf`, `kavach_*.o` objects, BTF, and root (or `CAP_BPF` + `CAP_PERFMON`). See [ebpf.md](ebpf.md). The `Dockerfile` builds with the tag and ships the objects in `/usr/local/share/kavach/bpf`; containers use them only when asked (chart value `agent.ebpf.enabled`) |
 | Persistent state | Server: findings file and `agents.json`. Agent: the `-queue` directory |
 
 Generate a token and (lab) a self-signed certificate:
@@ -73,5 +73,5 @@ Already in the repository, and the recommended path: the Helm chart `helm/kavach
 
 - No unit, Quadlet, compose or DaemonSet file here was run on Linux. The YAML files parse and `install.sh` passes `bash -n` and shellcheck; that is all.
 - The agent's `CapabilityBoundingSet` is a reviewed guess; if the poll misses processes under it, widen it or run unrestricted and report back.
-- eBPF in a container or under these units was not exercised; the stock image cannot do it.
+- eBPF under these systemd units was not exercised. In a container it is covered by the chart (see [ebpf.md](ebpf.md)).
 - `deploy/kubernetes/controller.yaml` still uses the legacy `ZYVOR_EDR_TOKEN` name and a `ghcr.io/zyvorai/kavach:0.1.1` image, while the README says no public image exists.
