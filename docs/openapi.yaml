@@ -735,6 +735,13 @@ paths:
       summary: Record containment request (never enforced)
       security: [{bearerAuth: []}]
       responses: {'200': {description: Recorded}}
+  /v1/containment/{id}/decision:
+    post:
+      summary: Approve, reject or withdraw a recorded request (never enforced)
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: Updated request}, '403': {description: Own request}, '409': {description: Already decided}}
   /v1/rtr/commands:
     get:
       summary: RTR read-only command allowlist
