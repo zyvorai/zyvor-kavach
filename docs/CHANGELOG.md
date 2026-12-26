@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **AI assist and hunt.** `kavach-seq` single-event queries can end in `| count` or `| distinct` with a threshold (bounded); `GET /v1/ai/next` and the AI Hub suggest what to look at; `/v1/ai/brief` adds network (Netra), exposure, offline VM and Kubernetes context, takes the newest findings and lists top rules in a stable order. No model needed.
 - **Kubernetes, Cilium and KubeVirt observation.** Offline import of Hubble flow exports (policy-denial findings, workload edges) and of `kubectl get -o json` inventory (nodes, pods, VMs, VM events); the Fleet page tells them apart; four new process rules. See [kubernetes.md](kubernetes.md). Tested with fixtures, not a live cluster.
 - eBPF: the agent now sends what the exec, file, priv and net sensors see as `kernel_exec`, `kernel_file` (sensitive
   paths only), `kernel_priv` and `kernel_net` telemetry, usable in content rules and sequence hunts and shown on the

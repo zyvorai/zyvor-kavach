@@ -2424,6 +2424,23 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <p class="lede">22+ AI capabilities — multi-agent SOC, NL hunt, narratives, forecast, what-if. Assistive only.</p>
       </header>
       <div class="work-panel">
+        <h3>What to look at next</h3>
+        <p class="hint">Worked out from stored findings and telemetry. No model is needed and nothing is changed.</p>
+        <div class="work-grid">
+          <div class="field field--wide"><label for="ai-next-host">Host (optional)</label>
+            <input class="input-field" id="ai-next-host" type="text" placeholder="all hosts" autocomplete="off"></div>
+        </div>
+        <div class="work-actions">
+          <button type="button" class="primary" id="ai-next-run">Suggest</button>
+          <button type="button" class="secondary" id="ai-next-brief">Host brief</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Suggestion</th><th>Why</th><th></th></tr></thead>
+          <tbody id="ai-next-rows"></tbody>
+        </table></div>
+        <pre class="token-box" id="ai-next-out" style="white-space:pre-wrap;max-height:260px;overflow:auto" hidden></pre>
+      </div>
+      <div class="work-panel" style="margin-top:16px">
         <h3>SOC Copilot</h3>
         <p class="hint">Multi-turn chat — sister to Netra, assistive only.</p>
         <div class="work-grid">
@@ -6280,6 +6297,38 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
   }
 
+  async function loadAINext() {
+    const tb = $('ai-next-rows');
+    const host = $('ai-next-host').value.trim();
+    let r;
+    try { r = await request('/v1/ai/next' + (host ? '?host=' + encodeURIComponent(host) : '')); }
+    catch (e) { listEmpty(tb, 3, 'Suggestions unavailable', e.message || 'Request failed', '', null); return; }
+    const list = (r && r.suggestions) || [];
+    if (!list.length) { listEmpty(tb, 3, 'Nothing to suggest', 'No findings are stored for this selection.', '', null); return; }
+    tb.replaceChildren();
+    list.forEach((s) => {
+      const b = el('button', s.kind === 'query' ? 'Open query' : 'Open finding', 'apple-text-link');
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        if (s.kind === 'query') { showPage('huntseq'); $('hs-query').value = s.query; hsRun(); return; }
+        const f = (cache.findings || []).find((x) => x.id === s.finding_id);
+        if (f) openDrawer(f);
+        else { showPage('detect'); }
+      });
+      tableRow(tb, [s.title, s.reason, b]);
+    });
+  }
+
+  async function loadAIHostBrief() {
+    const host = $('ai-next-host').value.trim();
+    const out = $('ai-next-out');
+    out.hidden = false;
+    try {
+      const b = await request('/v1/ai/brief' + (host ? '?host=' + encodeURIComponent(host) : ''));
+      out.textContent = ((b.brief && b.brief.summary) || '') + '\n\n' + JSON.stringify(b.context || {}, null, 2);
+    } catch (e) { out.textContent = e.message || 'Brief failed'; }
+  }
+
   async function loadAIBriefing() {
     try {
       const b = await request('/v1/ai/briefing');
@@ -6846,6 +6895,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('rtr-run').addEventListener('click', runRTR);
   $('ai-chat-send').addEventListener('click', sendAIChat);
   $('ai-brief-btn').addEventListener('click', loadAIBriefing);
+  $('ai-next-run').addEventListener('click', loadAINext);
+  $('ai-next-brief').addEventListener('click', loadAIHostBrief);
   $('ai-autopilot-btn').addEventListener('click', runAIAutopilot);
   $('ai-nl-run').addEventListener('click', runAINLHunt);
   $('ai-chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendAIChat(); });
@@ -9793,6 +9844,13 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     uiMeta(box, ['Scanned: ' + (r.scanned ?? '?') + ' of ' + (r.scanned_total ?? '?') + ' events', 'Elapsed: ' + (r.elapsed_ms ?? '?') + ' ms']);
     hsRunMeta(box, r);
     if (r.semantics) uiNote(box, 'Semantics: ' + r.semantics);
+    if (r.kind === 'aggregate') {
+      const cols = (r.by || []).concat([r.distinct ? 'distinct ' + r.distinct : 'count']);
+      const tb = uiTable(box, cols);
+      (r.rows || []).forEach((row) => tableRow(tb, (r.by || []).map((f) => row.group[f] || '—').concat([row.count])));
+      if (!(r.rows || []).length) box.appendChild(el('p', 'No group matched (' + (r.matched_events || 0) + ' events before the count filter).', 'hint'));
+      return;
+    }
     if (!(r.matches || []).length) { box.appendChild(el('p', 'No events matched. Absence of a match is not proof that nothing happened: the scan is bounded by the time window and the in-memory event cap.', 'hint')); return; }
     r.matches.forEach((m, i) => {
       const p = el('div', '', 'work-panel hs-match');
