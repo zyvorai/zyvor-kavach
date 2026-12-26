@@ -80,7 +80,7 @@ func (us *UserStore) save() error {
 
 // passwordIterations is the PBKDF2-HMAC-SHA256 work factor (OWASP's 2023 figure). It is stored in each hash, so it
 // can be raised later without locking anyone out.
-const passwordIterations = 600000
+var passwordIterations = 600000 // a variable only so tests can lower it
 
 // hashPassword returns a salted PBKDF2 hash of the password in the stored format.
 func hashPassword(password string) (string, error) {

@@ -75,6 +75,10 @@ func newRBACHarness(t *testing.T) *rbacHarness {
 	t.Helper()
 	t.Setenv("KAVACH_RBAC", "1")
 	t.Setenv("KAVACH_RATE_LIMIT", "0")
+	// The real work factor costs seconds per harness under the race detector, and it is not what these tests are about.
+	work := passwordIterations
+	passwordIterations = 1000
+	t.Cleanup(func() { passwordIterations = work })
 	dir := t.TempDir()
 	store, err := testStore(t, dir+"/f.jsonl", 100)
 	if err != nil {
