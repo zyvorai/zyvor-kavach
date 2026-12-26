@@ -1,6 +1,7 @@
 # Telemetry types
 
-Observation-only event types: registry, dns, auth, module, process_exit, ai_agent. Ingest with
+Observation-only event types: registry, dns, auth, module, process_exit, ai_agent, and from the eBPF sensors
+kernel_exec, kernel_file, kernel_priv, kernel_net and sensor_loss ([ebpf.md](ebpf.md)). Ingest with
 `POST /v1/events/{type}` (object or array, max 500, body max 1 MiB; admin token
 or per-host credential). Read with `GET /v1/events/{type}?host=&limit=` (limit
 1-1000) and `GET /v1/events/summary`. Ring buffer: 5000 events per type,
@@ -21,9 +22,15 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
 | process_exit | guid, executable, command, observed_ms (how long the process was seen running), and from the kernel sensor only: exit_code (0-255; absent when not known, and 0 is a real code), signal (the signal that ended it, 1-64; then there is no exit_code), source (`proc` or `ebpf`) |
 | ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
+| kernel_exec | ppid, executable, command (15-character name), cgroup_id |
+| kernel_file | path (sensitive paths only), command, cgroup_id |
+| kernel_priv | operation (setuid\|memfd_create\|ptrace\|init_module\|bpf), target, command, ppid, cgroup_id |
+| kernel_net | dest_ip, dest_port (IPv4 only), command, cgroup_id |
+| sensor_loss | key (sensor), kind (ringbuf\|agent_queue), lost (records lost since the last report) |
 
 Required: registry key+operation; dns query; auth user+method+outcome; module
-module_path+kind; process_exit pid; ai_agent pid+key; all need host and time. Unknown JSON fields are rejected.
+module_path+kind; process_exit pid; ai_agent pid+key; kernel_* pid (kernel_file also path, kernel_priv also operation,
+kernel_net also dest_ip); sensor_loss key+kind+lost; all need host and time. Unknown JSON fields are rejected.
 
 ## Detection
 

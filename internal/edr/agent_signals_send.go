@@ -136,6 +136,11 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 			sent++
 		}
 	}
+	n, e := s.sendKernel(ctx, endpoint, token, client, now)
+	sent += n
+	if e != nil {
+		note(e)
+	}
 	s.saveSpool()
 	return sent, err
 }

@@ -9,6 +9,8 @@ struct {
 	__uint(max_entries, 1 << 24);
 } events SEC(".maps");
 
+KAVACH_LOST_MAP;
+
 /* Tracepoint: sys_enter_openat — observe path+pid; never block. */
 SEC("tracepoint/syscalls/sys_enter_openat")
 int kavach_openat(struct trace_event_raw_sys_enter *ctx)
@@ -16,7 +18,7 @@ int kavach_openat(struct trace_event_raw_sys_enter *ctx)
 	struct kavach_event *e;
 	const char *filename = (const char *)ctx->args[1];
 
-	e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));

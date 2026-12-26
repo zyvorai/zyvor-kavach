@@ -223,6 +223,14 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 			f["exit_code"] = int64(*e.ExitCode)
 		}
 		f["signal"], f["source"] = int64(e.Signal), e.Source
+	case "kernel_exec":
+		f["ppid"], f["executable"], f["command"], f["cgroup_id"] = int64(e.PPID), e.Executable, e.Command, int64(e.CgroupID)
+	case "kernel_file":
+		f["command"], f["path"], f["cgroup_id"] = e.Command, e.Path, int64(e.CgroupID)
+	case "kernel_priv":
+		f["command"], f["operation"], f["target"] = e.Command, e.Operation, e.Target
+	case "kernel_net":
+		f["command"], f["dest_ip"], f["dest_port"] = e.Command, e.DestIP, int64(e.DestPort)
 	case "ai_agent":
 		f["guid"], f["executable"], f["command"], f["key"], f["kind"] = e.GUID, e.Executable, e.Command, e.Key, e.Kind
 	}

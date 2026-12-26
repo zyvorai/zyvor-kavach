@@ -9,10 +9,12 @@ struct {
 	__uint(max_entries, 1 << 22);
 } events SEC(".maps");
 
+KAVACH_LOST_MAP;
+
 SEC("tracepoint/syscalls/sys_enter_setuid")
 int kavach_setuid(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));
@@ -28,7 +30,7 @@ int kavach_setuid(struct trace_event_raw_sys_enter *ctx)
 SEC("tracepoint/syscalls/sys_enter_memfd_create")
 int kavach_memfd(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));
@@ -43,7 +45,7 @@ int kavach_memfd(struct trace_event_raw_sys_enter *ctx)
 SEC("tracepoint/syscalls/sys_enter_ptrace")
 int kavach_ptrace(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));
@@ -60,7 +62,7 @@ int kavach_ptrace(struct trace_event_raw_sys_enter *ctx)
 SEC("tracepoint/syscalls/sys_enter_init_module")
 int kavach_init_module(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));
@@ -75,7 +77,7 @@ int kavach_init_module(struct trace_event_raw_sys_enter *ctx)
 SEC("tracepoint/syscalls/sys_enter_bpf")
 int kavach_bpf_syscall(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));

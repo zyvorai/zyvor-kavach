@@ -507,6 +507,51 @@ paths:
       summary: Ingest AI-agent event(s) (a process classified as a coding agent, MCP server or model server); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/kernel_exec:
+    get:
+      summary: Recent eBPF exec sensor events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest eBPF exec sensor event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/kernel_file:
+    get:
+      summary: Recent eBPF openat sensor (sensitive paths) events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest eBPF openat sensor (sensitive paths) event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/kernel_priv:
+    get:
+      summary: Recent eBPF privilege sensor events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest eBPF privilege sensor event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/kernel_net:
+    get:
+      summary: Recent eBPF connect sensor (IPv4) events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest eBPF connect sensor (IPv4) event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/sensor_loss:
+    get:
+      summary: Recent sensor lost-record count events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest sensor lost-record count event(s); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
   /v1/file-events:
     post:
       summary: Ingest file-activity event

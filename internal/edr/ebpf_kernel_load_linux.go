@@ -40,7 +40,10 @@ const KernelSensorsAvailable = true
 //
 // Needs root or CAP_BPF and CAP_PERFMON (CAP_SYS_ADMIN on older kernels) and kernel BTF. The programs only observe:
 // they read arguments and write a record into a ring buffer; nothing signals, blocks, denies or modifies.
-func StartKernelSensors(ctx context.Context, objDir string, names []string, sink func(sensor string, ev KernelEvent)) (stop func(), statuses []KernelSensorStatus, err error) {
+//
+// lost, if not nil, is called with the number of records a sensor's programs could not put into the ring buffer
+// since the last call (read from the object's lost_events map every few seconds and once more on stop).
+func StartKernelSensors(ctx context.Context, objDir string, names []string, sink func(sensor string, ev KernelEvent), lost func(sensor string, n uint64)) (stop func(), statuses []KernelSensorStatus, err error) {
 	if binary.NativeEndian.Uint32([]byte{1, 0, 0, 0}) != 1 {
 		return nil, nil, errors.New("the kernel sensors read little-endian records; this host is big-endian")
 	}
@@ -62,7 +65,7 @@ func StartKernelSensors(ctx context.Context, objDir string, names []string, sink
 	started := 0
 	for _, n := range names {
 		spec, _ := KernelSensorByName(n)
-		rs, st := startSensor(spec, objDir, sink)
+		rs, st := startSensor(spec, objDir, sink, lost)
 		statuses = append(statuses, st)
 		if rs != nil {
 			running = append(running, rs)
@@ -93,9 +96,13 @@ type runningSensor struct {
 	links []link.Link
 	rd    *ringbuf.Reader
 	done  chan struct{}
+	quit  chan struct{}
+	lost  chan struct{}
 }
 
 func (r *runningSensor) close() {
+	close(r.quit)
+	<-r.lost     // the last read of lost_events happens before the maps close
 	r.rd.Close() // ends the reader goroutine
 	<-r.done
 	for _, l := range r.links {
@@ -104,7 +111,7 @@ func (r *runningSensor) close() {
 	r.coll.Close()
 }
 
-func startSensor(spec KernelSensorSpec, objDir string, sink func(string, KernelEvent)) (*runningSensor, KernelSensorStatus) {
+func startSensor(spec KernelSensorSpec, objDir string, sink func(string, KernelEvent), lost func(string, uint64)) (*runningSensor, KernelSensorStatus) {
 	st := KernelSensorStatus{Sensor: spec.Name, Object: spec.Object, Failed: map[string]string{}}
 	var path string
 	for _, d := range []string{objDir, "bpf", "/usr/lib/kavach/bpf"} {
@@ -177,7 +184,15 @@ func startSensor(spec KernelSensorSpec, objDir string, sink func(string, KernelE
 		st.Err = fmt.Errorf("open the events ring buffer: %w", err)
 		return nil, st
 	}
-	rs := &runningSensor{coll: coll, links: links, rd: rd, done: make(chan struct{})}
+	rs := &runningSensor{coll: coll, links: links, rd: rd, done: make(chan struct{}), quit: make(chan struct{}), lost: make(chan struct{})}
+	go func() {
+		defer close(rs.lost)
+		var report func(uint64)
+		if lost != nil {
+			report = func(n uint64) { lost(spec.Name, n) }
+		}
+		watchLost(coll.Maps["lost_events"], rs.quit, report)
+	}()
 	go func() {
 		defer close(rs.done)
 		for {
@@ -229,13 +244,34 @@ func attachHook(section string, prog *ebpf.Program) (link.Link, error) {
 	}
 }
 
-// perCPULink is a tracepoint link together with the perf events that make it run on every CPU. Closing it closes both.
+// perCPULink is a tracepoint link together with the perf events that make it run on every CPU. It watches the online
+// CPU list and opens an event on a CPU that comes online (or comes back) after the start, and drops the event of one
+// that went away. Closing it closes all of them.
 type perCPULink struct {
 	link.Link
-	fds []int
+	group, name string
+	id          uint64
+
+	mu   sync.Mutex
+	fds  map[int]int // cpu -> perf event
+	quit chan struct{}
+	done chan struct{}
 }
 
+// cpuRecheck is how often the online CPU list is read again.
+const cpuRecheck = 10 * time.Second
+
 func (l *perCPULink) Close() error {
+	l.mu.Lock()
+	select {
+	case <-l.quit:
+		l.mu.Unlock()
+		return nil
+	default:
+		close(l.quit)
+	}
+	l.mu.Unlock()
+	<-l.done
 	var errs []error
 	for _, fd := range l.fds {
 		if err := unix.Close(fd); err != nil {
@@ -245,6 +281,28 @@ func (l *perCPULink) Close() error {
 	l.fds = nil
 	errs = append(errs, l.Link.Close())
 	return errors.Join(errs...)
+}
+
+// reconcile brings the perf events in line with the online CPUs. CPU 0 is the link's own.
+func (l *perCPULink) reconcile(online []int) error {
+	open, gone := diffCPUs(l.fds, online)
+	for _, cpu := range gone {
+		unix.Close(l.fds[cpu])
+		delete(l.fds, cpu)
+	}
+	for _, cpu := range open {
+		attr := unix.PerfEventAttr{Type: unix.PERF_TYPE_TRACEPOINT, Config: l.id, Sample: 1, Sample_type: unix.PERF_SAMPLE_RAW, Wakeup: 1}
+		attr.Size = uint32(unsafe.Sizeof(attr))
+		fd, err := unix.PerfEventOpen(&attr, -1, cpu, -1, unix.PERF_FLAG_FD_CLOEXEC)
+		if err != nil {
+			if errors.Is(err, syscall.ENODEV) { // went offline since the list was read
+				continue
+			}
+			return fmt.Errorf("cpu %d: perf_event_open: %w", cpu, err)
+		}
+		l.fds[cpu] = fd
+	}
+	return nil
 }
 
 func onlineCPUs() []int {
@@ -281,24 +339,67 @@ func spreadOverCPUs(l link.Link, group, name string) (link.Link, error) {
 	if err != nil {
 		return l, fmt.Errorf("tracepoint id: %w", err)
 	}
-	w := &perCPULink{Link: l}
-	for _, cpu := range onlineCPUs() {
-		if cpu == 0 {
-			continue
+	w := &perCPULink{Link: l, group: group, name: name, id: id, fds: map[int]int{}, quit: make(chan struct{}), done: make(chan struct{})}
+	if err := w.reconcile(onlineCPUs()); err != nil {
+		for _, fd := range w.fds {
+			unix.Close(fd)
 		}
-		attr := unix.PerfEventAttr{Type: unix.PERF_TYPE_TRACEPOINT, Config: id, Sample: 1, Sample_type: unix.PERF_SAMPLE_RAW, Wakeup: 1}
-		attr.Size = uint32(unsafe.Sizeof(attr))
-		fd, err := unix.PerfEventOpen(&attr, -1, cpu, -1, unix.PERF_FLAG_FD_CLOEXEC)
-		if err != nil {
-			if errors.Is(err, syscall.ENODEV) { // went offline since the list was read
-				continue
-			}
-			for _, f := range w.fds {
-				unix.Close(f)
-			}
-			return l, fmt.Errorf("cpu %d: perf_event_open: %w", cpu, err)
-		}
-		w.fds = append(w.fds, fd)
+		return l, err
 	}
+	go func() {
+		defer close(w.done)
+		t := time.NewTicker(cpuRecheck)
+		defer t.Stop()
+		var last string
+		for {
+			select {
+			case <-w.quit:
+				return
+			case <-t.C:
+				msg := ""
+				if err := w.reconcile(onlineCPUs()); err != nil {
+					msg = err.Error()
+				}
+				if msg != "" && msg != last {
+					log.Printf("agent: %s/%s not observed on every CPU: %s", w.group, w.name, msg)
+				}
+				last = msg
+			}
+		}
+	}()
 	return w, nil
+}
+
+// watchLost reports increases of a per-CPU lost-record counter until quit closes, with one last read then.
+func watchLost(m *ebpf.Map, quit <-chan struct{}, report func(uint64)) {
+	if m == nil || report == nil {
+		<-quit
+		return
+	}
+	var last uint64
+	read := func() {
+		var per []uint64
+		if err := m.Lookup(uint32(0), &per); err != nil {
+			return
+		}
+		var sum uint64
+		for _, v := range per {
+			sum += v
+		}
+		if sum > last {
+			report(sum - last)
+			last = sum
+		}
+	}
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-quit:
+			read()
+			return
+		case <-t.C:
+			read()
+		}
+	}
 }

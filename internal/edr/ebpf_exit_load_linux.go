@@ -29,7 +29,7 @@ const exitProgram = "kavach_sched_process_exit"
 // CAP_BPF and CAP_PERFMON and a kernel with BTF. The returned function detaches everything. The sensor only
 // observes: it never signals, blocks or changes a process. An error means no kernel exits are reported and the
 // caller keeps polling.
-func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)) (stop func(), err error) {
+func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent), lost func(uint64)) (stop func(), err error) {
 	if binary.NativeEndian.Uint32([]byte{1, 0, 0, 0}) != 1 {
 		return nil, errors.New("the kernel sensor reads little-endian records; this host is big-endian")
 	}
@@ -80,6 +80,11 @@ func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)
 		return nil, fmt.Errorf("open the events ring buffer: %w", err)
 	}
 	done := make(chan struct{})
+	quit, lostDone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(lostDone)
+		watchLost(coll.Maps["lost_events"], quit, lost)
+	}()
 	go func() {
 		defer close(done)
 		for {
@@ -104,6 +109,8 @@ func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)
 			return
 		}
 		stopped = true
+		close(quit)
+		<-lostDone
 		rd.Close() // ends the reader goroutine
 		<-done
 		l.Close()
