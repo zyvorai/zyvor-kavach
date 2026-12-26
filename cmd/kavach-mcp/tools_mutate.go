@@ -9,7 +9,7 @@ import "github.com/zyvorai/zyvor-kavach/internal/mcpserver"
 // nothing here isolates hosts or kills processes.
 func registerMutateTools(srv *mcpserver.Server, c *client) error {
 	tools := []endpointTool{
-		{name: "kavach_hunt_query", method: "POST", path: "/v1/hunt/query", description: "Run FQL-lite hunt query.", schema: objSchema(map[string]any{"query": strProp("e.g. host:demo severity:high")}, "query"), bodyFields: true},
+		{name: "kavach_hunt_query", method: "POST", path: "/v1/hunt/query", description: "Run FQL-lite hunt query. Filters: host:, rule:, severity:, exe:, cmdline: (all must match; bare words and other keys are refused).", schema: objSchema(map[string]any{"query": strProp("e.g. host:demo severity:high")}, "query"), bodyFields: true},
 		{name: "kavach_ai_chat", method: "POST", path: "/v1/ai/chat", description: "Send a message to the SOC copilot.", schema: objSchema(map[string]any{"message": strProp("Analyst message")}, "message"), bodyFields: true},
 		{name: "kavach_ai_nl_hunt", method: "POST", path: "/v1/ai/nl-hunt", description: "Natural-language threat hunt.", schema: objSchema(map[string]any{"text": strProp("English hypothesis")}, "text"), bodyFields: true},
 		{name: "kavach_ai_agents_run", method: "POST", path: "/v1/ai/agents/run", description: "Run a multi-agent SOC role (triage|hunt|intel|ir|reporter).", schema: objSchema(map[string]any{

@@ -6456,7 +6456,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     $('hunt-msg').className = 'work-msg';
     $('hunt-msg').textContent = 'Running…';
     try {
-      const res = await request('/v1/hunt/query', {
+      const res = await wsFetch('/v1/hunt/query', { // wsFetch keeps the server's words about a query it refuses
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: q }),

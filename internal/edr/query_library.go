@@ -252,8 +252,8 @@ func librarySaveForm(e LibraryQuery) (scope, query string) {
 		return "detections", e.Query
 	}
 	if e.Language == LangFQL {
-		f := parseHuntQuery(e.Query)
-		if len(f) == 1 {
+		f, err := parseHuntQuery(e.Query)
+		if err == nil && len(f) == 1 {
 			for _, k := range []string{"rule", "severity", "host"} {
 				if v, ok := f[k]; ok {
 					return "detections", v

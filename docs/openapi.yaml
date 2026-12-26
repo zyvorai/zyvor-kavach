@@ -1038,9 +1038,9 @@ paths:
       responses: {'200': {description: Summary}}
   /v1/hunt/query:
     post:
-      summary: FQL-lite threat hunt
+      summary: FQL-lite threat hunt (host:, rule:, severity:, exe:, cmdline:; all must match)
       security: [{bearerAuth: []}]
-      responses: {'200': {description: Hunt results}}
+      responses: {'200': {description: Hunt results}, '400': {description: A bare word, unknown or repeated filter, or a filter without a value}}
   /v1/threat-graph:
     get:
       summary: Threat correlation graph

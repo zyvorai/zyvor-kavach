@@ -159,7 +159,10 @@ func RegisterAIPlatform(mux *http.ServeMux, token string, store *Store) {
 			return
 		}
 		q := nlToHuntQuery(body.Text)
-		filters := parseHuntQuery(q)
+		filters, err := parseHuntQuery(q)
+		if err != nil { // the translation is ours; if it did not come out as a query, search the text instead
+			q, filters = "", nil
+		}
 		findings := []Finding{}
 		for _, f := range store.List() {
 			if matchHunt(f, filters) || len(filters) == 0 {
@@ -570,6 +573,7 @@ func nlToHuntQuery(text string) string {
 	for _, rule := range []string{"ransomware", "download", "shell", "netcat", "lolbin", "credential"} {
 		if strings.Contains(low, rule) {
 			parts = append(parts, "rule:"+rule)
+			break // a query takes one rule:
 		}
 	}
 	for _, tok := range strings.Fields(text) {
@@ -580,11 +584,10 @@ func nlToHuntQuery(text string) string {
 			}
 		}
 	}
-	if strings.Contains(low, "bash") {
-		parts = append(parts, "exe:bash")
-	}
 	if strings.Contains(low, "curl") {
 		parts = append(parts, "exe:curl")
+	} else if strings.Contains(low, "bash") {
+		parts = append(parts, "exe:bash")
 	}
 	return strings.Join(parts, " ")
 }

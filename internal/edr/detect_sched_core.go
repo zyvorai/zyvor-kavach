@@ -359,7 +359,12 @@ func (s *schedService) evalSavedSearch(ctx context.Context, d SchedDetection, ma
 		fs = fs[len(fs)-schedScanCap:]
 	}
 	q := strings.ToLower(strings.TrimSpace(ss.Query))
-	filters := parseHuntQuery(ss.Query)
+	filters, qerr := parseHuntQuery(ss.Query)
+	// A saved findings search is either filters or plain text. One that starts with a filter and then does not parse
+	// is a mistake to report, not text that happens to match nothing.
+	if words := huntWords(ss.Query); qerr != nil && ss.Scope == "findings" && len(words) > 0 && isHuntTerm(words[0]) {
+		return nil, 0, false, fmt.Errorf("saved search %q: %w", d.Source.SavedSearchID, qerr)
+	}
 	for _, f := range fs {
 		if ctx.Err() != nil {
 			return matches, scanned, true, nil
