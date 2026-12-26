@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,6 +35,8 @@ const (
 	APActive    = "active_threat"
 	APPrivilege = "excess_privilege"
 	APData      = "sensitive_data"
+	// APReach is added when Netra observed this asset connecting to another asset that carries further signals.
+	APReach = "netra_reach"
 )
 
 var apKindOrder = []string{APExposure, APVuln, APActive, APPrivilege, APData}
@@ -105,6 +108,8 @@ type APPath struct {
 	BreakPoints []APBreak          `json:"break_points"`
 	// Weighting lists every exploitation-likelihood adjustment applied to the vulnerable-software factor.
 	Weighting []string `json:"weighting,omitempty"`
+	// Edges are the observed Netra connections that contributed to the score.
+	Edges []XDREdge `json:"edges,omitempty"`
 }
 
 var apActions = map[string]string{
@@ -161,6 +166,37 @@ func ClassifyAPFinding(f APFinding, stored bool) []string {
 // ScoreAttackPaths ranks toxic combinations from classified signals. Pure and
 // deterministic: the same signals give the same paths.
 func ScoreAttackPaths(signals []APSignal, minScore float64) []APPath {
+	return scoreAttackPathsWithEdges(signals, nil, minScore)
+}
+
+// apReachFor finds the one downstream asset that adds most to host's path: an edge Netra saw get through, to an
+// asset with excess privilege, sensitive data or vulnerable software that the source does not already have.
+// Only a source that is itself exposed, vulnerable or showing activity can start such a path. The addition is
+// half the downstream kind's weight, one hop only.
+func apReachFor(host string, best map[string]float64, edges []XDREdge, byHost map[string][]APSignal) (float64, XDREdge, APSignal) {
+	var add float64
+	var via XDREdge
+	var target APSignal
+	if best[APExposure] == 0 && best[APVuln] == 0 && best[APActive] == 0 {
+		return 0, via, target
+	}
+	for _, e := range edges {
+		if e.From != host || !e.Reached {
+			continue
+		}
+		for _, s := range byHost[e.To] {
+			if (s.Kind != APPrivilege && s.Kind != APData && s.Kind != APVuln) || best[s.Kind] > 0 {
+				continue
+			}
+			if c := apKindWeight[s.Kind] * apSevFactor[apSevOf(s.Severity)] / 2; c > add {
+				add, via, target = c, e, s
+			}
+		}
+	}
+	return add, via, target
+}
+
+func scoreAttackPathsWithEdges(signals []APSignal, edges []XDREdge, minScore float64) []APPath {
 	byHost := map[string][]APSignal{}
 	for _, s := range signals {
 		if s.Host == "" {
@@ -216,7 +252,8 @@ func ScoreAttackPaths(signals []APSignal, minScore float64) []APPath {
 				xiWhy = append(xiWhy, "exploitation bonus capped at +15")
 			}
 		}
-		if len(best) < 2 || (best[APExposure] == 0 && best[APVuln] == 0 && best[APActive] == 0) {
+		reach, via, target := apReachFor(h, best, edges, byHost)
+		if (len(best) < 2 && reach == 0) || (best[APExposure] == 0 && best[APVuln] == 0 && best[APActive] == 0) {
 			continue
 		}
 		p := APPath{Host: h, Factors: map[string]float64{}, Weighting: xiWhy}
@@ -238,6 +275,15 @@ func ScoreAttackPaths(signals []APSignal, minScore float64) []APPath {
 			t := top[k]
 			p.BreakPoints = append(p.BreakPoints, APBreak{Kind: k, Signal: t.Source, Action: apActions[k]})
 		}
+		if reach > 0 {
+			p.Factors[APReach] = round1(reach)
+			total += reach
+			p.Steps = append(p.Steps, APReach)
+			p.Edges = []XDREdge{via}
+			p.BreakPoints = append(p.BreakPoints, APBreak{Kind: APReach,
+				Signal: fmt.Sprintf("%s -> %s %s/%d (%s: %s)", via.From, via.To, via.Proto, via.Port, target.Kind, target.Source),
+				Action: "restrict the connection if it is not needed (Kavach only reports it)"})
+		}
 		total += apSynergy * float64(len(p.Steps)-1)
 		if total > 100 {
 			total = 100
@@ -245,6 +291,9 @@ func ScoreAttackPaths(signals []APSignal, minScore float64) []APPath {
 		p.Score = round1(total)
 		p.Level = apLevel(p.Score)
 		p.Title = apTitle(best)
+		if reach > 0 && len(best) < 2 {
+			p.Title = "Entry point observed connecting to an asset with further risk"
+		}
 		for _, k := range apKindOrder {
 			for _, s := range sigs {
 				if s.Kind == k && len(p.Signals) < 30 {
@@ -360,17 +409,21 @@ func RegisterAttackPaths(mux *http.ServeMux, token string, store *Store) {
 			}
 			min = f
 		}
-		sigs := apStoredSignals(store)
-		if h := r.URL.Query().Get("host"); h != "" {
-			var keep []APSignal
-			for _, s := range sigs {
-				if s.Host == h {
-					keep = append(keep, s)
-				}
+		// Edges are derived across all assets, so a host filter applies to the ranked paths, not the input.
+		all := apStoredSignals(store)
+		host := r.URL.Query().Get("host")
+		var names []string
+		var sigs []APSignal
+		for _, sig := range all {
+			names = append(names, sig.Host)
+			if host == "" || sig.Host == host {
+				sigs = append(sigs, sig)
 			}
-			sigs = keep
 		}
-		paths := ScoreAttackPaths(sigs, min)
+		paths := scoreAttackPathsWithEdges(all, storeXDREdges(store, names...), min)
+		if host != "" {
+			paths = slices.DeleteFunc(paths, func(p APPath) bool { return p.Host != host })
+		}
 		out(w, 200, map[string]any{"mode": "observe-only", "signals": len(sigs), "count": len(paths), "paths": paths, "note": note})
 	})
 	mux.HandleFunc("POST /v1/exposure/attack-paths/evaluate", func(w http.ResponseWriter, r *http.Request) {
@@ -422,7 +475,15 @@ func RegisterAttackPaths(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "min_score must be 0..100", http.StatusBadRequest)
 			return
 		}
-		paths := ScoreAttackPaths(sigs, req.MinScore)
+		var edges []XDREdge
+		if req.IncludeStored {
+			var names []string
+			for _, sig := range sigs {
+				names = append(names, sig.Host)
+			}
+			edges = storeXDREdges(store, names...)
+		}
+		paths := scoreAttackPathsWithEdges(sigs, edges, req.MinScore)
 		out(w, 200, map[string]any{"mode": "observe-only", "stateless": true, "signals": len(sigs), "count": len(paths), "paths": paths, "note": note})
 	})
 }

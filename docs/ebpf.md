@@ -158,7 +158,7 @@ MCP (read-only): `kavach_ebpf_census`, `kavach_ebpf_coverage`, `kavach_ebpf_drop
 | Health `critical`, backend `proc-poll` | No pin and no `CAP_BPF`; the supported fallback. Check `bpffs` and `btf` in `GET /v1/ebpf/status` |
 | `attachments_ok: 0` after pinning | Status looks for pins under `KAVACH_BPF_PIN_ROOT` (default `/sys/fs/bpf/kavach`); set it if you pinned elsewhere |
 | `lost_events` rising | Sample loss reported by the sensor (`lost` on `POST /v1/ebpf/events`); it is a counter of lost samples, not packet drops. Disable noisy features with `POST /v1/ebpf/features/{id}` |
-| `/v1/ebpf/netra/*` empty | The Netra poller is not configured (`KAVACH_NETRA_POLLER_ENABLED`, `KAVACH_NETRA_URL`); status shows `configured: false`. If it is configured but `last_error` is set, read that message first (a 401 is the wrong `KAVACH_NETRA_API_KEY`); `ingested` and `skipped_no_pid` show what the poller did |
+| `/v1/ebpf/netra/*` empty | The Netra poller is not configured (`KAVACH_NETRA_POLLER_ENABLED`, `KAVACH_NETRA_URL`); status shows `configured: false`. If it is configured but `last_error` is set, read that message first (a 401 is the wrong `KAVACH_NETRA_API_KEY`); `ingested`, `skipped` and `unattributed` show what the poller did |
 | Pins invisible inside a container | Not covered here: the chart's agent DaemonSet does not mount `/sys/fs/bpf` (not found in `daemonset-agent.yaml`), so a containerised agent will fall back to polling unless you add the mount yourself (untested) |
 
 ## Console

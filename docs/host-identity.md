@@ -29,7 +29,7 @@ kavachctl hosts            # or GET /v1/hosts
 hostname
 ```
 
-The three names should be identical. `/v1/ebpf/netra/status` shows `ingested` and `skipped_no_pid`; many flows ingested while no `netra-denied-process` finding ever appears for a host you know is denied usually means a name mismatch.
+The three names should be identical. `/v1/ebpf/netra/status` shows `ingested`, `skipped` and `unattributed`; many flows ingested while no `netra-denied-process` finding ever appears for a host you know is denied usually means a name mismatch.
 
 ## What is and is not joined today
 

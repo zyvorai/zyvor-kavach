@@ -77,7 +77,7 @@ These apply to every page unless its entry says otherwise.
 
 ## Browse menu
 
-Timeline, Prevent, Intel, Identity, Spotlight, OverWatch, Response, Ops, Observe, eBPF, Alerts, Risk, SOC, Posture, Finance, Sectors, Modules, Integrations, Detection lab, Intel feeds, Evidence, Fleet health, Prevalence, Canaries, Governance, Tuning, Identity threats, Vulnerabilities, Cases, Hunt packs, Ransomware, Content library, Adversaries, Rule health, Export, Search, CERT advisories, Regulatory clocks, Models, Inspector, Provenance, Ransomware behaviour, TTP similarity, Competitive, Syslog, Content versions, Reports and SLO, Automation, Attack chains, Feedback, Vulnerability priority, Sequence hunt, Coverage, Posture trend, Executive digest, Auditor bundle.
+Timeline, XDR (Netra), Prevent, Intel, Identity, Spotlight, OverWatch, Response, Ops, Observe, eBPF, Alerts, Risk, SOC, Posture, Finance, Sectors, Modules, Integrations, Detection lab, Intel feeds, Evidence, Fleet health, Prevalence, Canaries, Governance, Tuning, Identity threats, Vulnerabilities, Cases, Hunt packs, Ransomware, Content library, Adversaries, Rule health, Export, Search, CERT advisories, Regulatory clocks, Models, Inspector, Provenance, Ransomware behaviour, TTP similarity, Competitive, Syslog, Content versions, Reports and SLO, Automation, Attack chains, Feedback, Vulnerability priority, Sequence hunt, Coverage, Posture trend, Executive digest, Auditor bundle.
 
 The menu is read from `internal/edr/dashboard.html`; `TestDocsConsoleListsMenuPages` fails when a page is missing here.
 
@@ -89,6 +89,7 @@ Every page has the hash `#/<id>` using the id column. Endpoints are what the pag
 
 | Page | id | g-key | Purpose and controls | Data |
 |------|----|-------|----------------------|------|
+| XDR (Netra) | `xdr` | — | Host and network records on one timeline, and connections between known assets; see [xdr.md](xdr.md) | `/v1/xdr/storyline`, `/v1/xdr/edges` |
 | Timeline | `timeline` | `g l` | Latest process and network signals | `/v1/recent-events` |
 | Prevent | `prevent` | none | Detect-only IOA rules and prevention policies; never quarantines | `/v1/ioa`, `/v1/prevention/policies`, `/v1/exclusions` |
 | Intel | `intel` | none | Actor profiles, IOC intel, custom IOCs | `/v1/intel/actors`, `/v1/ioc`, `/v1/intel/indicators` |
