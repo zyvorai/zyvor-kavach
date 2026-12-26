@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- fix(server): a batch of events is written to disk with one sync instead of one per event. With the kernel sensors on, the old behaviour stalled event ingestion and every `/v1/events` read.
 - **Vulnerability findings are grouped and paged.** One row per host, source package and CVE, with the affected binaries; kernel CVEs are counted against the running kernel. `/v1/vulns/findings` is paged (100 by default) and no longer returns every row in one response: use `/v1/vulns/findings/export` for that. `/v1/vulns/{exposure,top,priority}` count groups. The console opens on fix available or known exploited.
 - **Fix:** OSV matching works on real Linux packages. It queries by distro release and source package, reads CVE ids from `upstream` (so CISA KEV now marks Debian, Ubuntu, Alpine and Rocky findings), computes CVSS from the vector and follows result pages. Packages with no release are skipped and counted instead of matched against every release. With `osv` on, the sample entries are no longer mixed in. Needs an image with this change. See [vuln-feeds.md](vuln-feeds.md).
 - **Feeds in Helm and the console.** New `vulnFeeds.*` values (all off by default), per-source data age on the Vulnerabilities page, and a Known exploited column.
