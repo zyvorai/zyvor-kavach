@@ -6,6 +6,11 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- eBPF: the agent now sends what the exec, file, priv and net sensors see as `kernel_exec`, `kernel_file` (sensitive
+  paths only), `kernel_priv` and `kernel_net` telemetry, usable in content rules and sequence hunts and shown on the
+  eBPF page. Lost records (full ring buffer or agent queue) are counted and reported as `sensor_loss`. CPUs that come
+  online after start are picked up. `scripts/build-bpf.sh` takes `KAVACH_BPF_ARCH`; CI builds and runs the sensors on
+  x86-64 and arm64 runners.
 
 - **Console and hunt: action fixes.** Sorting a Severity column ranks critical, high, medium, low, info instead of sorting the words. CSV and JSON table exports keep a score and its level apart ("70 critical", not "70critical") and leave out button-only columns. An incident that was never transitioned shows a dash, not `0001-01-01`. FQL-lite queries accept a space after the colon (`rule: x`, the form the Hunt box suggests), which used to drop the filter and return everything, and `cmdline:` now filters findings too.
 

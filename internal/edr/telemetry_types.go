@@ -29,7 +29,7 @@ const (
 )
 
 // TelemetryTypes lists the supported event types.
-var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent"}
+var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net", "sensor_loss"}
 
 // TelemetryEvent is the union wire shape; per-type validation decides which fields apply.
 type TelemetryEvent struct {
@@ -66,6 +66,15 @@ type TelemetryEvent struct {
 	ExitCode *int   `json:"exit_code,omitempty"`
 	Signal   int    `json:"signal,omitempty"`
 	Source   string `json:"source,omitempty"` // "proc" or "ebpf"; empty on events from before this field
+	// kernel_* events from the eBPF sensors, and sensor_loss (see docs/ebpf.md). Operation names the syscall of a
+	// kernel_priv event; Target is its target uid, pid or bpf command.
+	PPID     int    `json:"ppid,omitempty"`
+	Path     string `json:"path,omitempty"`
+	Target   string `json:"target,omitempty"`
+	DestIP   string `json:"dest_ip,omitempty"`
+	DestPort int    `json:"dest_port,omitempty"`
+	CgroupID uint64 `json:"cgroup_id,omitempty"`
+	Lost     uint64 `json:"lost,omitempty"` // sensor_loss: records lost since the last report; Key names the sensor
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -78,6 +87,11 @@ var telemetryEnums = map[string]map[string][]string{
 	"module": {"kind": {"dll", "so", "kext", "driver"}},
 	// process_exit has no enumerated field.
 	"process_exit": {},
+	"kernel_exec":  {},
+	"kernel_file":  {},
+	"kernel_priv":  {"operation": {"setuid", "memfd_create", "ptrace", "init_module", "bpf"}},
+	"kernel_net":   {},
+	"sensor_loss":  {"kind": {"ringbuf", "agent_queue"}},
 	// ai_agent: what the process is (see agent_ai.go); key names the product or protocol.
 	"ai_agent": {"kind": {"mcp_server", "coding_agent", "model_server"}},
 }
@@ -110,7 +124,7 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	if e.PID < 0 {
 		return fmt.Errorf("invalid pid")
 	}
-	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command} {
+	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP} {
 		if badStr(s, 4096) {
 			return fmt.Errorf("field too long")
 		}
@@ -180,6 +194,22 @@ func (e *TelemetryEvent) Validate(typ string) error {
 		}
 		if e.Source != "" && e.Source != "proc" && e.Source != "ebpf" {
 			return fmt.Errorf("invalid source")
+		}
+	case "kernel_exec", "kernel_priv":
+		if e.PID <= 0 || e.PPID < 0 {
+			return fmt.Errorf("invalid pid")
+		}
+	case "kernel_file":
+		if e.PID <= 0 || e.Path == "" {
+			return fmt.Errorf("pid and path required")
+		}
+	case "kernel_net":
+		if e.PID <= 0 || net.ParseIP(e.DestIP) == nil || e.DestPort < 0 || e.DestPort > 65535 {
+			return fmt.Errorf("pid, dest_ip and a valid dest_port required")
+		}
+	case "sensor_loss":
+		if e.Key == "" || e.Lost == 0 || e.Lost > 1<<40 {
+			return fmt.Errorf("key and lost required")
 		}
 	case "ai_agent":
 		if e.PID <= 0 {
@@ -370,6 +400,28 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 			m["signal"] = strconv.Itoa(e.Signal)
 		}
 		put("source", e.Source)
+	case "kernel_exec", "kernel_file", "kernel_priv", "kernel_net":
+		put("command", e.Command)
+		put("executable", e.Executable)
+		put("operation", e.Operation)
+		put("target", e.Target)
+		put("dest_ip", e.DestIP)
+		if typ == "kernel_net" {
+			m["dest_port"] = strconv.Itoa(e.DestPort)
+		}
+		if typ == "kernel_file" {
+			put("path", e.Path)
+		}
+		if e.PPID > 0 {
+			m["ppid"] = strconv.Itoa(e.PPID)
+		}
+		if e.CgroupID > 0 {
+			m["cgroup_id"] = strconv.FormatUint(e.CgroupID, 10)
+		}
+	case "sensor_loss":
+		put("key", e.Key)
+		put("kind", e.Kind)
+		m["lost"] = strconv.FormatUint(e.Lost, 10)
 	case "ai_agent":
 		put("guid", e.GUID)
 		put("executable", e.Executable)
@@ -471,6 +523,7 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 				http.Error(w, "storage error", 500)
 				return
 			}
+			recordKernelTelemetry(typ, evs)
 			// Detection hook: evaluate content rules of this type against the accepted events,
 			// within a time budget. Events are already stored; a findings failure is logged, not
 			// surfaced as a rejection of the batch.

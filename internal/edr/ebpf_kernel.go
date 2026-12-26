@@ -3,6 +3,7 @@ package edr
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -213,4 +214,23 @@ func (c *KernelEventCounter) Snapshot() map[string]uint64 {
 		out[k] = v.Load()
 	}
 	return out
+}
+
+// diffCPUs says which CPUs need a perf event opened and which held events belong to CPUs that are no longer online.
+// CPU 0 is never opened: the tracepoint link has it.
+func diffCPUs(held map[int]int, online []int) (open, gone []int) {
+	on := map[int]bool{}
+	for _, c := range online {
+		on[c] = true
+		if _, ok := held[c]; !ok && c != 0 {
+			open = append(open, c)
+		}
+	}
+	for c := range held {
+		if !on[c] {
+			gone = append(gone, c)
+		}
+	}
+	sort.Ints(gone)
+	return open, gone
 }

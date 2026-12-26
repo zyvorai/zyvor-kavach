@@ -9,24 +9,14 @@ struct {
 	__uint(max_entries, 1 << 24);
 } events SEC(".maps");
 
-struct {
-	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
-	__uint(max_entries, 1);
-	__type(key, __u32);
-	__type(value, __u64);
-} lost_events SEC(".maps");
+KAVACH_LOST_MAP;
 
 SEC("tp_btf/sched_process_exec")
 int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, int old_pid, struct linux_binprm *bprm)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
-	if (!e) {
-		__u32 z = 0;
-		__u64 *c = bpf_map_lookup_elem(&lost_events, &z);
-		if (c)
-			__sync_fetch_and_add(c, 1);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
+	if (!e)
 		return 0;
-	}
 	__builtin_memset(e, 0, sizeof(*e));
 	e->type = KAVACH_EVT_EXEC;
 	e->pid = BPF_CORE_READ(p, tgid);

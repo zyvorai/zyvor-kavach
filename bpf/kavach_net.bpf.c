@@ -10,10 +10,12 @@ struct {
 	__uint(max_entries, 1 << 24);
 } events SEC(".maps");
 
+KAVACH_LOST_MAP;
+
 SEC("tracepoint/syscalls/sys_enter_connect")
 int kavach_connect(struct trace_event_raw_sys_enter *ctx)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));

@@ -69,4 +69,25 @@ struct kavach_event {
 	__u32 tid;      /* thread id of the task that produced the event */
 };
 
+/* Records that could not be reserved in a full ring buffer are counted per CPU; the agent reads and reports them. */
+#define KAVACH_LOST_MAP                                  \
+	struct {                                         \
+		__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY); \
+		__uint(max_entries, 1);                  \
+		__type(key, __u32);                      \
+		__type(value, __u64);                    \
+	} lost_events SEC(".maps")
+
+static __always_inline void *kavach_reserve(void *ringbuf, void *lost)
+{
+	void *e = bpf_ringbuf_reserve(ringbuf, sizeof(struct kavach_event), 0);
+	if (!e) {
+		__u32 z = 0;
+		__u64 *c = bpf_map_lookup_elem(lost, &z);
+		if (c)
+			*c += 1;
+	}
+	return e;
+}
+
 #endif /* KAVACH_COMMON_H */

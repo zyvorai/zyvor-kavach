@@ -48,7 +48,7 @@ func startHarness(t *testing.T, names ...string) *sensorHarness {
 		h.mu.Lock()
 		h.events = append(h.events, ev)
 		h.mu.Unlock()
-	})
+	}, nil)
 	h.status = st
 	if err != nil {
 		t.Fatalf("sensors %v did not start: %v (status %+v)", names, err, st)
@@ -98,10 +98,10 @@ func (h *sensorHarness) count() int {
 
 func TestKernelSensorsRefuseWhatTheyDoNotKnow(t *testing.T) {
 	// No root needed: these fail before anything is loaded.
-	if _, _, err := StartKernelSensors(context.Background(), t.TempDir(), []string{"bogus"}, func(string, KernelEvent) {}); err == nil {
+	if _, _, err := StartKernelSensors(context.Background(), t.TempDir(), []string{"bogus"}, func(string, KernelEvent) {}, nil); err == nil {
 		t.Error("an unknown sensor was accepted")
 	}
-	if _, _, err := StartKernelSensors(context.Background(), t.TempDir(), nil, func(string, KernelEvent) {}); err == nil {
+	if _, _, err := StartKernelSensors(context.Background(), t.TempDir(), nil, func(string, KernelEvent) {}, nil); err == nil {
 		t.Error("no sensors was accepted")
 	}
 }
@@ -249,7 +249,7 @@ func TestKernelSensorsTogetherAndOneMissing(t *testing.T) {
 	if err := os.WriteFile(dir+"/kavach_net.o", data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	stop, st, err := StartKernelSensors(context.Background(), dir, []string{"file", "net"}, func(string, KernelEvent) {})
+	stop, st, err := StartKernelSensors(context.Background(), dir, []string{"file", "net"}, func(string, KernelEvent) {}, nil)
 	if err != nil {
 		t.Fatalf("net should have started alone: %v", err)
 	}

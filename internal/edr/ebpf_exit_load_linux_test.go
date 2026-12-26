@@ -29,7 +29,7 @@ func TestKernelExitSensorOnALiveKernel(t *testing.T) {
 		mu.Lock()
 		events = append(events, ev)
 		mu.Unlock()
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("sensor did not start: %v", err)
 	}

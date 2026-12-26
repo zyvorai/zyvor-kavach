@@ -15,7 +15,7 @@ const (
 )
 
 // SeqCategories is the ordered list of event categories.
-var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit", "ai_agent"}
+var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit", "ai_agent", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net"}
 
 // SeqField describes one queryable field.
 type SeqField struct {
@@ -132,6 +132,24 @@ var seqCatalogue = []seqCatalog{
 		{Name: "key", Type: ftString, Note: "product or protocol the agent classified the process as, e.g. claude-code, mcp"},
 		{Name: "kind", Type: ftString, Note: "mcp_server|coding_agent|model_server"},
 	}, []SeqAbsent{{"config_path", "no agent config file is read or hashed"}, {"tools", "what an MCP server offers is not observed"}}},
+	{"kernel_exec", "telemetry ring (type kernel_exec, eBPF exec sensor)", []SeqField{
+		seqHost, seqPIDReq, {Name: "ppid", Type: ftInt, Optional: true}, {Name: "user", Type: ftString, Optional: true, Note: "numeric uid as text"},
+		{Name: "executable", Type: ftString, Optional: true}, {Name: "command", Type: ftString, Note: "the 15-character command name, not the command line"},
+		{Name: "cgroup_id", Type: ftInt, Optional: true},
+	}, []SeqAbsent{{"args", "the sensor does not read arguments"}}},
+	{"kernel_file", "telemetry ring (type kernel_file, eBPF openat sensor, sensitive paths only)", []SeqField{
+		seqHost, seqPIDReq, {Name: "user", Type: ftString, Optional: true}, {Name: "command", Type: ftString},
+		{Name: "path", Type: ftString}, {Name: "cgroup_id", Type: ftInt, Optional: true},
+	}, []SeqAbsent{{"operation", "the sensor records that an open was asked for, not its flags or result"}}},
+	{"kernel_priv", "telemetry ring (type kernel_priv, eBPF privilege sensor)", []SeqField{
+		seqHost, seqPIDReq, {Name: "user", Type: ftString, Optional: true}, {Name: "command", Type: ftString},
+		{Name: "operation", Type: ftString, Note: "setuid|memfd_create|ptrace|init_module|bpf"},
+		{Name: "target", Type: ftString, Optional: true, Note: "target uid (setuid), pid (ptrace) or command number (bpf)"},
+	}, []SeqAbsent{{"result", "the call is seen on entry; its result is not"}}},
+	{"kernel_net", "telemetry ring (type kernel_net, eBPF connect sensor, IPv4 only)", []SeqField{
+		seqHost, seqPIDReq, {Name: "user", Type: ftString, Optional: true}, {Name: "command", Type: ftString},
+		{Name: "dest_ip", Type: ftString}, {Name: "dest_port", Type: ftInt},
+	}, []SeqAbsent{{"result", "the connect is seen on entry; its result is not"}}},
 }
 
 func seqLookupCat(cat string) (*seqCatalog, bool) {

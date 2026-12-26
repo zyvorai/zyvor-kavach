@@ -71,7 +71,8 @@ type Scanner struct {
 	pendingModules []TelemetryEvent
 	pendingConns   []NetworkEvent
 	pendingAgents  []TelemetryEvent
-	spoolDir       string // see agent_spool.go
+	kernel         kernelPending // eBPF sensor records not yet delivered (ebpf_forward.go)
+	spoolDir       string        // see agent_spool.go
 	spoolSig       string
 }
 

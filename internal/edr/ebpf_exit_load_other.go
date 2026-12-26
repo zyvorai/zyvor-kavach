@@ -13,6 +13,6 @@ import (
 const KernelExitsAvailable = false
 
 // StartKernelExits is not available in this build.
-func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)) (func(), error) {
+func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent), lost func(uint64)) (func(), error) {
 	return nil, errors.New("this build has no kernel exit sensor (build on Linux with -tags kavachbpf)")
 }

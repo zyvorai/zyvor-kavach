@@ -33,3 +33,22 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - run: docker build -t kavach:ci .
+  ebpf:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - run: sudo apt-get update && sudo apt-get install -y clang libbpf-dev
+    - run: ./scripts/build-bpf.sh
+    - run: go vet -tags kavachbpf ./...
+    - name: Load and run the sensors on this runner's kernel (root)
+      run: |
+        go test -c -tags kavachbpf -o /tmp/edr.test ./internal/edr
+        cd internal/edr
+        sudo env KAVACH_BPF_TEST_OBJ="$GITHUB_WORKSPACE/bpf" /tmp/edr.test -test.v -test.timeout 10m -test.run 'BPF|Kernel'

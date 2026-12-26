@@ -100,7 +100,11 @@ func EBPFCapabilities() []map[string]any {
 
 func EBPFFeatureList() []EBPFFeature {
 	ebpfMu.Lock()
-	defer ebpfMu.Unlock()
+	modes := make(map[string]string, len(ebpfFeatures))
+	for k, v := range ebpfFeatures {
+		modes[k] = v
+	}
+	ebpfMu.Unlock() // featureRuntimeStatus reads the events under the same lock
 	out := []EBPFFeature{}
 	meta := map[string]EBPFFeature{
 		"exec":         {ID: "exec", Name: "Process exec", Hook: "sched_process_exec", Object: "kavach_exec.o", Note: "Binary exec with path/comm"},
@@ -118,7 +122,7 @@ func EBPFFeatureList() []EBPFFeature {
 	order := []string{"exec", "fork", "exit", "file", "priv", "memfd", "ptrace", "module", "bpf", "net", "netra-mirror"}
 	for _, id := range order {
 		f := meta[id]
-		f.Mode = ebpfFeatures[id]
+		f.Mode = modes[id]
 		if f.Mode == "" {
 			f.Mode = "auto"
 		}
@@ -139,6 +143,12 @@ func featureRuntimeStatus(id, mode string) string {
 			return "active"
 		}
 		return "idle"
+	}
+	// A record an agent sent from this sensor says more than what is installed next to the server.
+	for _, e := range listEBPFEvents(id) {
+		if e.Source == "ebpf" {
+			return "reporting"
+		}
 	}
 	obj := bpfObjectPath(id)
 	if obj != "" {

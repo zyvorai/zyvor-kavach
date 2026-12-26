@@ -9,10 +9,12 @@ struct {
 	__uint(max_entries, 1 << 24);
 } events SEC(".maps");
 
+KAVACH_LOST_MAP;
+
 SEC("tp_btf/sched_process_fork")
 int BPF_PROG(kavach_sched_process_fork, struct task_struct *parent, struct task_struct *child)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));
@@ -29,7 +31,7 @@ int BPF_PROG(kavach_sched_process_fork, struct task_struct *parent, struct task_
 SEC("tp_btf/sched_process_exit")
 int BPF_PROG(kavach_sched_process_exit, struct task_struct *p)
 {
-	struct kavach_event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;
 	__builtin_memset(e, 0, sizeof(*e));

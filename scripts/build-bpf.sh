@@ -8,9 +8,12 @@ if ! command -v clang >/dev/null; then
   echo "clang required to build bpf/*.bpf.c" >&2
   exit 1
 fi
-ARCH_DEFINE="-D__TARGET_ARCH_x86"
-case "$(uname -m)" in
+# KAVACH_BPF_ARCH (x86 or arm64) builds objects for another architecture; the default is this machine's.
+ARCH="${KAVACH_BPF_ARCH:-$(uname -m)}"
+case "$ARCH" in
+  x86|x86_64|amd64) ARCH_DEFINE="-D__TARGET_ARCH_x86" ;;
   aarch64|arm64) ARCH_DEFINE="-D__TARGET_ARCH_arm64" ;;
+  *) echo "unsupported architecture for the eBPF objects: $ARCH (x86 or arm64)" >&2; exit 1 ;;
 esac
 
 # Debian/Ubuntu keep the asm/ headers in a per-architecture directory; extra flags go in KAVACH_BPF_CFLAGS.
