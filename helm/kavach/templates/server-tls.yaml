@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+{{- /*
+  The server certificate when neither tls.existingSecret nor seturaGateway provides one. It is kept across upgrades so
+  that agents can trust its CA (ca.crt). The CA private key is not stored. To rotate: delete the Secret, helm upgrade,
+  then restart the kavach Deployment and the kavach-agent DaemonSet.
+*/ -}}
+{{- if and .Values.tls.enabled (not .Values.tls.existingSecret) (not .Values.seturaGateway.enabled) }}
+{{- $ns := .Release.Namespace }}
+{{- $name := include "kavach.tlsSecretName" . }}
+{{- $existing := lookup "v1" "Secret" $ns $name }}
+{{- $data := dict }}
+{{- if and $existing $existing.data (hasKey $existing.data "tls.crt") (hasKey $existing.data "tls.key") (hasKey $existing.data "ca.crt") }}
+{{- $data = $existing.data }}
+{{- else }}
+{{- $ca := genCA "Zyvor Kavach CA" 3650 }}
+{{- $altNames := list "kavach" (printf "kavach.%s" $ns) (printf "kavach.%s.svc" $ns) (printf "kavach.%s.svc.cluster.local" $ns) "localhost" }}
+{{- $cert := genSignedCert "kavach" (list "127.0.0.1") $altNames 3650 $ca }}
+{{- $data = dict "tls.crt" (b64enc $cert.Cert) "tls.key" (b64enc $cert.Key) "ca.crt" (b64enc $ca.Cert) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kavach.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: kubernetes.io/tls
+data:
+  tls.crt: {{ index $data "tls.crt" }}
+  tls.key: {{ index $data "tls.key" }}
+  ca.crt: {{ index $data "ca.crt" }}
+{{- end }}

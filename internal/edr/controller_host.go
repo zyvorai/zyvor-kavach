@@ -9,6 +9,10 @@ import (
 
 const controllerHostName = "kavach-controller"
 
+// formerAgentPod matches a pod of the agent DaemonSet (kavach-agent-<5 characters of the Kubernetes name alphabet>).
+// Agents older than the NODE_NAME change recorded their rows under it.
+var formerAgentPod = regexp.MustCompile(`^kavach-agent-[bcdfghjklmnpqrstvwxz2456789]{5}$`)
+
 // controllerHost is the name the controller's own inventory is recorded under. In a cluster the hostname is
 // the pod name, which changes on every rollout and would leave one stale "host" behind each time.
 func controllerHost(hostname string, inCluster bool) string {
@@ -27,6 +31,16 @@ func (d *DomainInventory) dropFormerPods(podName string) {
 		return
 	}
 	former := regexp.MustCompile("^" + regexp.QuoteMeta(strings.Join(parts[:len(parts)-2], "-")) + "-[a-z0-9]{6,10}-[a-z0-9]{5}$")
+	d.dropHosts(former)
+}
+
+// dropFormerAgentPods removes inventory rows recorded under an agent pod name. Uploaded SBOMs are kept. Findings and
+// events are records of what was observed and are left alone.
+func (d *DomainInventory) dropFormerAgentPods() {
+	d.dropHosts(formerAgentPod)
+}
+
+func (d *DomainInventory) dropHosts(former *regexp.Regexp) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for domain, rows := range d.rows {

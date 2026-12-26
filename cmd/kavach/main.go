@@ -109,10 +109,7 @@ func main() {
 		shutdownServer(srv)
 		return
 	case "agent":
-		host, _ := os.Hostname()
-		if host == "" {
-			host = "unknown"
-		}
+		host := agentHost()
 		if strings.HasPrefix(*url, "http://") && !loopbackURL(*url) {
 			log.Fatal("remote server requires HTTPS")
 		}
@@ -155,6 +152,19 @@ func main() {
 	default:
 		log.Fatal("invalid mode")
 	}
+}
+
+// agentHost is the name the agent reports for heartbeats, events, findings and inventory: NODE_NAME (the chart sets it
+// from the downward API; Netra uses the same variable), else the hostname. In a pod the hostname is the pod name, which
+// would leave a stale host behind at every restart.
+func agentHost() string {
+	if n := strings.TrimSpace(os.Getenv("NODE_NAME")); n != "" {
+		return n
+	}
+	if h, _ := os.Hostname(); h != "" {
+		return h
+	}
+	return "unknown"
 }
 
 // Shutdown budget. Helm terminationGracePeriodSeconds is 20 s; the worst case below is

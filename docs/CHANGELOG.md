@@ -6,6 +6,8 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Fix:** the Helm chart's node agent verifies the server certificate on a default install (it failed with `x509: certificate signed by unknown authority`). The chart now mints the server certificate once into the `kavach-server-tls` Secret instead of on every pod start, and gives the agent its CA; new value `tls.caKey` for `tls.existingSecret`. Browsers will see a new certificate once after the upgrade. `helm template` and Argo CD should set `tls.existingSecret`.
+- **Fix:** the agent reports `NODE_NAME` (the node name in the shipped DaemonSets) instead of the pod name, and the controller removes inventory rows left under `kavach-agent-xxxxx`. Needs an image with this change.
 - **Fix:** in Kubernetes the controller records its own inventory as `kavach-controller`, not the pod name, and removes rows left by former pods, so restarts no longer add stale hosts.
 - **Helm: optional bundled Postgres** (`store.postgres.bundled.enabled`), one pod with no replication or backups, and Postgres backup, upgrade and restore notes in `docs/operations.md`.
 - **All server state in Postgres.** Detection content and tuning, intel, posture, exposure, offline VM assets and scheduled reports join `KAVACH_STORE=postgres`. Still one controller: no high availability.

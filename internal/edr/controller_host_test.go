@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 package edr
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The source labels are the ones the collectors really write.
 func TestControllerInventoryDoesNotFollowPodNames(t *testing.T) {
@@ -38,5 +41,25 @@ func TestControllerInventoryDoesNotFollowPodNames(t *testing.T) {
 		if hosts[i] != want[i] {
 			t.Fatalf("kept %v, want %v", hosts, want)
 		}
+	}
+}
+
+func TestFormerAgentPodRowsAreDropped(t *testing.T) {
+	d := &DomainInventory{rows: map[string][]map[string]any{"persistence": {
+		{"host": "kavach-agent-x7k2p", "source": "agent"},
+		{"host": "kavach-agent-bq9zd"},
+		{"host": "kavach-agent-x7k2p", "source": "sbom-upload"},
+		{"host": "kavach-agent-node1", "source": "agent"}, // a node name: not the pod name alphabet
+		{"host": "worker-1", "source": "agent"},
+		{"host": controllerHostName},
+	}}}
+	d.dropFormerAgentPods()
+	var got []string
+	for _, r := range d.rows["persistence"] {
+		got = append(got, r["host"].(string))
+	}
+	want := "kavach-agent-x7k2p kavach-agent-node1 worker-1 " + controllerHostName
+	if strings.Join(got, " ") != want {
+		t.Fatalf("kept %v, want %s", got, want)
 	}
 }

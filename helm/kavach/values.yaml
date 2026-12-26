@@ -41,15 +41,21 @@ service:
   targetPort: 8099
 
 tls:
-  # HTTPS is the default. Init container mints a self-signed P-256 cert into
-  # an emptyDir; probes and the Service use scheme/port name https.
+  # HTTPS is the default. The chart mints a CA and a server certificate into the
+  # kavach-server-tls Secret on the first install and keeps it across upgrades; the
+  # node agent trusts that CA. helm template and Argo CD cannot read the Secret, so
+  # they would mint a new one on every render: set existingSecret there.
   # Set enabled=false only when TLS is terminated by a trusted proxy/ingress.
   enabled: true
   opensslImage: alpine/openssl:3.5.9
-  # kubernetes.io/tls Secret to serve instead of a cert minted per pod start.
+  # kubernetes.io/tls Secret to serve instead. Its SANs must include
+  # kavach.<namespace>.svc (or set agent.server to a name it does include).
   existingSecret: ""
-  # There is deliberately no agent "insecure skip verify" switch: the agent binary never
-  # skips verification. To trust a self-signed controller cert, use mtls.secretName (ca.crt).
+  # Key of existingSecret the agent trusts. Empty: tls.crt, which works for a
+  # self-signed certificate and pins the certificate itself. Set ca.crt if the Secret
+  # has one (cert-manager with a private CA), so renewals keep verifying.
+  # There is deliberately no agent "insecure skip verify" switch.
+  caKey: ""
 
 # Where server state is kept: file (default, on the data volume) or postgres. Postgres does not make it multi-replica,
 # so replicaCount must stay 1 either way. See docs/ha.md. Use a database you run, or the bundled one below.
