@@ -98,6 +98,42 @@ func networkID(e NetworkEvent) string {
 	d := sha256.Sum256(b)
 	return hex.EncodeToString(d[:])
 }
+
+// appendRecords appends one line per value and syncs once, so a large batch costs one disk flush rather than one
+// per record.
+func appendRecords(path string, values []any) error {
+	if len(values) == 0 {
+		return nil
+	}
+	var buf []byte
+	p, name, db := inDatabase(path)
+	for _, v := range values {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		if db {
+			if err := p.appendLine(name, path, b, false); err != nil {
+				return err
+			}
+			continue
+		}
+		buf = append(append(buf, b...), '\n')
+	}
+	if db {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err = f.Write(buf); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
 func appendRecord(path string, value any) error {
 	b, err := json.Marshal(value)
 	if err != nil {

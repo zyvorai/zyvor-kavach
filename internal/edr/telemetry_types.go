@@ -303,19 +303,24 @@ func (s *TelemetryStore) addLocked(typ string, e TelemetryEvent) {
 	s.ring[typ] = r
 }
 
-// Add persists (if configured) then stores validated events.
+// Add persists (if configured) then stores validated events. The batch is written with a single sync: a sync per
+// event held the lock for so long under kernel-sensor load that senders timed out and readers never got a turn.
 func (s *TelemetryStore) Add(typ string, evs []TelemetryEvent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, e := range evs {
-		if s.path != "" {
-			if err := appendRecord(s.path, struct {
+	if s.path != "" {
+		recs := make([]any, len(evs))
+		for i, e := range evs {
+			recs[i] = struct {
 				Type string `json:"type"`
 				TelemetryEvent
-			}{typ, e}); err != nil {
-				return err
-			}
+			}{typ, e}
 		}
+		if err := appendRecords(s.path, recs); err != nil {
+			return err
+		}
+	}
+	for _, e := range evs {
 		s.addLocked(typ, e)
 		telemetryCounters[typ].Add(1)
 	}
