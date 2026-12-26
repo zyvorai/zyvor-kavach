@@ -27,8 +27,12 @@ A denied flow with a PID that matches a process event within 5 minutes raises `n
 ## Timeline
 
 `GET /v1/xdr/storyline?host=&pid=&kind=&source=&since=&until=&limit=` returns findings, processes, file events
-and connections, oldest first, newest `limit` (default 500, at most 2000). `kavachctl` has no subcommand for it;
-the console page is **Browse > XDR (Netra)**.
+and connections, oldest first, newest `limit` (default 500, at most 2000). The console page is **Browse > XDR (Netra)**. From the command line:
+
+```bash
+kavachctl xdr timeline --host web1 --since 2026-12-26T00:00:00Z   # one line per record; --json for the full response
+kavachctl xdr edges --host web1
+```
 
 ## Edges and attack paths
 

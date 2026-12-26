@@ -39,6 +39,7 @@ func printHelp(w io.Writer) {
 	section("Cluster")
 	row("status [--json] [--wait]", "Health + summary + fleet board")
 	row("sensor", "Sensor / Netra poller / SIEM probe")
+	row("xdr timeline|edges", "Netra XDR timeline and observed host-to-host edges")
 	row("guestkit", "Offline VM reports from GuestKit (ingest, assets)")
 	row("modules", "Kavach module capability map")
 	row("world modules", "Global XDR/EDR capability catalog")
