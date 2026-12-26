@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **`kavachctl xdr timeline|edges`.** The Netra XDR timeline and observed edges from the command line.
 - **Containment ledger.** Approve, reject or withdraw requests, with history, on the Hosts page; the ledger now survives a restart; the requester is taken from the credential. Nothing is ever enforced.
 - **Console appearance** follows Zyvor Machina's Liquid Glass tokens (page and surface colours, hairlines, text greys, 20px cards).
 - **India finance content.** Eleven `fin-in-*` rules with positive and negative examples, an informational RBI/IRDAI mapping (no compliance claim) and an India filter on the Finance page. The India filter now matches whole words (it matched "upi" inside "occupied").

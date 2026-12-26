@@ -39,6 +39,8 @@ func allCLICommands() []cliCommand {
 		{Name: "rollback", Args: []string{"rollback"}},
 
 		{Name: "status-json", Args: []string{"status", "--json"}},
+		{Name: "xdr-timeline", Args: []string{"xdr", "timeline", "--limit", "5"}},
+		{Name: "xdr-edges", Args: []string{"xdr", "edges"}},
 		{Name: "fleet", Args: []string{"fleet"}},
 		{Name: "hosts", Args: []string{"hosts"}},
 		{Name: "agents", Args: []string{"agents"}},
