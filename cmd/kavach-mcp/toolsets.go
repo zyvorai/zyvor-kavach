@@ -22,7 +22,7 @@ var toolsetOf = map[string]string{}
 func init() {
 	for set, words := range map[string]string{
 		"triage":      "summary health findings detections incidents recent timeline risk trends notes note alert journal soc shift storyline events",
-		"investigate": "prov ttp ransom ransomware chain chains blast prevalence ueba lateral forensics evidence fusion",
+		"investigate": "prov ttp ransom ransomware chain chains blast prevalence ueba lateral forensics evidence fusion xdr",
 		"hunt":        "hunt hunts query queries saved global",
 		"cases":       "case cases incident itsm containment rollback rtr mdr overwatch",
 		"intel":       "ioc ioa intel adversary adversaries watchlist watchlists advisories cert threat enrich sandbox",

@@ -514,7 +514,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 		defer r.Body.Close()
 		var n NetworkEvent
-		if err := json.NewDecoder(r.Body).Decode(&n); err != nil || n.Host == "" || n.Time.IsZero() || n.PID <= 0 || !n.validTuple() {
+		if err := json.NewDecoder(r.Body).Decode(&n); err != nil || n.Host == "" || n.Time.IsZero() || !n.acceptablePID() || !n.validTuple() {
 			http.Error(w, "invalid network event", 400)
 			return
 		}

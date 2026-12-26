@@ -67,28 +67,22 @@ Optional Postgres (or SQLite in WAL mode) backend so the controller can run mult
 
 ## 3. Deeper Netra XDR correlation
 
-**Status:** Partial (poller + some join already exist)
+**Status:** Done, checked with fixtures only (no live Netra); see [xdr.md](xdr.md)
 
 **Current state**
-- Netra poller (`KAVACH_NETRA_POLLER_ENABLED`, etc.) and `/v1/ebpf/netra/*` mirrors.
-- Network events can be joined by host + PID.
-- Architecture doc already calls Netra the sister product.
+- Poller, correlation, storyline, edges, attack-path reach, hunt fields, console page and MCP tools: [xdr.md](xdr.md).
+- Open: a run against a live Netra, and remote-peer attribution for ingress flows (Netra reports the local side).
 
 **Goal**
 First-class XDR: Netra findings, flows, drops and process attribution appear natively in the Kavach console, hunts, attack paths and AI assist.
 
 **Acceptance criteria**
-- [ ] Console “XDR” or “Netra” pane that shows correlated host + network timeline.
-- [ ] Hunt queries can reference Netra fields without manual export.
-- [ ] Attack-path scoring includes Netra-derived edges.
-- [ ] MCP tools for Netra correlation.
-- [ ] Still observation-only: Kavach never writes Netra BPF maps or issues drops.
-- [ ] Docs: expand `docs/architecture.md` and add `docs/xdr.md`.
-
-**Next steps**
-1. Inventory every Netra field already ingested.
-2. Add a unified “storyline” view that merges Kavach findings + Netra events by host/PID/time.
-3. Surface it in the console and `kavachctl`.
+- [x] Console “XDR” or “Netra” pane that shows correlated host + network timeline.
+- [x] Hunt queries can reference Netra fields without manual export.
+- [x] Attack-path scoring includes Netra-derived edges.
+- [x] MCP tools for Netra correlation.
+- [x] Still observation-only: Kavach never writes Netra BPF maps or issues drops.
+- [x] Docs: expand `docs/architecture.md` and add `docs/xdr.md`.
 
 ---
 

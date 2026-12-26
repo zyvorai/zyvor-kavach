@@ -23,8 +23,8 @@ func TestNormalizeNetraFlows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ev) != 2 || skipped != 2 {
-		t.Fatalf("events=%d skipped=%d, want 2 and 2 (no pid, bad protocol)", len(ev), skipped)
+	if len(ev) != 3 || skipped != 1 {
+		t.Fatalf("events=%d skipped=%d, want 3 and 1 (bad protocol)", len(ev), skipped)
 	}
 	if !newest.Equal(time.Date(2026, 12, 18, 15, 44, 32, 0, time.UTC)) {
 		t.Fatalf("newest %v", newest)
@@ -81,7 +81,7 @@ func TestNetraPollerTickEndToEnd(t *testing.T) {
 	if err := p.tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(posted) != 2 || posted[0].PID != 4242 {
+	if len(posted) != 3 || posted[0].PID != 4242 {
 		t.Fatalf("posted %+v", posted)
 	}
 	if err := p.tick(context.Background()); err != nil {

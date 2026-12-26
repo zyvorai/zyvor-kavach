@@ -169,7 +169,7 @@ Background workers (SLO sampler, posture trend, schedulers, feed refreshers, mod
                            Detect() / console
 ```
 
-Netra’s TCX/XDP/cgroup programs are **out of process**. Kavach polls Netra's `GET /api/v1/flows/history` (`KAVACH_NETRA_URL`, `KAVACH_NETRA_API_KEY`, optional `KAVACH_NETRA_CA_FILE`) and stores each flow that has a PID as a network event with `source: netra` and no verdict. Observed flows never raise `netra-denied-process`; that finding needs an event with `verdict: deny` (via `netra-bridge` or `POST /v1/network-events`). Flows without a PID are skipped and counted (`skipped_no_pid`). The host name Netra reports (its `NODE_NAME`) must equal the host name the Kavach agent reports, or the two do not join. `/v1/ebpf/netra/*` mirrors poller status. See [ebpf.md](ebpf.md).
+Netra’s TCX/XDP/cgroup programs are **out of process**. Kavach polls Netra's `GET /api/v1/flows/history` (`KAVACH_NETRA_URL`, `KAVACH_NETRA_API_KEY`, optional `KAVACH_NETRA_CA_FILE`) and stores each TCP or UDP flow as a network event with `source: netra`. A flow whose `blocked` counter is above zero (Netra dropped packets) gets `verdict: deny`; other flows carry no verdict. A flow without a PID is kept as an unattributed, host-level flow (`pid: 0`) that never correlates with a process. The host name Netra reports (its `NODE_NAME`) must equal the host name the Kavach agent reports, or the two do not join. `/v1/ebpf/netra/*` mirrors poller status. See [xdr.md](xdr.md) and [ebpf.md](ebpf.md).
 
 ---
 

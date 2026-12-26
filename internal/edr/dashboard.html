@@ -1789,6 +1789,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <button type="button" class="nav-browse-toggle" id="nav-browse-toggle" aria-haspopup="true" aria-expanded="false">Browse</button>
       <div class="nav-browse-menu" id="nav-browse-menu" role="menu" hidden>
         <button type="button" data-page="timeline" role="menuitem">Timeline</button>
+        <button type="button" data-page="xdr" role="menuitem">XDR (Netra)</button>
         <button type="button" data-page="prevent" role="menuitem">Prevent</button>
         <button type="button" data-page="intel" role="menuitem">Intel</button>
         <button type="button" data-page="identity" role="menuitem">Identity</button>
@@ -3902,6 +3903,31 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     <!-- === end inspector page === -->
 
     <!-- === provenance page === -->
+    <section id="page-xdr" class="page" hidden>
+      <header class="page-hero">
+        <p class="apple-eyebrow">XDR</p>
+        <h1>Host and network, on one timeline.</h1>
+        <p class="lede">Findings, processes, file events and connections, including Netra flows. Kavach reads Netra and never changes it.</p>
+      </header>
+      <p class="work-msg" id="xdr-msg" role="status"></p>
+      <div class="toolbar-pill nx-filters bh-fields">
+        <label class="hint" for="xdr-host">Host</label>
+        <select class="input-field" id="xdr-host"><option value="">All hosts</option></select>
+        <label class="hint" for="xdr-kind">Kind</label>
+        <select class="input-field" id="xdr-kind"><option value="">All</option><option value="finding">Findings</option><option value="network">Network</option><option value="process">Processes</option><option value="file">Files</option></select>
+        <label class="hint" for="xdr-pid">Process id</label>
+        <input class="input-field" id="xdr-pid" type="number" min="1" step="1" inputmode="numeric">
+        <button type="button" id="xdr-go">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Time</th><th>Host</th><th>Kind</th><th>Process id</th><th>Detail</th></tr></thead><tbody id="xdr-rows"></tbody></table>
+      </div>
+      <h2>Connections between known assets</h2>
+      <div class="table-wrap">
+        <table><thead><tr><th>From</th><th>To</th><th>Port</th><th>Records</th><th>Dropped packets</th><th>Matched by</th><th>Last seen</th></tr></thead><tbody id="xdr-edge-rows"></tbody></table>
+      </div>
+    </section>
+
     <section id="page-provenance" class="page" hidden>
       <header class="page-hero">
         <p class="apple-eyebrow">Provenance</p>
@@ -4647,8 +4673,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const pages = ['overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
-  const pageLabels = { overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
+  const pages = ['xdr', 'overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
+  const pageLabels = { xdr: 'XDR (Netra)', overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
   let current = 'overview';
   // Theme choice is auto (follow the OS), light or dark; stored with try/catch.
   let themeChoice = 'auto';
@@ -5241,7 +5267,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return res.json();
   }
 
-  const browsePages = new Set(['timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
+  const browsePages = new Set(['xdr', 'timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
 
   function closeBrowse() {
     const browse = $('nav-browse');
@@ -5272,6 +5298,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (location.hash !== want) { try { history.replaceState(null, '', want); } catch (_) { location.hash = want; } }
     document.title = 'Kavach · ' + (pageLabels[current] || current);
     if (typeof enhancePage === 'function') setTimeout(enhancePage, 0);
+    if (current === 'xdr' && typeof loadXdr === 'function') loadXdr();
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
     if (current === 'tokens' && typeof loadTokens === 'function') loadTokens();
@@ -11469,6 +11496,30 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
   $('fh-refresh').addEventListener('click', loadFleetHealth);
   $('fh-detail-btn').addEventListener('click', fhShowHost);
+
+  /* xdr */
+  async function loadXdr() {
+    setMsg('xdr-msg', '', false);
+    const q = new URLSearchParams();
+    const host = $('xdr-host').value, kind = $('xdr-kind').value, pid = $('xdr-pid').value.trim();
+    if (host) q.set('host', host);
+    if (kind) q.set('kind', kind);
+    if (pid) q.set('pid', pid);
+    const [story, edges] = await Promise.allSettled([pgApi('/v1/xdr/storyline?' + q.toString()), pgApi('/v1/xdr/edges' + (host ? '?host=' + encodeURIComponent(host) : ''))]);
+    if (story.status === 'fulfilled' && story.value) {
+      const sel = $('xdr-host');
+      sel.replaceChildren(new Option('All hosts', ''), ...(story.value.hosts || []).map((h) => new Option(h, h)));
+      sel.value = host;
+      const rows = (story.value.timeline || []).slice().reverse();
+      pxFill('xdr-rows', 5, rows, 'No records', 'No host or network records match.', (tb, x) => tableRow(tb, [pxTime(x.time), x.host, x.source ? x.kind + ' (' + x.source + ')' : x.kind, x.pid || '-', x.detail]));
+      if (story.value.truncated) setMsg('xdr-msg', 'Showing the newest ' + story.value.count + ' of ' + story.value.total + ' records.', false);
+    } else pxFail('xdr-rows', 5, 'timeline', story.reason);
+    if (edges.status === 'fulfilled' && edges.value) pxFill('xdr-edge-rows', 7, edges.value.edges, 'No connections', 'No Netra flow links two known assets yet.', (tb, x) => tableRow(tb, [x.from, x.to, x.proto + '/' + x.port, x.flows, x.blocked, x.matched_by, pxTime(x.last_seen)]));
+    else pxFail('xdr-edge-rows', 7, 'connections', edges.reason);
+  }
+  $('xdr-go').addEventListener('click', loadXdr);
+  $('xdr-host').addEventListener('change', loadXdr);
+  $('xdr-kind').addEventListener('change', loadXdr);
 
   /* prevalence */
   async function pvFirstSeen() {
