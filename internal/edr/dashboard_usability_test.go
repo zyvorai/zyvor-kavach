@@ -67,6 +67,13 @@ func TestDashboardThemeAndPhoneRules(t *testing.T) {
 			t.Errorf("CSS rule missing %q", w)
 		}
 	}
+	// Filter bars stack on a phone, so a label cannot wrap away from its field.
+	phone := between(t, src, "these bars stack, each label above what it names", ".bh-fields > label + .input-field")
+	for _, w := range []string{"@media (max-width: 640px)", "flex-direction: column", "flex: none; width: 100%"} {
+		if !strings.Contains(phone, w) {
+			t.Errorf("phone filter rule missing %q", w)
+		}
+	}
 	dark := between(t, src, `[data-theme="dark"] {`, "*, *::before")
 	for _, w := range []string{"--text-tertiary: #98989d;", "--danger-text: #ff6961;"} {
 		if !strings.Contains(dark, w) {
