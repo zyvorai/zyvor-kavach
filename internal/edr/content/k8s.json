@@ -1,0 +1,177 @@
+{
+ "pack": "k8s-observation",
+ "rules": [
+  {
+   "id": "k8s-virtctl-guest-access",
+   "name": "KubeVirt guest console or SSH",
+   "description": "virtctl opened a console, VNC or SSH session into a virtual machine guest.",
+   "tactic": "Lateral Movement",
+   "technique": "T1021",
+   "technique_name": "Remote Services",
+   "severity": "low",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "field": "command",
+    "op": "regex",
+    "pattern": "(^|/)virtctl(\\s+-\\S+(\\s+\\S+)?)*\\s+(console|vnc|ssh)\\s"
+   },
+   "tags": [
+    "kubernetes",
+    "linux"
+   ],
+   "batch": "k8s-obs",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/bin/virtctl",
+      "command": "virtctl console web-vm"
+     },
+     {
+      "executable": "/usr/bin/virtctl",
+      "command": "virtctl -n prod ssh admin@db-vm"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/bin/virtctl",
+      "command": "virtctl version"
+     },
+     {
+      "executable": "/usr/bin/virtctl",
+      "command": "virtctl start web-vm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k8s-kubevirt-vm-delete",
+   "name": "KubeVirt VM deleted",
+   "description": "A command deletes a KubeVirt VirtualMachine or instance.",
+   "tactic": "Impact",
+   "technique": "T1485",
+   "technique_name": "Data Destruction",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "field": "command",
+    "op": "regex",
+    "pattern": "(^|/)(kubectl|oc)\\s.*\\bdelete\\s+(vm|vms|vmi|vmis|virtualmachines?|virtualmachineinstances?)(\\s|/)"
+   },
+   "tags": [
+    "kubernetes",
+    "linux"
+   ],
+   "batch": "k8s-obs",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl -n prod delete vm db-vm"
+     },
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl delete vmi/web"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl get vm"
+     },
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl delete pod vm-helper"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k8s-network-policy-delete",
+   "name": "Network policy deleted",
+   "description": "A command deletes a Kubernetes or Cilium network policy.",
+   "tactic": "Defense Evasion",
+   "technique": "T1562.007",
+   "technique_name": "Impair Defenses: Disable or Modify Cloud Firewall",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "field": "command",
+    "op": "regex",
+    "pattern": "(^|/)(kubectl|oc)\\s.*\\bdelete\\s+(networkpolicy|networkpolicies|netpol|cnp|ccnp|ciliumnetworkpolic(y|ies)|ciliumclusterwidenetworkpolic(y|ies))(\\s|/)"
+   },
+   "tags": [
+    "kubernetes",
+    "linux"
+   ],
+   "batch": "k8s-obs",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl delete networkpolicy default-deny -n prod"
+     },
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl delete cnp/allow-dns"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl get netpol -A"
+     },
+     {
+      "executable": "/usr/bin/kubectl",
+      "command": "kubectl apply -f networkpolicy.yaml"
+     }
+    ]
+   }
+  },
+  {
+   "id": "k8s-cilium-observability-off",
+   "name": "Cilium Hubble or policy enforcement turned off",
+   "description": "A cilium command disables Hubble or sets policy enforcement to never.",
+   "tactic": "Defense Evasion",
+   "technique": "T1562.001",
+   "technique_name": "Impair Defenses: Disable or Modify Tools",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "process",
+   "match": {
+    "field": "command",
+    "op": "regex",
+    "pattern": "(^|/)cilium(-dbg)?\\s+(hubble\\s+disable|config\\s+(set\\s+enable-policy\\s+never|PolicyEnforcement=never))"
+   },
+   "tags": [
+    "kubernetes",
+    "linux"
+   ],
+   "batch": "k8s-obs",
+   "tests": {
+    "positive": [
+     {
+      "executable": "/usr/bin/cilium",
+      "command": "cilium hubble disable"
+     },
+     {
+      "executable": "/usr/bin/cilium",
+      "command": "cilium config set enable-policy never"
+     }
+    ],
+    "negative": [
+     {
+      "executable": "/usr/bin/cilium",
+      "command": "cilium status"
+     },
+     {
+      "executable": "/usr/bin/cilium",
+      "command": "cilium hubble enable"
+     }
+    ]
+   }
+  }
+ ]
+}
