@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -101,7 +100,7 @@ func (r *twRegistry) load(p string) {
 	if p == "" {
 		return
 	}
-	if b, err := os.ReadFile(p); err == nil {
+	if b, err := stateReadFile(p); err == nil {
 		_ = json.Unmarshal(b, &r.defs)
 	}
 }
@@ -114,11 +113,7 @@ func (r *twRegistry) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := r.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, r.path)
+	return stateWriteFile(r.path, b)
 }
 
 func twMask(d TripwireDef) string {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"hash/fnv"
 	"math"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -130,7 +129,7 @@ func newMLEngine(store *Store) *mlEngine {
 	e := &mlEngine{store: store, st: newMLState(), quit: make(chan struct{}), done: make(chan struct{})}
 	if store != nil {
 		e.path = store.path + ".mlbehaviour.json"
-		if b, err := os.ReadFile(e.path); err == nil {
+		if b, err := stateReadFile(e.path); err == nil {
 			var s mlState
 			if json.Unmarshal(b, &s) == nil && s.Version == 1 {
 				n := newMLState()
@@ -169,8 +168,7 @@ func (e *mlEngine) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := e.path + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil && os.Rename(tmp, e.path) == nil {
+	if stateWriteFile(e.path, b) == nil {
 		e.dirty = false
 		e.saved = time.Now()
 	}

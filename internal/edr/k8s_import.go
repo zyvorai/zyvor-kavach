@@ -77,12 +77,12 @@ type k8sStore struct {
 func newK8sStore(path string) *k8sStore {
 	k := &k8sStore{path: path}
 	if path != "" {
-		b, err := os.ReadFile(path)
+		b, err := stateReadFile(path)
 		switch {
 		case err == nil:
 			if jerr := json.Unmarshal(b, &k.st); jerr != nil {
 				log.Printf("k8s: %s is unreadable (%v); moved aside, starting empty", path, jerr)
-				_ = os.Rename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405Z"))
+				_ = stateRename(path, path+".corrupt-"+time.Now().UTC().Format("20060102T150405Z"))
 				k.st = k8sState{}
 			}
 		case !errors.Is(err, os.ErrNotExist):
@@ -109,11 +109,7 @@ func (k *k8sStore) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := k.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, k.path)
+	return stateWriteFile(k.path, b)
 }
 
 func k8sClip(s string) string {

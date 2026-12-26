@@ -149,7 +149,7 @@ func newContentVersionStore(path string, cap int) *ContentVersionStore {
 	}
 	s := &ContentVersionStore{path: path, cap: cap, NextSeq: 1}
 	if path != "" {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := stateReadFile(path); err == nil {
 			_ = json.Unmarshal(b, s)
 			s.path, s.cap = path, cap
 			if s.NextSeq < 1 {
@@ -196,10 +196,7 @@ func (s *ContentVersionStore) saveLocked() {
 	if err != nil {
 		return
 	}
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, b, 0600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
+	_ = stateWriteFile(s.path, b)
 }
 
 func (s *ContentVersionStore) list() []ContentSnapshot {

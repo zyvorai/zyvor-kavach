@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -141,7 +140,7 @@ type customStore struct {
 
 func (c *customStore) load() {
 	c.rules = map[string]*ContentRule{}
-	b, err := os.ReadFile(c.path)
+	b, err := stateReadFile(c.path)
 	if err != nil {
 		return
 	}
@@ -175,11 +174,7 @@ func (c *customStore) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := c.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, c.path)
+	return stateWriteFile(c.path, b)
 }
 
 // apply merges the custom rules into the live registry (embedded rules are kept as loaded).

@@ -108,10 +108,7 @@ func iocSave() {
 	}
 	b, err := json.MarshalIndent(d, "", "  ")
 	if err == nil {
-		tmp := path + ".tmp"
-		if err = os.WriteFile(tmp, b, 0600); err == nil {
-			err = os.Rename(tmp, path)
-		}
+		err = stateWriteFile(path, b)
 	}
 	if err != nil {
 		log.Printf("ioc import: save %s: %v", path, err)
@@ -119,7 +116,7 @@ func iocSave() {
 }
 
 func iocLoad(path string) {
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Printf("ioc import: read %s: %v (starting empty)", path, err)

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -119,7 +118,7 @@ func newPostureSvc(store *Store) *postureSvc {
 	}
 	if store != nil && store.path != "" {
 		p.path = store.path + ".posture.json"
-		if b, err := os.ReadFile(p.path); err == nil {
+		if b, err := stateReadFile(p.path); err == nil {
 			_ = json.Unmarshal(b, &p.st)
 		}
 		if p.st.Assets == nil {
@@ -140,11 +139,7 @@ func (p *postureSvc) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := p.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p.path)
+	return stateWriteFile(p.path, b)
 }
 
 // ---- scoring ----

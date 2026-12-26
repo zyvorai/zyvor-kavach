@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"sort"
 	"strings"
@@ -305,7 +304,7 @@ func tuneDue(d Digest, now time.Time) (string, bool) {
 
 func newTuneService(store *Store, disp *Dispatcher) *tuneService {
 	s := &tuneService{store: store, disp: disp, path: store.path + ".tuning.json", now: func() time.Time { return time.Now().UTC() }}
-	if b, err := os.ReadFile(s.path); err == nil {
+	if b, err := stateReadFile(s.path); err == nil {
 		_ = json.Unmarshal(b, &s.st)
 	}
 	// Exclusions live in memory; re-apply active tuning exclusions after restart.
@@ -333,11 +332,7 @@ func (s *tuneService) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 func tuneID(prefix string) string {

@@ -89,7 +89,7 @@ func SetVulnCachePath(p string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cachePath = p
-	b, err := os.ReadFile(p)
+	b, err := stateReadFile(p)
 	if err != nil {
 		return
 	}
@@ -454,10 +454,7 @@ func (f *vulnFeeds) save() {
 	}
 	b, err := json.Marshal(f.cache)
 	if err == nil {
-		tmp := f.cachePath + ".tmp"
-		if err = os.WriteFile(tmp, b, 0o600); err == nil {
-			err = os.Rename(tmp, f.cachePath)
-		}
+		err = stateWriteFile(f.cachePath, b)
 	}
 	if err != nil {
 		f.errs = append(f.errs, "cache write: "+err.Error())

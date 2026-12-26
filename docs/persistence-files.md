@@ -1,5 +1,7 @@
 # On-disk state files
 
+With `KAVACH_STORE=postgres` the server keeps the files below in the database instead; see [ha.md](ha.md) for the exceptions.
+
 `<store>` is the path given to the server flag `-state` (default `./data/findings.jsonl`; the container and Helm chart use `/app/data/findings.jsonl`). The agent credential registry is a separate flag, `-credentials` (default `./data/agents.json`). Every derived file below is `<store>` plus a suffix, so for the default it is `./data/findings.jsonl.exposure.json` and so on. Nothing is written anywhere else (no request field reaches a filesystem path; see [security-review.md](security-review.md)).
 
 Unless a row says otherwise, files are written atomically (temp file + rename) with mode 0600. For most derived files, a missing or corrupt file is logged or ignored and treated as empty at startup. There are two stricter exceptions plus the moved-aside incident ledger to know about:

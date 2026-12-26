@@ -31,18 +31,14 @@ func (d *DomainInventory) Save(path string) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return stateWriteFile(path, b)
 }
 
 func (d *DomainInventory) Load(path string) error {
 	if path == "" {
 		return nil
 	}
-	b, err := os.ReadFile(path)
+	b, err := stateReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil
@@ -218,7 +214,7 @@ func fileExists(p string) bool {
 }
 
 func readFile(p string) string {
-	b, err := os.ReadFile(p)
+	b, err := stateReadFile(p)
 	if err != nil {
 		return ""
 	}

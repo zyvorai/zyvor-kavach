@@ -92,7 +92,7 @@ func SetEPSSCachePath(p string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.path = p
-	b, err := os.ReadFile(p)
+	b, err := stateReadFile(p)
 	if err != nil {
 		return
 	}
@@ -269,10 +269,7 @@ func (f *vpEPSSFeed) save() {
 	}
 	b, err := json.Marshal(f.cache)
 	if err == nil {
-		tmp := f.path + ".tmp"
-		if err = os.WriteFile(tmp, b, 0o600); err == nil {
-			err = os.Rename(tmp, f.path)
-		}
+		err = stateWriteFile(f.path, b)
 	}
 	if err != nil {
 		f.errs = append(f.errs, "cache write: "+err.Error())

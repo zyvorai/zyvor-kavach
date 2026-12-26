@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -167,7 +166,7 @@ type regService struct {
 }
 
 func (s *regService) load() {
-	b, err := os.ReadFile(s.path)
+	b, err := stateReadFile(s.path)
 	if err != nil {
 		return
 	}
@@ -182,11 +181,7 @@ func (s *regService) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return stateWriteFile(s.path, b)
 }
 
 // BuildRegulatoryClocks computes per-regime stage clocks for open high/critical findings.

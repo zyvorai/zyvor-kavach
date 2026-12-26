@@ -64,7 +64,7 @@ func vpVectors() map[string]string {
 	if p == "" {
 		return out
 	}
-	b, err := os.ReadFile(p)
+	b, err := stateReadFile(p)
 	if err != nil {
 		return out
 	}
@@ -151,7 +151,7 @@ func vpParseVector(v string) (auto, tech, why string) {
 // mtime/size. 0 = host not registered.
 type vpAssetCache struct {
 	mu    sync.Mutex
-	mtime time.Time
+	stamp int64
 	size  int64
 	crit  map[string]int
 }
@@ -160,17 +160,17 @@ func (c *vpAssetCache) load(path string) map[string]int {
 	if path == "" {
 		return map[string]int{}
 	}
-	fi, err := os.Stat(path)
-	if err != nil {
+	size, stamp, ok := stateStamp(path)
+	if !ok {
 		return map[string]int{}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.crit != nil && fi.ModTime().Equal(c.mtime) && fi.Size() == c.size {
+	if c.crit != nil && stamp == c.stamp && size == c.size {
 		return c.crit
 	}
 	out := map[string]int{}
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := stateReadFile(path); err == nil {
 		var st struct {
 			Assets map[string]PostureAsset `json:"assets"`
 		}
@@ -180,7 +180,7 @@ func (c *vpAssetCache) load(path string) map[string]int {
 			}
 		}
 	}
-	c.crit, c.mtime, c.size = out, fi.ModTime(), fi.Size()
+	c.crit, c.stamp, c.size = out, stamp, size
 	return out
 }
 
