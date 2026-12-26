@@ -68,7 +68,7 @@ These apply to every page unless its entry says otherwise.
 | Overview | `#/overview` | `g o` | Story hero, live metrics, chapter links | `/v1/summary`, `/v1/fleet`, `/v1/findings`, `/v1/incidents`, `/v1/reports/summary` |
 | Detect | `#/detect` | `g d` | Findings from rules matched against process activity; a row opens the finding drawer, where analyst verdicts are recorded | `/v1/findings` |
 | Detections | `#/detections` | `g t` | Insight detections with ATT&CK mapping and triage; Save search stores the current filter | `/v1/detections`, `/v1/saved-searches` |
-| Hunt | `#/hunt` | `g h` | FQL-lite queries across findings, processes and network events, for example `host: demo rule: ransomware` | `POST /v1/hunt/query` |
+| Hunt | `#/hunt` | `g h` | FQL-lite queries across findings, processes and network events, for example `host: demo rule: ransomware`. Filters are `host:`, `rule:`, `severity:`, `exe:` and `cmdline:`, all must match, and a value with spaces is quoted; anything else is refused. `rule:` and `severity:` return findings only; connections can be filtered by `host:` only | `POST /v1/hunt/query` |
 | Incidents | `#/incidents` | `g i` | Analyst workflow state per finding; Transition records a state change with an optional note | `/v1/incidents`, `POST /v1/incidents/transition` |
 | Hosts | `#/hosts` | `g s` | Host inventory; Record request writes to a containment ledger that is never enforced | `/v1/hosts`, `/v1/containment` |
 | Fleet | `#/fleet` | `g f` | Agents; online means a heartbeat within the last 90 seconds; Enroll issues an enrollment, revoke removes an agent | `/v1/fleet`, `/v1/agents/enroll`, `/v1/agents/revoke` |

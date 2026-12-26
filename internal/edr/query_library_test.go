@@ -34,8 +34,8 @@ func validateLibSyntax(t *testing.T, e LibraryQuery) {
 				t.Errorf("%s: unsupported key %q", e.ID, kv[0])
 			}
 		}
-		if got := parseHuntQuery(e.Query); len(got) == 0 {
-			t.Errorf("%s: parser dropped every filter", e.ID)
+		if got, err := parseHuntQuery(e.Query); err != nil || len(got) == 0 {
+			t.Errorf("%s: not a hunt query: %v %v", e.ID, got, err)
 		}
 	case LangKQL:
 		q := strings.ToLower(e.Query)
@@ -55,7 +55,10 @@ func validateLibSyntax(t *testing.T, e LibraryQuery) {
 func runLib(store *Store, e LibraryQuery) int {
 	switch e.Language {
 	case LangFQL:
-		f := parseHuntQuery(e.Query)
+		f, err := parseHuntQuery(e.Query)
+		if err != nil {
+			return 0
+		}
 		n := 0
 		for _, x := range store.List() {
 			if matchHunt(x, f) {

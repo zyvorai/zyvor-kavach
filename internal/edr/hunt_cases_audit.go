@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 type Case struct {
@@ -136,7 +137,11 @@ func RegisterHunt(mux *http.ServeMux, token string, store *Store) {
 			http.Error(w, "invalid", 400)
 			return
 		}
-		filters := parseHuntQuery(body.Query)
+		filters, err := parseHuntQuery(body.Query)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		findings := []Finding{}
 		for _, f := range store.List() {
 			if matchHunt(f, filters) {
@@ -152,45 +157,96 @@ func RegisterHunt(mux *http.ServeMux, token string, store *Store) {
 		}
 		nets := []NetworkEvent{}
 		for _, n := range store.networkEvents {
-			if hostFilter, ok := filters["host"]; ok && !strings.Contains(strings.ToLower(n.Host), hostFilter) {
-				continue
+			if matchHuntNetwork(n, filters) {
+				nets = append(nets, n)
 			}
-			nets = append(nets, n)
 		}
 		store.mu.Unlock()
 		AppendAudit(token, "hunt.query", body.Query)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"query": body.Query, "findings": findings, "processes": procs, "network": nets,
-			"note": "FQL-lite: host:, rule:, severity:, exe:, cmdline: filters",
+			"note": "FQL-lite: " + huntFields + ". Filters all have to match, so rule: and severity: leave out processes and connections, and exe: and cmdline: leave out connections.",
 		})
 	})
 }
 
-func parseHuntQuery(q string) map[string]string {
+// huntFields are the filters FQL-lite knows.
+const huntFields = "host:, rule:, severity:, exe:, cmdline:"
+
+// parseHuntQuery reads an FQL-lite query. Anything it does not understand is an error: a term that was skipped
+// would widen the hunt, up to returning everything. An empty query means no filter.
+func parseHuntQuery(q string) (map[string]string, error) {
 	out := map[string]string{}
-	parts := strings.Fields(q)
+	parts := huntWords(q)
 	for i := 0; i < len(parts); i++ {
 		k, v, ok := strings.Cut(parts[i], ":")
 		if !ok {
-			continue
+			return nil, fmt.Errorf("%q is not a filter: use %s (quote a value that has spaces, such as cmdline:\"bash -i\")", parts[i], huntFields)
+		}
+		k = strings.ToLower(k)
+		if !knownHuntField(k) {
+			return nil, fmt.Errorf("unknown filter %q: use %s", k+":", huntFields)
 		}
 		// "rule: x" is the form the console placeholder shows: the value is the next word.
 		if v == "" && i+1 < len(parts) && !isHuntTerm(parts[i+1]) {
 			i++
 			v = parts[i]
 		}
-		if v = strings.ToLower(strings.Trim(v, `"'`)); v != "" {
-			out[strings.ToLower(k)] = v
+		if v = strings.ToLower(strings.Trim(v, `"'`)); v == "" {
+			return nil, fmt.Errorf("%s: needs a value", k)
 		}
+		if _, dup := out[k]; dup {
+			return nil, fmt.Errorf("%s: is given twice; a hunt takes one value for each filter", k)
+		}
+		out[k] = v
+	}
+	return out, nil
+}
+
+// huntWords splits at spaces, except inside quotes that open a word or a value.
+func huntWords(q string) []string {
+	var out []string
+	var cur strings.Builder
+	var quote rune
+	prev := ' '
+	for _, r := range q {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case (r == '"' || r == '\'') && (prev == ':' || unicode.IsSpace(prev)):
+			quote = r
+		case unicode.IsSpace(r):
+			if cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+			}
+			prev = r
+			continue
+		}
+		cur.WriteRune(r)
+		prev = r
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
 	}
 	return out
+}
+
+func knownHuntField(k string) bool {
+	switch k {
+	case "host", "rule", "severity", "exe", "cmdline":
+		return true
+	}
+	return false
 }
 
 // isHuntTerm reports whether a word starts a new filter rather than being a value.
 func isHuntTerm(s string) bool {
 	k, _, ok := strings.Cut(strings.ToLower(s), ":")
-	return ok && (k == "host" || k == "rule" || k == "severity" || k == "exe" || k == "cmdline")
+	return ok && knownHuntField(k)
 }
 
 func matchHunt(f Finding, filters map[string]string) bool {
@@ -222,7 +278,18 @@ func matchHuntEvent(e Event, filters map[string]string) bool {
 	if v, ok := filters["cmdline"]; ok && !strings.Contains(strings.ToLower(e.Command), v) {
 		return false
 	}
-	return len(filters) == 0 || filters["host"] != "" || filters["exe"] != "" || filters["cmdline"] != ""
+	// A process has no rule and no severity, so it cannot satisfy a filter on either.
+	return filters["rule"] == "" && filters["severity"] == ""
+}
+
+// matchHuntNetwork: a connection record can only be filtered by host.
+func matchHuntNetwork(n NetworkEvent, filters map[string]string) bool {
+	for k, v := range filters {
+		if k != "host" || !strings.Contains(strings.ToLower(n.Host), v) {
+			return false
+		}
+	}
+	return true
 }
 
 func RegisterThreatGraph(mux *http.ServeMux, token string, store *Store) {
