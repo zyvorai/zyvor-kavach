@@ -291,6 +291,11 @@ func CollectPackages(host string) []map[string]any {
 	out := []map[string]any{}
 	release, _ := os.ReadFile("/etc/os-release")
 	distro := hostDistro(string(release))
+	running := ""
+	if distro != "" { // in a container the kernel is the node's and the packages are not
+		b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+		running = strings.TrimSpace(string(b))
+	}
 	addLine := func(component, version string) {
 		sev := "low"
 		low := strings.ToLower(component)
@@ -303,6 +308,10 @@ func CollectPackages(host string) []map[string]any {
 		}
 		if distro != "" {
 			row["distro"] = distro
+		}
+		// Kernel packages carry the running release, so findings can be counted against it.
+		if running != "" && (strings.HasPrefix(low, "linux") || strings.HasPrefix(low, "kernel")) {
+			row["running_kernel"] = running
 		}
 		out = append(out, row)
 	}

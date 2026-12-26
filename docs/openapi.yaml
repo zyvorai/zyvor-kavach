@@ -2574,9 +2574,22 @@ paths:
       responses: {'200': {description: OK}}
   /v1/vulns/findings:
     get:
-      summary: Vulnerability management findings
+      summary: Findings grouped by host, source package and CVE, sorted by known exploited, EPSS, CVSS; paged
       security: [{bearerAuth: []}]
-      responses: {'200': {description: OK}}
+      parameters:
+        - {name: host, in: query, schema: {type: string}}
+        - {name: view, in: query, description: "actionable = fix available or known exploited", schema: {type: string, enum: [all, actionable], default: all}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses: {'200': {description: OK}, '400': {description: Bad parameter}}
+  /v1/vulns/findings/export:
+    get:
+      summary: Every matched package and CVE, ungrouped and unpaged
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: host, in: query, schema: {type: string}}
+        - {name: format, in: query, schema: {type: string, enum: [json, csv], default: json}}
+      responses: {'200': {description: OK}, '400': {description: Bad parameter}}
   /v1/vulns/exposure:
     get:
       summary: Vulnerability management exposure

@@ -19,7 +19,7 @@ func more2ReadTools() []endpointTool {
 		{name: "itdr_timeline", method: "GET", path: "/v1/identity/itdr/timeline", description: "Identity timeline for a user.", schema: objSchema(map[string]any{"user": strProp("User name")}, "user"), queryParams: []string{"user"}},
 		{name: "vuln_software", method: "GET", path: "/v1/vulns/software", description: "Installed software inventory.", schema: hostOpt, queryParams: []string{"host"}},
 		ro("vuln_advisories", "/v1/vulns/advisories", "Loaded vulnerability advisories."),
-		{name: "vuln_findings", method: "GET", path: "/v1/vulns/findings", description: "Vulnerability findings matched to software.", schema: hostOpt, queryParams: []string{"host"}},
+		{name: "vuln_findings", method: "GET", path: "/v1/vulns/findings", description: "Vulnerability findings, one per host, source package and CVE, most urgent first; paged (follow next_offset).", schema: objSchema(map[string]any{"host": host, "view": strProp("all (default) or actionable: fix available or known exploited"), "limit": strProp("Page size, 1-1000 (default 100)"), "offset": strProp("Page start")}), queryParams: []string{"host", "view", "limit", "offset"}},
 		ro("vuln_exposure", "/v1/vulns/exposure", "Fleet vulnerability exposure."),
 		ro("vuln_top", "/v1/vulns/top", "Top vulnerabilities."),
 		{name: "sbom_host", method: "GET", path: "/v1/sbom/{host}", description: "Software bill of materials for a host.", schema: objSchema(map[string]any{"host": host}, "host"), pathParams: []string{"host"}},

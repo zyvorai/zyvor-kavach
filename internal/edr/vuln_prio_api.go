@@ -266,9 +266,12 @@ func vpExplain(it *VPItem) []string {
 }
 
 func vpEvaluate(host string, vectors map[string]string, crit map[string]int) []VPItem {
-	finds, _ := vmFindings(vmPackages(host))
-	items := make([]VPItem, 0, len(finds))
-	for _, f := range finds {
+	pkgs := vmPackages(host)
+	finds, _ := vmFindings(pkgs)
+	groups := vmGroup(finds, pkgs) // one item per source package and CVE, not one per binary
+	items := make([]VPItem, 0, len(groups))
+	for _, g := range groups {
+		f := g.VMFinding
 		f.CVE = strings.ToUpper(f.CVE)
 		in, fs, sp := vpBuildFactors(f, vectors[f.CVE], crit[f.Host])
 		res := ssvcEvaluate(in)
