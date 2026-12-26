@@ -289,6 +289,10 @@ type Store struct {
 	path          string
 	findings      []Finding
 	max           int
+
+	backend FindingStore     // nil: the file at path
+	pending []pendingFinding // shared backend only: findings waiting for the database
+	synced  time.Time        // shared backend only: when findings was last read from it
 }
 
 func NewStore(path string, max int) (*Store, error) {
@@ -299,31 +303,11 @@ func NewStore(path string, max int) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	f, err := os.Open(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if err := s.loadEvents(); err != nil {
-			return nil, err
-		}
-		return s, nil
-	}
+	findings, err := fileFindings{path}.Latest(max)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 4096), 1024*1024)
-	for sc.Scan() {
-		var x Finding
-		if json.Unmarshal(sc.Bytes(), &x) == nil {
-			s.findings = append(s.findings, x)
-		}
-	}
-	if len(s.findings) > max {
-		s.findings = s.findings[len(s.findings)-max:]
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
+	s.findings = findings
 	if err := s.loadEvents(); err != nil {
 		return nil, err
 	}
@@ -332,27 +316,14 @@ func NewStore(path string, max int) (*Store, error) {
 func (s *Store) Append(x Finding) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f, err := os.OpenFile(s.path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	b, err := json.Marshal(x)
-	if err != nil {
-		return err
-	}
-	if _, err = f.Write(append(b, '\n')); err != nil {
-		return err
-	}
-	s.findings = append(s.findings, x)
-	if len(s.findings) > s.max {
-		s.findings = s.findings[len(s.findings)-s.max:]
-	}
-	return nil
+	return s.storeLocked(x, false)
 }
 func (s *Store) List() []Finding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.shared() && time.Since(s.synced) > sharedStale {
+		s.syncLocked()
+	}
 	out := make([]Finding, len(s.findings))
 	copy(out, s.findings)
 	return out

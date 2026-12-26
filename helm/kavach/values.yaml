@@ -51,6 +51,15 @@ tls:
   # There is deliberately no agent "insecure skip verify" switch: the agent binary never
   # skips verification. To trust a self-signed controller cert, use mtls.secretName (ca.crt).
 
+# Where findings are kept: file (default, on the data volume) or postgres. Everything else stays on the data volume,
+# so replicaCount must stay 1 either way. See docs/ha.md. The database is yours; the chart does not install one.
+store:
+  backend: file
+  postgres:
+    # Secret holding the connection URL, e.g. postgres://kavach:...@db:5432/kavach?sslmode=verify-full
+    existingSecret: ""
+    secretKey: dsn
+
 # Enforce the built-in roles (admin, analyst, mssp, viewer) as an authorisation boundary. See docs/auth.md.
 rbac:
   enforce: false

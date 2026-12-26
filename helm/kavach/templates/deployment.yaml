@@ -90,6 +90,17 @@ spec:
             secretKeyRef:
               name: {{ include "kavach.authSecretName" . }}
               key: {{ .Values.auth.secretKey | default "token" | quote }}
+        {{- if eq (.Values.store.backend | default "file") "postgres" }}
+        - name: KAVACH_STORE
+          value: postgres
+        - name: KAVACH_POSTGRES_DSN
+          valueFrom:
+            secretKeyRef:
+              name: {{ required "store.postgres.existingSecret is required with store.backend=postgres" .Values.store.postgres.existingSecret | quote }}
+              key: {{ .Values.store.postgres.secretKey | default "dsn" | quote }}
+        {{- else if ne (.Values.store.backend | default "file") "file" }}
+        {{- fail "store.backend must be file or postgres" }}
+        {{- end }}
         {{- if .Values.rbac.enforce }}
         - name: KAVACH_RBAC
           value: "1"

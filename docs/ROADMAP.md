@@ -36,27 +36,25 @@ Proper multi-user identity so multiple analysts can work without sharing the adm
 
 ## 2. External state store option (Postgres)
 
-**Status:** Planned
+**Status:** Partial (findings only; multi-replica is still not supported)
 
 **Current state**
-- Single-replica, file-backed (`-state` JSONL + dozens of `*.json` sidecars). See `docs/persistence-files.md`.
-- Multi-replica explicitly unsupported.
+- `KAVACH_STORE=postgres` keeps findings in Postgres, behind the `FindingStore` interface. See [ha.md](ha.md).
+- Everything else is file-backed (`*.json` and `*.jsonl` sidecars). See `docs/persistence-files.md`.
 
 **Goal**
-Optional Postgres (or SQLite in WAL mode) backend so the controller can run multi-replica / HA. File backend remains the default for air-gapped and simple labs.
+Optional Postgres backend so the controller can run multi-replica / HA. File backend remains the default for air-gapped and simple labs.
 
 **Acceptance criteria**
-- [ ] `KAVACH_STORE=file|postgres` (default `file`).
-- [ ] All current state files have a Postgres equivalent (findings, incidents, cases, content versions, exposure, etc.).
-- [ ] Schema migrations are versioned and automatic on start.
-- [ ] Helm chart gains optional Postgres values (external or bundled).
-- [ ] No behaviour change when `KAVACH_STORE=file`.
-- [ ] Docs: `docs/ha.md`, update architecture and deploy docs.
+- [x] `KAVACH_STORE=file|postgres` (default `file`).
+- [ ] All current state files have a Postgres equivalent (findings, incidents, cases, content versions, exposure, etc.). (Findings only.)
+- [x] Schema migrations are versioned and automatic on start.
+- [x] Helm chart gains optional Postgres values (external database).
+- [x] No behaviour change when `KAVACH_STORE=file`.
+- [ ] Docs: `docs/ha.md`, update architecture and deploy docs. (`ha.md` and architecture done; deploy docs not.)
 
 **Next steps**
-1. Introduce a `Store` interface that the current file implementation satisfies.
-2. Add a Postgres implementation behind the same interface.
-3. Prove one domain (findings) end-to-end, then expand.
+The list under "What remains" in [ha.md](ha.md).
 
 ---
 

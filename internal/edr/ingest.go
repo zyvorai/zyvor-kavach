@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -267,20 +266,7 @@ func (s *Store) appendFindingLocked(x Finding) error {
 	if exceptionSuppress(x) { // active exception: reporting suppressed, kept in the suppressed list
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
-		return err
-	}
-	if err := appendRecord(s.path, x); err != nil {
-		return err
-	}
-	s.findings = append(s.findings, x)
-	if len(s.findings) > s.max {
-		s.findings = s.findings[len(s.findings)-s.max:]
-	}
-	if DefaultSIEM != nil {
-		DefaultSIEM.ExportFinding(x)
-	}
-	return nil
+	return s.storeLocked(x, true)
 }
 
 // IngestFile persists file metadata before any detection, then stores findings.
