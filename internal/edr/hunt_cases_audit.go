@@ -162,21 +162,35 @@ func RegisterHunt(mux *http.ServeMux, token string, store *Store) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"query": body.Query, "findings": findings, "processes": procs, "network": nets,
-			"note": "FQL-lite: host:, rule:, severity:, exe: filters",
+			"note": "FQL-lite: host:, rule:, severity:, exe:, cmdline: filters",
 		})
 	})
 }
 
 func parseHuntQuery(q string) map[string]string {
 	out := map[string]string{}
-	for _, part := range strings.Fields(q) {
-		kv := strings.SplitN(part, ":", 2)
-		if len(kv) != 2 {
+	parts := strings.Fields(q)
+	for i := 0; i < len(parts); i++ {
+		k, v, ok := strings.Cut(parts[i], ":")
+		if !ok {
 			continue
 		}
-		out[strings.ToLower(kv[0])] = strings.ToLower(strings.Trim(kv[1], `"'`))
+		// "rule: x" is the form the console placeholder shows: the value is the next word.
+		if v == "" && i+1 < len(parts) && !isHuntTerm(parts[i+1]) {
+			i++
+			v = parts[i]
+		}
+		if v = strings.ToLower(strings.Trim(v, `"'`)); v != "" {
+			out[strings.ToLower(k)] = v
+		}
 	}
 	return out
+}
+
+// isHuntTerm reports whether a word starts a new filter rather than being a value.
+func isHuntTerm(s string) bool {
+	k, _, ok := strings.Cut(strings.ToLower(s), ":")
+	return ok && (k == "host" || k == "rule" || k == "severity" || k == "exe" || k == "cmdline")
 }
 
 func matchHunt(f Finding, filters map[string]string) bool {
@@ -190,6 +204,9 @@ func matchHunt(f Finding, filters map[string]string) bool {
 		return false
 	}
 	if v, ok := filters["exe"]; ok && !strings.Contains(strings.ToLower(f.Evidence.Executable), v) {
+		return false
+	}
+	if v, ok := filters["cmdline"]; ok && !strings.Contains(strings.ToLower(f.Evidence.Command), v) {
 		return false
 	}
 	return true
