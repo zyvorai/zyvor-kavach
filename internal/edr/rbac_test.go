@@ -295,3 +295,32 @@ func TestActionAudit(t *testing.T) {
 		t.Fatal("an edited record verifies")
 	}
 }
+
+// The containment ledger's two-person rule holds with roles enforced, and the routes added with it are covered.
+func TestRBACContainmentDecision(t *testing.T) {
+	found := map[string]bool{}
+	for _, rt := range writeRoutes(t) {
+		found[rt[0]+" "+rt[1]] = true
+	}
+	for _, want := range []string{"POST /v1/containment/x/decision", "POST /v1/k8s/hubble", "POST /v1/k8s/inventory"} {
+		if !found[want] {
+			t.Fatalf("the route scan does not see %s, so the role tests do not cover it: %v", want, found)
+		}
+	}
+	h := newRBACHarness(t)
+	w := h.do(h.cred["analyst/console"], "POST", "/v1/containment", `{"host":"h1","action":"contain_request","actor":"somebody else"}`)
+	var req struct{ ID, Actor string }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &req) != nil || req.Actor != "user:u-analyst" {
+		t.Fatalf("request: %d %s", w.Code, w.Body)
+	}
+	path := "/v1/containment/" + req.ID + "/decision"
+	approve := `{"decision":"approve"}`
+	for _, who := range []string{"analyst/console", "viewer/console", "viewer/token", "mssp/console", "mssp/token"} {
+		if w := h.do(h.cred[who], "POST", path, approve); w.Code != 403 {
+			t.Errorf("%s approving: %d, want 403", who, w.Code)
+		}
+	}
+	if w := h.do(h.cred["admin/console"], "POST", path, approve); w.Code != 200 {
+		t.Fatalf("another person approving: %d %s", w.Code, w.Body)
+	}
+}
