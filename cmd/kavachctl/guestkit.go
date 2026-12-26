@@ -9,7 +9,7 @@ import (
 )
 
 const guestkitUsage = `usage:
-  kavachctl guestkit ingest FILE [--host NAME]   import GuestKit inspect or security-profile JSON (admin token)
+  kavachctl guestkit ingest FILE [--host NAME]   import a GuestKit JSON, HTML or PDF report (admin token)
   kavachctl guestkit assets                      offline VM assets and scores`
 
 const guestkitMaxBytes = 4 << 20 // mirrors the server limit

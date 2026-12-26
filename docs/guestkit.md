@@ -20,7 +20,18 @@ kavachctl guestkit assets
 `POST /v1/guestkit/report?host=` (admin token, at most 4 MiB) accepts those two shapes and the earlier summary
 (`{"host": ..., "findings": [{"rule","severity","description"}]}`). `host=` overrides the name in the report;
 `localhost` is refused. `GET /v1/guestkit/assets` lists assets; the console shows them under **Hosts**, and
-MCP has `kavach_guestkit_assets`. PDF and HTML reports are not accepted.
+MCP has `kavach_guestkit_assets`. 
+
+GuestKit's HTML and PDF exports are accepted too:
+
+```bash
+guestkit inspect app01.qcow2 --export html --export-output app01.html   # or: --export pdf
+kavachctl guestkit ingest app01.html
+```
+
+They are summaries (host name, OS, kernels, regular users) with no SSH, service or crontab data, so they describe
+the asset and **add no findings**; import the JSON for those. The PDF lists at most 15 users and only the kernels
+that fit on its one page. An export adds to what is already known about a host and never erases it.
 
 ## What becomes a finding
 
@@ -52,7 +63,9 @@ curl -X PUT -H "Authorization: Bearer $KAVACH_TOKEN" --data-binary @app01.cdx.js
 
 ## Limits
 
-- Fixtures are written from GuestKit's Rust types; Kavach was not run against a real disk image.
+- JSON fixtures are written from GuestKit's Rust types. The HTML and PDF fixtures were produced by GuestKit's
+  exporter code with made-up data. Kavach was not run against a real disk image.
+- HTML and PDF reading depends on GuestKit's layout; a changed layout is refused or read only in part.
 - A finding describes the image when it was inspected, not a running system. Fixing the VM does not close old
   findings; import a new report and triage the old ones.
 - A finding and an agent with the same host name are treated as the same asset.

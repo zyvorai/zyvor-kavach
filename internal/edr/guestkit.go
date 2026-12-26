@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 package edr
 
-// GuestKit offline VM inspection ingest. POST /v1/guestkit/report takes the JSON GuestKit prints and turns it
-// into findings, a score and an "offline VM" asset. Nothing is booted, executed or fetched.
+// GuestKit offline VM inspection ingest. POST /v1/guestkit/report takes what GuestKit writes and turns it into
+// findings, a score and an "offline VM" asset. Nothing is booted, executed or fetched.
 //
 // Accepted shapes:
 //   - `guestkit inspect IMAGE --output json` (InspectionReport: an "os" object with "root")
 //   - `guestkit inspect IMAGE --profile security --output json` (ProfileReport: "profile_name", "sections";
 //     it has no host name, so ?host= is required)
 //   - the earlier Kavach summary ({"host": ..., "findings": [...]})
+//   - `guestkit inspect IMAGE --export html|pdf` (inventory only, no findings; guestkit_reports.go)
 
 import (
 	"bytes"
@@ -265,6 +266,32 @@ type gkParsed struct {
 
 func parseGuestKit(body []byte, hostParam string) (gkParsed, error) {
 	var p gkParsed
+	host := strings.TrimSpace(hostParam)
+	trimmed := bytes.TrimSpace(body)
+	var exported func([]byte) (OfflineAsset, error)
+	switch {
+	case bytes.HasPrefix(trimmed, []byte("%PDF-")):
+		p.format, exported = "pdf-export", parseGuestKitPDF
+	case bytes.HasPrefix(trimmed, []byte("<")):
+		p.format, exported = "html-export", parseGuestKitHTML
+	}
+	if exported != nil {
+		a, err := exported(trimmed)
+		if err != nil {
+			return p, err
+		}
+		if host == "" {
+			host = strings.TrimSpace(a.Host)
+		}
+		a.Users, a.Kernels = gkCleanList(a.Users), gkCleanList(a.Kernels)
+		a.TotalUsers = len(a.Users)
+		if !gkHostOK(host) {
+			return p, errors.New("no usable host name: pass ?host=NAME")
+		}
+		a.Host = host
+		p.asset = a
+		return p, nil
+	}
 	var keys map[string]json.RawMessage
 	dec := json.NewDecoder(bytes.NewReader(body))
 	if err := dec.Decode(&keys); err != nil {
@@ -273,7 +300,6 @@ func parseGuestKit(body []byte, hostParam string) (gkParsed, error) {
 	if _, err := dec.Token(); err != io.EOF {
 		return p, errors.New("body must hold one JSON report")
 	}
-	host := strings.TrimSpace(hostParam)
 	switch {
 	case keys["profile_name"] != nil && keys["sections"] != nil:
 		var r gkProfile
@@ -387,6 +413,9 @@ func (g *gkRegistry) put(p gkParsed, now time.Time) (OfflineAsset, error) {
 	a := p.asset
 	if had && p.format == "security-profile" { // a profile carries no inventory: keep what is known
 		a = old
+	}
+	if had && (p.format == "html-export" || p.format == "pdf-export") {
+		a = gkOverlay(old, p.asset)
 	}
 	a.Kind, a.IngestedAt = "offline-vm", now
 	a.Issues = map[string][]gkIssue{}

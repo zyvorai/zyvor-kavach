@@ -81,17 +81,17 @@ First-class XDR: Netra findings, flows, drops and process attribution appear nat
 
 ## 4. GuestKit / offline VM inspection integration
 
-**Status:** Done for JSON reports, checked with fixtures only; see [guestkit.md](guestkit.md)
+**Status:** Done, checked with fixtures only; see [guestkit.md](guestkit.md)
 
 **Current state**
-- JSON ingest, findings, score, offline VM assets: [guestkit.md](guestkit.md).
-- Open: PDF/HTML reports, and a run against a real disk image.
+- JSON ingest, findings, score, offline VM assets; HTML and PDF exports as inventory only: [guestkit.md](guestkit.md).
+- Open: a run against a real disk image.
 
 **Goal**
 Ingest GuestKit reports (or raw disk metadata) so Kavach can score VM exposure, users, packages, SSH keys, services and persistence without ever booting the guest or installing an agent.
 
 **Acceptance criteria**
-- [ ] `POST /v1/guestkit/report` (admin) accepts a GuestKit JSON/PDF/HTML report or a structured summary. (JSON and summary done.)
+- [x] `POST /v1/guestkit/report` (admin) accepts a GuestKit JSON/PDF/HTML report or a structured summary. (PDF and HTML give inventory, not findings.)
 - [x] Findings and exposure scores are generated from the imported data.
 - [x] Console shows “offline VM” assets alongside live agents.
 - [x] Works fully air-gapped.

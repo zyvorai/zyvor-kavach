@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **GuestKit HTML and PDF exports** are accepted by `POST /v1/guestkit/report` as offline VM inventory (they carry nothing to raise findings from).
 - **`kavachctl xdr timeline|edges`.** The Netra XDR timeline and observed edges from the command line.
 - **Containment ledger.** Approve, reject or withdraw requests, with history, on the Hosts page; the ledger now survives a restart; the requester is taken from the credential. Nothing is ever enforced.
 - **Console appearance** follows Zyvor Machina's Liquid Glass tokens (page and surface colours, hairlines, text greys, 20px cards).
