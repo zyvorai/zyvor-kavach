@@ -40,6 +40,11 @@ kavachctl xdr edges --host web1
 whose peer is an address the other host's agent reported for itself (`-report-connections`), or whose
 `dnsName` equals the other host's name. An address reported by two hosts is ignored.
 
+A node that runs Netra but no Kavach agent reporting connections is matched too: when its ingress records name the
+same destination address, port and protocol as another node's outbound flow (`matched_by: netra inbound address`).
+An address that two nodes recorded coming in is ignored, and if everything recorded coming in to that port was
+dropped the edge is not marked reached.
+
 `GET /v1/exposure/attack-paths` adds a `netra_reach` factor when a host that is exposed, vulnerable or showing
 activity has such an edge, with at least one record not dropped, to an asset that has excess privilege,
 sensitive data or vulnerable software the source lacks. It adds half that downstream factor plus one synergy
@@ -65,8 +70,10 @@ Flows without a PID never join a `by pid` sequence.
 
 - Tested with fixtures written to Netra's `flowlog.Record` format, not against a running Netra.
 - Netra fills `pid` only for some TCP flows, so most flows are host-level.
-- Netra's `peer` is the packet's destination address. For ingress flows that is normally the local side, so
-  inbound flows make no edge and no exposure signal.
+- Netra's `peer` is the packet's destination address, for ingress flows too, and its flow history carries no source
+  address. An inbound flow therefore never makes an edge by itself: a connection from something Netra does not watch
+  (outside the cluster, or a node without Netra) is not shown. That needs Netra to add the source to
+  `/api/v1/flows/history`.
 - Edges need matching names or agent-reported addresses; NAT, service IPs and proxies hide the real peer.
 - Records are held in bounded windows. Netra flows and other network events are capped separately.
 - A finding or connection is a lead for review, not proof of an attack.

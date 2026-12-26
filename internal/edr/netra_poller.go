@@ -244,7 +244,9 @@ func (p *NetraPoller) tick(ctx context.Context) error {
 // observedAt seen, so the next poll can start there (events are de-duplicated by their stable ID).
 //
 // Netra's peer is the packet's destination address. For an ingress record that is normally the local side, not
-// the remote sender, so Kavach never treats an inbound peer as a remote host.
+// the remote sender, so Kavach never treats an inbound peer as a remote host. The history row has no source address
+// at all (flowlog.Record drops it), so an inbound record cannot say where a connection came from; xdr_edges.go uses
+// it only to find which node an outbound flow's destination is on.
 func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, skipped int, err error) {
 	var res struct {
 		Records []netraFlowRecord `json:"records"`

@@ -132,6 +132,49 @@ func TestXDREdgesByAgentAddressAndAmbiguity(t *testing.T) {
 	}
 }
 
+// Records as Netra writes them: an ingress row's peer is the receiving node's own address and port, and nothing in
+// it names the sender. With the sender's egress row that is an edge.
+func TestXDREdgesUseInboundFlowsToFindTheDestination(t *testing.T) {
+	ev, _, _, err := normalizeNetraFlows([]byte(`{"records":[
+	 {"observedAt":"2026-12-18T15:00:00Z","node":"web","peer":"10.0.0.7","port":5432,"protocol":"TCP","direction":"egress","packets":9},
+	 {"observedAt":"2026-12-18T15:00:00Z","node":"db","peer":"10.0.0.7","port":5432,"protocol":"TCP","direction":"ingress","packets":9},
+	 {"observedAt":"2026-12-18T15:00:00Z","node":"web","peer":"10.0.0.9","port":40000,"protocol":"TCP","direction":"ingress","packets":3}]}`))
+	if err != nil || len(ev) != 3 {
+		t.Fatalf("%v %d", err, len(ev))
+	}
+	e := xdrEdges(ev, map[string]bool{})
+	if len(e) != 1 || e[0].From != "web" || e[0].To != "db" || e[0].Port != 5432 || !e[0].Reached || e[0].Via != "netra inbound address" {
+		t.Fatalf("edges: %+v", e)
+	}
+	out, in := ev[0], ev[1]
+	other := in
+	other.Host = "router"
+	if e := xdrEdges([]NetworkEvent{out, in, other}, map[string]bool{}); len(e) != 0 {
+		t.Errorf("two nodes recorded the address coming in: %+v", e)
+	}
+	wrongPort := in
+	wrongPort.DstPort = 22
+	if e := xdrEdges([]NetworkEvent{out, wrongPort}, map[string]bool{}); len(e) != 0 {
+		t.Errorf("nothing came in on that port: %+v", e)
+	}
+	dropped := in
+	dropped.Blocked = dropped.Packets
+	if e := xdrEdges([]NetworkEvent{out, dropped}, map[string]bool{}); len(e) != 1 || e[0].Reached {
+		t.Errorf("dropped on arrival: %+v", e)
+	}
+	// What agents say about their own addresses comes first, including that an address is ambiguous.
+	a, b := NetworkEvent{Host: "x", SrcIP: "10.0.0.7"}, NetworkEvent{Host: "y", SrcIP: "10.0.0.7"}
+	if e := xdrEdges([]NetworkEvent{out, in, a}, map[string]bool{}); len(e) != 1 || e[0].To != "x" {
+		t.Errorf("agent-reported address: %+v", e)
+	}
+	if e := xdrEdges([]NetworkEvent{out, in, a, b}, map[string]bool{}); len(e) != 0 {
+		t.Errorf("ambiguous among agents: %+v", e)
+	}
+	if e := xdrEdges([]NetworkEvent{in}, map[string]bool{}); len(e) != 0 {
+		t.Errorf("an inbound row alone: %+v", e)
+	}
+}
+
 func TestAttackPathNetraReach(t *testing.T) {
 	sigs := []APSignal{
 		{Host: "web-1", Kind: APExposure, Severity: "high", Source: "sg-open"},

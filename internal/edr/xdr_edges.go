@@ -2,8 +2,12 @@
 package edr
 
 // Host-to-host edges derived from Netra's outbound flow records. An edge exists only when the flow's peer can
-// be tied to another asset Kavach already knows, by an address that asset's own agent reported or by a DNS
-// name Netra joined to the flow. A peer that cannot be tied to one asset makes no edge.
+// be tied to another asset Kavach already knows: by an address that asset's own agent reported, by a DNS name Netra
+// joined to the flow, or because Netra on that node recorded the same address, port and protocol coming in. A peer
+// that cannot be tied to one asset makes no edge.
+//
+// An inbound Netra record never makes an edge by itself: its peer is the packet's destination, so it names the local
+// side, and Netra's flow history does not carry who sent it. It only says where the destination is.
 
 import (
 	"net"
@@ -26,6 +30,46 @@ type XDREdge struct {
 	Reached  bool      `json:"reached"` // at least one record had packets Netra did not drop
 	Via      string    `json:"matched_by"`
 	LastSeen time.Time `json:"last_seen"`
+}
+
+type inboundPort struct {
+	ip, proto string
+	port      int
+}
+
+type inboundSeen struct{ passed bool }
+
+type inboundFlows struct {
+	node  map[string]string // address -> the one node that recorded traffic coming in to it; "" when several did
+	ports map[inboundPort]*inboundSeen
+}
+
+// netraInbound indexes Netra's ingress records by the local address they name.
+func netraInbound(events []NetworkEvent) inboundFlows {
+	in := inboundFlows{node: map[string]string{}, ports: map[inboundPort]*inboundSeen{}}
+	for _, n := range events {
+		if n.Source != "netra" || n.Direction != "inbound" || n.Host == "" {
+			continue
+		}
+		ip := net.ParseIP(n.DstIP)
+		if ip == nil || !ip.IsGlobalUnicast() { // not loopback, unspecified, link-local, multicast or broadcast
+			continue
+		}
+		addr := ip.String()
+		if h, ok := in.node[addr]; ok && h != n.Host {
+			in.node[addr] = "" // a forwarding node, or an address that moved: ambiguous, so never used
+		} else if !ok {
+			in.node[addr] = n.Host
+		}
+		k := inboundPort{addr, n.Proto, n.DstPort}
+		if in.ports[k] == nil {
+			in.ports[k] = &inboundSeen{}
+		}
+		if n.Blocked == 0 || n.Packets > n.Blocked {
+			in.ports[k].passed = true
+		}
+	}
+	return in
 }
 
 // xdrEdges builds edges from network events. assets are the host names Kavach knows.
@@ -55,16 +99,25 @@ func xdrEdges(events []NetworkEvent, assets map[string]bool) []XDREdge {
 		from, to, proto string
 		port            int
 	}
+	in := netraInbound(events)
 	agg := map[key]*XDREdge{}
 	for _, n := range events {
 		if n.Source != "netra" || n.Direction != "outbound" {
 			continue
 		}
 		var to, via string
-		if ip := net.ParseIP(n.DstIP); ip != nil && ipHost[ip.String()] != "" {
-			to, via = ipHost[ip.String()], "agent-reported address"
+		var dst string
+		if ip := net.ParseIP(n.DstIP); ip != nil {
+			dst = ip.String()
+		}
+		agentHost, claimed := ipHost[dst]
+		refused := false // every packet Netra on the far node recorded for this address and port was dropped
+		if agentHost != "" {
+			to, via = agentHost, "agent-reported address"
 		} else if h := names[strings.ToLower(strings.TrimSuffix(n.DNSName, "."))]; h != "" {
 			to, via = h, "dns name"
+		} else if p := in.ports[inboundPort{dst, n.Proto, n.DstPort}]; p != nil && !claimed && in.node[dst] != "" {
+			to, via, refused = in.node[dst], "netra inbound address", !p.passed
 		}
 		if to == "" || to == n.Host {
 			continue
@@ -82,7 +135,7 @@ func xdrEdges(events []NetworkEvent, assets map[string]bool) []XDREdge {
 		e.Bytes += n.Bytes
 		e.Blocked += n.Blocked
 		// Without a packet count there is no evidence that anything got through once a drop was counted.
-		if n.Blocked == 0 || n.Packets > n.Blocked {
+		if !refused && (n.Blocked == 0 || n.Packets > n.Blocked) {
 			e.Reached = true
 		}
 		if n.Time.After(e.LastSeen) {
