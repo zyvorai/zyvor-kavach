@@ -35,6 +35,24 @@ type NetworkEvent struct {
 	DstPort   int    `json:"dst_port,omitempty"`
 	State     string `json:"state,omitempty"`
 	Direction string `json:"direction,omitempty"`
+	// Fields taken from a Netra flow record (GET /api/v1/flows/history). All are best-effort on the Netra
+	// side and stay empty when Netra did not report them. PID is 0 for a Netra flow without attribution.
+	Comm        string `json:"comm,omitempty"`
+	Namespace   string `json:"namespace,omitempty"`
+	Pod         string `json:"pod,omitempty"`
+	Workload    string `json:"workload,omitempty"` // "Kind/name"
+	DNSName     string `json:"dns_name,omitempty"`
+	TLSSNI      string `json:"tls_sni,omitempty"`
+	AppProtocol string `json:"app_protocol,omitempty"`
+	Packets     uint64 `json:"packets,omitempty"`
+	Bytes       uint64 `json:"bytes,omitempty"`
+	Blocked     uint64 `json:"blocked,omitempty"` // packets Netra's datapath dropped
+}
+
+// acceptablePID reports whether a network event's pid is usable: positive, or 0 for a Netra flow that carries
+// no process attribution. An unattributed flow never correlates with a process.
+func (n NetworkEvent) acceptablePID() bool {
+	return n.PID > 0 || (n.PID == 0 && n.Source == "netra")
 }
 
 // validTuple checks the optional five-tuple fields of a network event.
@@ -135,12 +153,37 @@ func (s *Store) trimRecent() {
 	if len(s.recentEvents) > s.max {
 		s.recentEvents = s.recentEvents[len(s.recentEvents)-s.max:]
 	}
-	if len(s.networkEvents) > s.max {
-		s.networkEvents = s.networkEvents[len(s.networkEvents)-s.max:]
-	}
+	s.networkEvents = trimNetworkEvents(s.networkEvents, s.max)
 	if len(s.fileEvents) > s.max {
 		s.fileEvents = s.fileEvents[len(s.fileEvents)-s.max:]
 	}
+}
+
+// trimNetworkEvents keeps the newest max Netra flows and the newest max events from every other source, so a
+// busy Netra poller cannot push the host agents' own connections out of the window.
+func trimNetworkEvents(in []NetworkEvent, max int) []NetworkEvent {
+	netra := 0
+	for _, n := range in {
+		if n.Source == "netra" {
+			netra++
+		}
+	}
+	dropNetra, dropOther := netra-max, len(in)-netra-max
+	if dropNetra <= 0 && dropOther <= 0 {
+		return in
+	}
+	out := make([]NetworkEvent, 0, len(in))
+	for _, n := range in {
+		switch {
+		case n.Source == "netra" && dropNetra > 0:
+			dropNetra--
+		case n.Source != "netra" && dropOther > 0:
+			dropOther--
+		default:
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // Ingest persists before ACK; replay of the same event ID is idempotent.

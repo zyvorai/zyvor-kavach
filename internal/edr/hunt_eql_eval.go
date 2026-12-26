@@ -187,6 +187,11 @@ func networkSeqEvent(n NetworkEvent) seqEvent {
 		f["guid"], f["proto"], f["state"], f["direction"] = n.GUID, n.Proto, n.State, n.Direction
 		f["src_ip"], f["src_port"], f["dst_ip"], f["dst_port"] = n.SrcIP, int64(n.SrcPort), n.DstIP, int64(n.DstPort)
 	}
+	if n.Source == "netra" {
+		f["comm"], f["namespace"], f["pod"], f["workload"] = n.Comm, n.Namespace, n.Pod, n.Workload
+		f["dns_name"], f["tls_sni"], f["app_protocol"] = n.DNSName, n.TLSSNI, n.AppProtocol
+		f["packets"], f["bytes"], f["blocked"] = int64(n.Packets), int64(n.Bytes), int64(n.Blocked)
+	}
 	return seqEvent{Cat: "network", ID: id, Time: n.Time, F: f}
 }
 

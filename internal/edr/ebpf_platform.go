@@ -506,16 +506,17 @@ func seedEBPFDemoEvents() {
 func netraEBPFProxy(path string) map[string]any {
 	st := NetraPollerStatus()
 	return map[string]any{
-		"source":         "netra-mirror",
-		"path":           path,
-		"configured":     st["configured"],
-		"url":            st["url"],
-		"last_ok":        st["last_ok"],
-		"last_error":     st["last_error"],
-		"ingested":       st["ingested"],
-		"skipped_no_pid": st["skipped_no_pid"],
-		"note":           "Kavach mirrors Netra observation APIs as XDR inputs; it never writes Netra BPF maps or enables enforce.",
-		"suggested":      []string{"/api/v1/ebpf/health", "/api/v1/ebpf/attachments", "/api/v1/ebpf/drops", "/api/v1/flows/summary"},
+		"source":       "netra-mirror",
+		"path":         path,
+		"configured":   st["configured"],
+		"url":          st["url"],
+		"last_ok":      st["last_ok"],
+		"last_error":   st["last_error"],
+		"ingested":     st["ingested"],
+		"skipped":      st["skipped"],
+		"unattributed": st["unattributed"],
+		"note":         "Kavach mirrors Netra observation APIs as XDR inputs; it never writes Netra BPF maps or enables enforce.",
+		"suggested":    []string{"/api/v1/ebpf/health", "/api/v1/ebpf/attachments", "/api/v1/ebpf/drops", "/api/v1/flows/summary"},
 	}
 }
 

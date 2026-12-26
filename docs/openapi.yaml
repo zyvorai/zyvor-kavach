@@ -211,9 +211,15 @@ paths:
         "400": { description: Bad name or role }
         "401": { description: Unauthorized }
         "403": { description: Not the shared token (a session or personal token cannot manage users) }
+  /v1/xdr/edges:
+    get:
+      summary: "Host-to-host edges from Netra outbound flows; filter host="
+      responses:
+        "200": { description: OK }
+        "401": { description: Unauthorized }
   /v1/xdr/storyline:
     get:
-      summary: "Cross-source timeline"
+      summary: "Cross-source timeline; host= pid= kind= source= since= until= limit="
       responses:
         "200": { description: OK }
         "401": { description: Unauthorized }

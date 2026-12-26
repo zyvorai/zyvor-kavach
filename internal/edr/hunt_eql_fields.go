@@ -58,8 +58,8 @@ var seqCatalogue = []seqCatalog{
 		{"parent_command", "only the parent image path (parent_exe) is stored"},
 		{"name", "no basename field; use executable with like/endswith"},
 	}},
-	{"network", "Netra adapter network ledger", []SeqField{
-		seqHost, seqPIDReq,
+	{"network", "network ledger (Netra flows, host agent, netra-bridge)", []SeqField{
+		seqHost, seqPIDOpt,
 		{Name: "destination", Type: ftString, Note: "destination string as reported by the adapter (typically host or ip[:port])"},
 		{Name: "verdict", Type: ftString, Optional: true}, {Name: "source", Type: ftString, Optional: true, Note: "which adapter/sensor reported it"},
 		{Name: "process_start", Type: ftString, Optional: true},
@@ -69,10 +69,19 @@ var seqCatalogue = []seqCatalog{
 		{Name: "dst_ip", Type: ftString, Optional: true}, {Name: "dst_port", Type: ftInt, Optional: true},
 		{Name: "state", Type: ftString, Optional: true, Note: "established|syn_sent|connected"},
 		{Name: "direction", Type: ftString, Optional: true, Note: "inbound|outbound"},
+		{Name: "comm", Type: ftString, Optional: true, Note: "Netra: process name"},
+		{Name: "namespace", Type: ftString, Optional: true, Note: "Netra: Kubernetes namespace"},
+		{Name: "pod", Type: ftString, Optional: true, Note: "Netra: pod"},
+		{Name: "workload", Type: ftString, Optional: true, Note: "Netra: Kind/name"},
+		{Name: "dns_name", Type: ftString, Optional: true, Note: "Netra: name joined from DNS observations"},
+		{Name: "tls_sni", Type: ftString, Optional: true, Note: "Netra: TLS server name"},
+		{Name: "app_protocol", Type: ftString, Optional: true, Note: "Netra: well-known-port hint, not a payload decode"},
+		{Name: "packets", Type: ftInt, Optional: true, Note: "Netra: packets in this delta"},
+		{Name: "bytes", Type: ftInt, Optional: true, Note: "Netra: bytes in this delta"},
+		{Name: "blocked", Type: ftInt, Optional: true, Note: "Netra: packets dropped by Netra"},
 	}, []SeqAbsent{
 		{"executable", "network events carry no process image; join on pid (sequence by host, pid) and match the image in the process step"},
 		{"command", "network events carry no command line"},
-		{"bytes", "byte counts are not recorded"},
 	}},
 	{"file", "file ledger (file scanner / agent ingest)", []SeqField{
 		seqHost, seqPIDOpt,

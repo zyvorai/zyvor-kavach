@@ -75,6 +75,16 @@ func surfaceTools() []endpointTool {
 				"max_regressions":     strProp("Maximum allowed regressions"),
 				"max_false_positives": strProp("Maximum allowed benign false positives"),
 			}), queryParams: []string{"min_detected", "max_regressions", "max_false_positives"}},
+		{name: "kavach_xdr_storyline", method: "GET", path: "/v1/xdr/storyline",
+			description: "Correlated host and network (Netra) timeline: findings, processes, file events and connections, oldest first." + surfaceNote,
+			schema: objSchema(map[string]any{
+				"host": strProp("Only this host"), "pid": strProp("Only this process id"),
+				"kind": strProp("finding|process|file|network"), "source": strProp("Network source, e.g. netra"),
+				"since": strProp("RFC3339 lower bound"), "until": strProp("RFC3339 upper bound"), "limit": strProp("1..2000, default 500 (newest)"),
+			}), queryParams: []string{"host", "pid", "kind", "source", "since", "until", "limit"}},
+		{name: "kavach_xdr_edges", method: "GET", path: "/v1/xdr/edges",
+			description: "Host-to-host connections Netra observed between assets Kavach knows." + surfaceNote,
+			schema:      objSchema(map[string]any{"host": strProp("Only edges from or to this host")}), queryParams: []string{"host"}},
 		{name: "kavach_attack_paths", method: "GET", path: "/v1/exposure/attack-paths",
 			description: "Ranked toxic combinations per asset (internet exposure + vulnerable software + excess privilege + sensitive data), built from stored findings and SBOM matches. Signals are grouped by host label and classified by keywords; the score orders review work and is not proof of exploitability." + surfaceNote,
 			schema: objSchema(map[string]any{

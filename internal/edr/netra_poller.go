@@ -43,17 +43,19 @@ var (
 	pollerLastEr                  string
 	pollerURL                     string
 	pollerIngested, pollerSkipped int
+	pollerUnattributed            int
 )
 
 func NetraPollerStatus() map[string]any {
 	pollerMu.Lock()
 	defer pollerMu.Unlock()
 	out := map[string]any{
-		"configured":     pollerURL != "",
-		"url":            pollerURL,
-		"last_error":     pollerLastEr,
-		"ingested":       pollerIngested,
-		"skipped_no_pid": pollerSkipped,
+		"configured":   pollerURL != "",
+		"url":          pollerURL,
+		"last_error":   pollerLastEr,
+		"ingested":     pollerIngested,
+		"skipped":      pollerSkipped,
+		"unattributed": pollerUnattributed,
 	}
 	if !pollerLastOK.IsZero() {
 		out["last_ok"] = pollerLastOK.Format(time.RFC3339)
@@ -174,11 +176,22 @@ type netraFlowRecord struct {
 	Direction  string    `json:"direction"`
 	PID        int       `json:"pid"`
 	Comm       string    `json:"comm"`
+
+	Namespace    string `json:"namespace"`
+	Pod          string `json:"pod"`
+	WorkloadKind string `json:"workloadKind"`
+	WorkloadName string `json:"workloadName"`
+	AppProtocol  string `json:"appProtocol"`
+	Packets      uint64 `json:"packets"`
+	Bytes        uint64 `json:"bytes"`
+	Blocked      uint64 `json:"blocked"`
+	DNSName      string `json:"dnsName"`
+	TLSSNI       string `json:"tlsSni"`
 }
 
-// tick reads Netra's observed flows since the last one seen and posts each as a network event. These are
-// observations, not verdicts: Netra's flow records carry no allow/deny, so Verdict stays empty and the
-// netra-denied-process correlation (which needs a deny) is never triggered by them.
+// tick reads Netra's observed flows since the last one seen and posts each as a network event. A record whose
+// blocked counter is above zero had packets dropped by Netra's datapath and is posted with verdict "deny";
+// any other record carries no verdict.
 func (p *NetraPoller) tick(ctx context.Context) error {
 	since := p.lastCursor
 	if since == "" {
@@ -216,13 +229,22 @@ func (p *NetraPoller) tick(ctx context.Context) error {
 	pollerMu.Lock()
 	pollerIngested += len(events)
 	pollerSkipped += skipped
+	for _, n := range events {
+		if n.PID == 0 {
+			pollerUnattributed++
+		}
+	}
 	pollerMu.Unlock()
 	return nil
 }
 
-// normalizeNetraFlows maps Netra flow records to Kavach network events. Records without a PID are skipped
-// (Kavach joins on host+PID and rejects PID<=0) and counted; nothing is invented. Returns the newest
+// normalizeNetraFlows maps Netra flow records to Kavach network events. A record without a PID is kept as an
+// unattributed, host-level flow (Netra only fills the pid from its TCP health join). A record Kavach cannot
+// represent (no node or peer, not TCP/UDP) is skipped and counted; nothing is invented. Returns the newest
 // observedAt seen, so the next poll can start there (events are de-duplicated by their stable ID).
+//
+// Netra's peer is the packet's destination address. For an ingress record that is normally the local side, not
+// the remote sender, so Kavach never treats an inbound peer as a remote host.
 func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, skipped int, err error) {
 	var res struct {
 		Records []netraFlowRecord `json:"records"`
@@ -235,7 +257,7 @@ func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, ski
 			newest = r.ObservedAt
 		}
 		proto := strings.ToLower(r.Protocol)
-		if r.PID <= 0 || r.Node == "" || r.Peer == "" || r.ObservedAt.IsZero() || (proto != "tcp" && proto != "udp") || r.Port < 0 || r.Port > 65535 {
+		if r.PID < 0 || r.Node == "" || r.Peer == "" || r.ObservedAt.IsZero() || (proto != "tcp" && proto != "udp") || r.Port < 0 || r.Port > 65535 {
 			skipped++
 			continue
 		}
@@ -248,13 +270,30 @@ func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, ski
 			Source:      "netra",
 			Proto:       proto,
 			DstPort:     r.Port,
-			Direction:   "outbound",
+			Comm:        apClip(r.Comm, 64),
+			Namespace:   apClip(r.Namespace, 253),
+			Pod:         apClip(r.Pod, 253),
+			DNSName:     apClip(r.DNSName, 253),
+			TLSSNI:      apClip(r.TLSSNI, 253),
+			AppProtocol: apClip(r.AppProtocol, 32),
+			Packets:     r.Packets,
+			Bytes:       r.Bytes,
+			Blocked:     r.Blocked,
+		}
+		if r.WorkloadName != "" {
+			n.Workload = apClip(r.WorkloadKind+"/"+r.WorkloadName, 320)
 		}
 		if net.ParseIP(r.Peer) != nil {
 			n.DstIP = r.Peer
 		}
-		if strings.EqualFold(r.Direction, "ingress") {
+		switch strings.ToLower(r.Direction) {
+		case "ingress":
 			n.Direction = "inbound"
+		case "egress":
+			n.Direction = "outbound"
+		}
+		if r.Blocked > 0 {
+			n.Verdict = "deny"
 		}
 		if !n.validTuple() {
 			skipped++
@@ -266,7 +305,7 @@ func normalizeNetraFlows(body []byte) (out []NetworkEvent, newest time.Time, ski
 }
 
 func netraFlowID(r netraFlowRecord) string {
-	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%d|%s|%s|%d", r.Node, r.ObservedAt.UnixNano(), r.Peer, r.Port, r.Protocol, r.Direction, r.PID)))
+	h := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%d|%s|%s|%d|%s|%s", r.Node, r.ObservedAt.UnixNano(), r.Peer, r.Port, r.Protocol, r.Direction, r.PID, r.Namespace, r.Pod)))
 	return "netra-" + hex.EncodeToString(h[:12])
 }
 
