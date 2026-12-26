@@ -270,6 +270,16 @@ agent:
   # those capabilities (measured: 1 of 371 readable with it, 168 without). Needs Kubernetes 1.30+
   # (securityContext.appArmorProfile). Set false on older clusters or where AppArmor is not in use.
   appArmorUnconfined: true
+  # eBPF sensors, off by default. Observation only. Needs an image built with them, Linux 5.8 or newer with BTF
+  # (/sys/kernel/btf/vmlinux; 5.11 or newer unless you also add SYS_RESOURCE) and hostPID. Enabling adds the BPF and
+  # PERFMON capabilities to the agent. If the kernel cannot load them the agent logs a warning and polls.
+  ebpf:
+    enabled: false
+    # Process exits with exit codes, including processes that start and end between two polls.
+    exits: true
+    # Comma-separated: exec (program path of every new process), file, priv, net, or all. Empty: none.
+    # file, priv and net also mount the host's /sys/kernel/tracing read-only; file sees every open on the node.
+    sensors: exec
   watchFiles: ""
   interval: 3s
   queuePath: /var/lib/kavach/outbox

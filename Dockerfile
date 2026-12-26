@@ -1,4 +1,13 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+# The eBPF objects are bytecode: clang on the build machine compiles them for the target architecture.
+FROM --platform=$BUILDPLATFORM alpine:3.24 AS bpf
+ARG TARGETARCH
+RUN apk add --no-cache bash clang libbpf-dev linux-headers
+WORKDIR /src
+COPY bpf ./bpf
+COPY scripts/build-bpf.sh ./scripts/
+RUN KAVACH_BPF_ARCH=${TARGETARCH:-$(uname -m)} KAVACH_BPF_OBJ=/out ./scripts/build-bpf.sh
+
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH
@@ -7,7 +16,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags='-s -w' -o /kavach ./cmd/kavach
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags kavachbpf -trimpath -ldflags='-s -w' -o /kavach ./cmd/kavach
 
 FROM alpine:3.24
 RUN addgroup -S kavach && adduser -S -G kavach kavach \
@@ -15,6 +24,9 @@ RUN addgroup -S kavach && adduser -S -G kavach kavach \
 USER kavach
 WORKDIR /app
 COPY --from=builder /kavach /usr/local/bin/kavach
+# Not in a default search directory: nothing loads them unless KAVACH_BPF_OBJ names this one and the agent is started
+# with -ebpf-exits or -ebpf-sensors.
+COPY --from=bpf /out/*.o /usr/local/share/kavach/bpf/
 EXPOSE 8099
 ENTRYPOINT ["/usr/local/bin/kavach"]
 CMD ["-mode", "server", "-listen", "0.0.0.0:8099", "-state", "/app/data/findings.jsonl", "-credentials", "/app/data/agents.json", "-tls-cert", "/run/tls/tls.crt", "-tls-key", "/run/tls/tls.key"]

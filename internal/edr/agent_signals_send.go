@@ -19,6 +19,23 @@ import (
 
 const maxPendingSignals = 2000
 
+// requeueExits puts unsent exits back in front of what arrived meanwhile. Past the cap the oldest are dropped, and
+// counted as lost.
+func (s *Scanner) requeueExits(exits []TelemetryEvent) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pendingExits = append(append([]TelemetryEvent(nil), exits...), s.pendingExits...)
+	s.capExits()
+}
+
+// capExits keeps pendingExits bounded. The caller holds s.mu.
+func (s *Scanner) capExits() {
+	if n := len(s.pendingExits) - maxPendingExits; n > 0 {
+		s.kernel.addLost("exit", "agent_queue", uint64(n))
+		s.pendingExits = s.pendingExits[n:]
+	}
+}
+
 // SignalOptions on a Scanner says which signals RunAgentWithOptions collects each tick.
 func (s *Scanner) SetSignals(o SignalOptions) {
 	s.mu.Lock()
@@ -67,18 +84,24 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 		}
 	}
 	if opts.Exits {
-		exits := s.DrainExits()
-		for len(exits) > 0 {
-			n := min(len(exits), telemetryBatchMax)
-			if e := postSignal(ctx, client, endpoint+"/v1/events/process_exit", token, exits[:n]); e != nil {
-				s.mu.Lock()
-				s.pendingExits = capPending(append(append([]TelemetryEvent(nil), exits...), s.pendingExits...))
-				s.mu.Unlock()
-				note(e)
+		// Everything that is waiting, not one batch a tick: kernel exits arrive much faster than that.
+	drain:
+		for left := maxPendingExits; left > 0; {
+			exits := s.DrainExits()
+			if len(exits) == 0 {
 				break
 			}
-			sent += n
-			exits = exits[n:]
+			left -= len(exits)
+			for len(exits) > 0 {
+				n := min(len(exits), telemetryBatchMax)
+				if e := postSignal(ctx, client, endpoint+"/v1/events/process_exit", token, exits[:n]); e != nil {
+					s.requeueExits(exits)
+					note(e)
+					break drain
+				}
+				sent += n
+				exits = exits[n:]
+			}
 		}
 	}
 	if opts.Modules {

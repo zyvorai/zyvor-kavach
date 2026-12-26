@@ -41,6 +41,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - run: docker build -t kavach:ci .
+    - run: docker run --rm --entrypoint ls kavach:ci /usr/local/share/kavach/bpf/kavach_exec.o /usr/local/share/kavach/bpf/kavach_process.o
   ebpf:
     strategy:
       fail-fast: false

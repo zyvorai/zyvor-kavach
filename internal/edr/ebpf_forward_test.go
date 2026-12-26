@@ -63,7 +63,7 @@ func TestKernelQueueCountsLossAndRetries(t *testing.T) {
 	if n := len(s.kernel.events["kernel_exec"]); n != 1 {
 		t.Fatalf("de-duplication: %d events", n)
 	}
-	for i := 0; i < maxPendingSignals+4; i++ {
+	for i := 0; i < kernelQueueMax+4; i++ {
 		s.IngestKernelEvent(KernelEvent{Type: kernelEvtExec, PID: uint32(pids + 1 + i), Path: "/bin/true"}, now)
 	}
 	s.AddKernelLost("exec", 3)
@@ -75,7 +75,7 @@ func TestKernelQueueCountsLossAndRetries(t *testing.T) {
 	if _, err := s.sendKernel(context.Background(), fail.URL, "t", fail.Client(), now); err == nil {
 		t.Fatal("want error")
 	}
-	if len(s.kernel.events["kernel_exec"]) != maxPendingSignals || s.kernel.lost[[2]string{"exec", "ringbuf"}] != 3 {
+	if len(s.kernel.events["kernel_exec"]) != kernelQueueMax || s.kernel.lost[[2]string{"exec", "ringbuf"}] != 3 {
 		t.Fatalf("not kept for retry: %d %v", len(s.kernel.events["kernel_exec"]), s.kernel.lost)
 	}
 	var paths []string

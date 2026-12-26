@@ -20,6 +20,8 @@ import (
 const (
 	kernelDedupWindow = time.Minute
 	kernelDedupMax    = 8192
+	// kernelQueueMax is how many records of one type can wait for the next tick.
+	kernelQueueMax = 5000
 )
 
 // kernelSensitivePaths are the only paths of a file sensor record that are sent: openat fires for every open on a
@@ -125,7 +127,7 @@ func (s *Scanner) IngestKernelEvent(ev KernelEvent, now time.Time) {
 	if k.events == nil {
 		k.events = map[string][]TelemetryEvent{}
 	}
-	if len(k.events[typ]) >= maxPendingSignals {
+	if len(k.events[typ]) >= kernelQueueMax {
 		k.addLost(strings.TrimPrefix(typ, "kernel_"), "agent_queue", 1)
 		return
 	}
@@ -169,7 +171,7 @@ func (s *Scanner) sendKernel(ctx context.Context, endpoint, token string, client
 				s.kernel.events = map[string][]TelemetryEvent{}
 			}
 			all := append(evs, s.kernel.events[typ]...)
-			if over := len(all) - maxPendingSignals; over > 0 {
+			if over := len(all) - kernelQueueMax; over > 0 {
 				s.kernel.addLost(strings.TrimPrefix(typ, "kernel_"), "agent_queue", uint64(over))
 				all = all[over:]
 			}

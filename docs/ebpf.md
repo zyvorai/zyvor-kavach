@@ -19,6 +19,41 @@ Shared header: `kavach_common.h`.
 
 ---
 
+## Kubernetes (Helm)
+
+The container image is built with `-tags kavachbpf` and carries the objects for its architecture (amd64, arm64) in
+`/usr/local/share/kavach/bpf`. Nothing loads them unless you ask. Off by default.
+
+```bash
+helm upgrade --install kavach helm/kavach --set agent.ebpf.enabled=true   # exits + the exec sensor
+helm upgrade --install kavach helm/kavach --set agent.ebpf.enabled=true --set agent.ebpf.sensors=all
+```
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `agent.ebpf.enabled` | `false` | Turns the sensors on in the agent DaemonSet |
+| `agent.ebpf.exits` | `true` | `-ebpf-exits`: process exits and exit codes, including processes shorter than a poll |
+| `agent.ebpf.sensors` | `exec` | `-ebpf-sensors`: `exec`, `file`, `priv`, `net` (comma-separated), `all`, or empty |
+
+**What the agent pod is granted.** Without eBPF: root with `DAC_READ_SEARCH` and `SYS_PTRACE` (for the `/proc` poll),
+all other capabilities dropped, AppArmor unconfined, `hostPID`. Enabling eBPF adds:
+
+- `BPF`: create the maps and load the programs;
+- `PERFMON`: attach the tracing programs and read kernel memory from them;
+- only with `file`, `priv`, `net` or `all`: a read-only `hostPath` mount of `/sys/kernel/tracing` (tracepoint ids).
+
+Not granted: `SYS_ADMIN`, `SYS_RESOURCE`, `NET_ADMIN`, `privileged`. On 6.8 loading fails without either `BPF` or
+`PERFMON`. These two capabilities let the pod read kernel memory, so treat the agent image as part of the node's
+trusted base.
+
+**Requirements.** Linux 5.11 or newer with `/sys/kernel/btf/vmlinux`. Kernels 5.8 to 5.10 also charge BPF memory to
+the locked-memory limit and would need `SYS_RESOURCE` added by hand (not tested); older kernels cannot run the
+sensors. `agent.hostPID` must stay `true`.
+
+**When the kernel cannot load them** the agent logs why for each sensor, then
+`WARNING: eBPF was asked for but no kernel sensor could be loaded; falling back to polling`, keeps running, and its
+heartbeat reports the sensor as `proc-poll`. If only some sensors load, the others run and each failure is logged.
+
 ## Build & pin (Linux)
 
 ```bash
@@ -89,7 +124,7 @@ The paths and command names this sends can name sensitive files and what users d
 
 **Lost records.** Two kinds are counted, and filtered records are not among them. `ringbuf`: a program could not
 reserve space in its ring buffer (the per-CPU `lost_events` map in every object, read every 5 seconds). `agent_queue`:
-more than 2000 events of one type were waiting in the agent. Both are sent as `sensor_loss` and added to
+more than 5000 events of one type were waiting in the agent. Both are sent as `sensor_loss` and added to
 `lost_events` on `/v1/ebpf/drops`, `/v1/ebpf/status` and the console. The queue and the counts are in memory only:
 they do not survive an agent restart.
 

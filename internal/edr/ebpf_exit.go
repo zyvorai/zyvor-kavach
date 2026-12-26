@@ -95,6 +95,10 @@ func (s *Scanner) IngestKernelExit(ev KernelEvent, now time.Time) {
 		lp := s.live[key]
 		out.GUID, out.Executable, out.Command, out.User = lp.GUID, lp.Exe, lp.Cmd, strconv.Itoa(lp.UID)
 		out.ObservedMS = now.Sub(lp.First).Milliseconds()
+		if out.Command == "" {
+			// Polled while it was exiting: the command line is already gone, the kernel still has the name.
+			out.Command = ev.Comm
+		}
 		delete(s.live, key)
 		delete(s.mods, lp.GUID)
 		delete(s.agents, lp.GUID)
@@ -102,7 +106,5 @@ func (s *Scanner) IngestKernelExit(ev KernelEvent, now time.Time) {
 		out.Command = ev.Comm
 	}
 	s.pendingExits = append(s.pendingExits, out)
-	if len(s.pendingExits) > maxPendingExits {
-		s.pendingExits = s.pendingExits[len(s.pendingExits)-maxPendingExits:]
-	}
+	s.capExits()
 }
