@@ -31,6 +31,24 @@ var kernelSensitivePaths = []string{
 	"/etc/cron", "/var/spool/cron/", "/etc/systemd/system/", "/usr/lib/systemd/system/", "/etc/ld.so.preload",
 	"/root/", "*/.ssh/", "*/.aws/credentials", "*/.kube/config", "*/.docker/config.json", "*/.netrc",
 	"/var/run/secrets/", "/run/secrets/", "/proc/kcore",
+	"/etc/profile", "/etc/profile.d/", "/etc/bash.bashrc", "/etc/rc.local", "/etc/init.d/", "/lib/systemd/system/",
+	"*/.bashrc", "*/.bash_profile", "*/.bash_login", "*/.bash_logout", "*/.profile", "*/.zshrc", "*/.bash_history", "*/.zsh_history", "*/.sh_history", "*/.mysql_history", "*/.psql_history", "*/.python_history",
+	"*/.config/systemd/user/",
+}
+
+// openat flags that change a file (asm-generic values, the same on x86-64 and arm64).
+const (
+	openAccessMode = 0x3 // O_ACCMODE: 1 write only, 2 read and write
+	openCreate     = 0x40
+	openTruncate   = 0x200
+)
+
+// openOperation says whether an open can change the file.
+func openOperation(flags uint32) string {
+	if flags&openAccessMode != 0 || flags&(openCreate|openTruncate) != 0 {
+		return "write"
+	}
+	return "read"
 }
 
 func kernelPathSensitive(p string) bool {
@@ -72,7 +90,7 @@ func kernelTelemetry(ev KernelEvent, host string, now time.Time) (typ string, ou
 		if !kernelPathSensitive(ev.Path) {
 			return "", out, false
 		}
-		out.Path = ev.Path
+		out.Path, out.Operation = ev.Path, openOperation(ev.Ret)
 		return "kernel_file", out, true
 	case kernelEvtPriv:
 		out.Operation, out.Target = "setuid", strconv.FormatUint(uint64(ev.Ret), 10)
@@ -108,6 +126,9 @@ func kernelTelemetry(ev KernelEvent, host string, now time.Time) (typ string, ou
 func (s *Scanner) IngestKernelEvent(ev KernelEvent, now time.Time) {
 	if int(ev.PID) == os.Getpid() {
 		return
+	}
+	if ev.Type == kernelEvtExec {
+		s.noteKernelExec(ev, now)
 	}
 	typ, out, ok := kernelTelemetry(ev, s.Host, now)
 	if !ok {

@@ -1,0 +1,2 @@
+{"process":{"time":"2026-12-26T21:09:29.975667815Z","host":"art-vm","pid":482906,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 sh"}}
+{"file":{"time":"2026-12-26T21:09:31.32191429Z","host":"art-vm","path":"/etc/cron.d/persistevil","operation":"create"}}

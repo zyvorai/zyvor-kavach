@@ -124,6 +124,15 @@ func TestKernelExecSensorOnALiveKernel(t *testing.T) {
 	if ev.Comm == "" || ev.PPID != uint32(os.Getpid()) || ev.CgroupID == 0 {
 		t.Errorf("exec event %+v: want a comm, ppid %d and a cgroup id", ev, os.Getpid())
 	}
+	// The argument vector comes with it, for a program that has already ended.
+	long := exec.Command("true", "one", "two three")
+	if err := long.Run(); err != nil {
+		t.Fatal(err)
+	}
+	pid = uint32(long.ProcessState.Pid())
+	if ev, ok = h.wait("exec of true with arguments", func(e KernelEvent) bool { return e.Type == kernelEvtExec && e.PID == pid }); ok && ev.Args != "true one two three" {
+		t.Errorf("exec arguments %q", ev.Args)
+	}
 }
 
 // The file sensor on every CPU: a thread pinned to each CPU the test may run on opens its own path, and each open

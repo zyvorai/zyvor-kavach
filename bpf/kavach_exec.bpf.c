@@ -14,10 +14,13 @@ KAVACH_LOST_MAP;
 SEC("tp_btf/sched_process_exec")
 int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, int old_pid, struct linux_binprm *bprm)
 {
-	struct kavach_event *e = kavach_reserve(&events, &lost_events);
-	if (!e)
+	struct kavach_exec_event *x = kavach_reserve_sized(&events, &lost_events, sizeof(*x));
+	if (!x)
 		return 0;
+	struct kavach_event *e = &x->ev;
 	__builtin_memset(e, 0, sizeof(*e));
+	x->args_len = 0;
+	x->args_truncated = 0;
 	e->type = KAVACH_EVT_EXEC;
 	e->pid = BPF_CORE_READ(p, tgid);
 	e->ppid = BPF_CORE_READ(p, real_parent, tgid);
@@ -31,6 +34,19 @@ int BPF_PROG(kavach_sched_process_exec, struct task_struct *p, int old_pid, stru
 		if (fn)
 			bpf_core_read_str(&e->path, sizeof(e->path), fn);
 	}
-	bpf_ringbuf_submit(e, 0);
+	/* The kernel has just copied the arguments into the new program's stack, so they are resident. */
+	unsigned long start = BPF_CORE_READ(p, mm, arg_start);
+	unsigned long end = BPF_CORE_READ(p, mm, arg_end);
+	if (start && end > start) {
+		__u64 len = end - start;
+		if (len > KAVACH_ARGS_MAX - 1) {
+			len = KAVACH_ARGS_MAX - 1;
+			x->args_truncated = 1;
+		}
+		len &= KAVACH_ARGS_MAX - 1; /* for the verifier */
+		if (bpf_probe_read_user(x->args, len, (const void *)start) == 0)
+			x->args_len = len;
+	}
+	bpf_ringbuf_submit(x, 0);
 	return 0;
 }

@@ -1,0 +1,14 @@
+{"file":{"time":"2026-12-26T20:36:56.387393619Z","host":"art-vm","path":"/etc/cron.d/persistevil","operation":"create"}}
+{"process":{"time":"2026-12-26T20:36:55.032105465Z","host":"art-vm","pid":414356,"ppid":348477,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 sh"}}
+{"process":{"time":"2026-12-26T20:36:55.033755436Z","host":"art-vm","pid":414356,"ppid":348477,"uid":0,"executable":"/usr/bin/timeout","parent_exe":"/usr/bin/python3.12","command":"timeout -k 2 60 sh"}}
+{"process":{"time":"2026-12-26T20:36:55.034739028Z","host":"art-vm","pid":414357,"ppid":414356,"uid":0,"executable":"/usr/bin/dash","parent_exe":"/usr/bin/timeout","command":"sh"}}
+{"type":"kernel_exec","time":"2026-12-26T20:36:55.032034015Z","host":"art-vm","pid":414356,"user":"0","executable":"/usr/bin/env","command":"env","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:36:55.033755436Z","host":"art-vm","pid":414356,"user":"0","executable":"/usr/bin/timeout","command":"timeout","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:36:55.034739028Z","host":"art-vm","pid":414357,"user":"0","executable":"/usr/bin/sh","command":"sh","source":"ebpf","ppid":414356,"cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:36:55.035184475Z","host":"art-vm","pid":414357,"user":"0","operation":"write","command":"sh","source":"ebpf","path":"/etc/cron.d/persistevil","cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453036705Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/crontab","cgroup_id":9553}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453120945Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/cron.d","cgroup_id":9553}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453128402Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/cron.d/sysstat","cgroup_id":9553}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453139317Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/cron.d/e2scrub_all","cgroup_id":9553}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453143109Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/cron.d/persistevil","cgroup_id":9553}
+{"type":"kernel_file","time":"2026-12-26T20:37:01.453222349Z","host":"art-vm","pid":341606,"user":"0","operation":"read","command":"cron","source":"ebpf","path":"/etc/passwd","cgroup_id":9553}

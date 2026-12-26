@@ -12,7 +12,7 @@ Unknown fields are rejected. Any number of `*.json` files may be added; ids must
 
 ## Shipped packs
 
-Counts below were read from `internal/edr/content/*.json` on 2026-11-16 (1,544 rules in 16 packs). The generated "Detection rules" row in [index.md](index.md#feature-inventory) is the authoritative total; recount with the snippet under "Recounting" if you add rules.
+Counts below were read from `internal/edr/content/*.json` on 2026-11-16 (1,544 rules in 16 packs; counted again on 2026-12-27 with the `kernel` and `eval` packs: 1,567 rules in 20 files). The generated "Detection rules" row in [index.md](index.md#feature-inventory) is the authoritative total; recount with the snippet under "Recounting" if you add rules.
 
 | File | Pack / batch | Id prefix | Rules | Event types | Notes |
 |------|--------------|-----------|-------|-------------|-------|
@@ -31,6 +31,8 @@ Counts below were read from `internal/edr/content/*.json` on 2026-11-16 (1,544 r
 | `web_access.json` | `web-access` / `web-access-v1` | `web-` | 49 | process (normalised access-log lines, `executable: web:access`) | see [web-detection.md](web-detection.md) |
 | `labfix.json` | `labfix` / `labfix` | `lab-` | 13 | process | closed validation-lab misses (for example a download of a raw-IP URL saved under a temp directory) |
 | `signals.json` | `signals` / `signals-v1` | `sig-` | 4 | module, process_exit, network | built on what the Linux agent's opt-in signals report: a library mapped from an in-memory file or a deleted file, a process that ran from a deleted executable, an inbound connection on an implant port; see [telemetry-types.md](telemetry-types.md) |
+| `kernel.json` | `kernel` / `kernel-v1` | `knl-` | 5 | kernel_file | rules on the agent's opt-in eBPF file sensor: password hashes, cron spool, authorized_keys, shell start-up and history files; see [detection-evaluation.md](detection-evaluation.md) |
+| `evalfix.json` | `eval` / `eval-v1` | `evl-` | 4 | process | behaviours missed in the Atomic Red Team evaluation |
 | `ai_agents.json` | `ai-agents` / `ai-agents-v1` | `aia-` | 3 | ai_agent | built on the agent's opt-in `-report-ai-agents` signal: an AI agent, MCP server or model server running from a world-writable directory or from a deleted file, and an MCP server launched straight from a git or archive URL; name-shape classification, see [telemetry-types.md](telemetry-types.md) |
 
 Severity mix across all packs is read from the same files: `GET /v1/content/coverage` reports the live split by tactic, technique, OS, batch, severity and event type.

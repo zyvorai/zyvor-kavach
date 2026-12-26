@@ -19,6 +19,9 @@ jobs:
       with: {go-version: '1.27', cache: true}
     - run: go test -race -timeout 30m ./...
     - run: go vet ./...
+    # Recorded events from the Atomic Red Team evaluation, replayed: nothing is executed. See docs/detection-evaluation.md.
+    - name: Detection regression replay
+      run: go test ./internal/edr -run '^TestAttackReplay$' -count=1 -v
   go-full:
     runs-on: ubuntu-latest
     timeout-minutes: 20

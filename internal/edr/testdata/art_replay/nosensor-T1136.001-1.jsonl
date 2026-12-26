@@ -1,0 +1,7 @@
+{"process":{"time":"2026-12-26T21:17:52.431387067Z","host":"art-vm","pid":483408,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T21:17:52.4375755Z","host":"art-vm","pid":483409,"ppid":483408,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"process":{"time":"2026-12-26T21:17:52.439123566Z","host":"art-vm","pid":483410,"ppid":483409,"uid":0,"executable":"/usr/sbin/useradd","parent_exe":"/usr/bin/bash","command":"useradd -M -N -r -s /bin/bash -c evil_account evil_user"}}
+{"file":{"time":"2026-12-26T21:17:55.327502091Z","host":"art-vm","path":"/etc/passwd-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:17:55.327502091Z","host":"art-vm","path":"/etc/shadow-","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:17:55.327502091Z","host":"art-vm","path":"/etc/passwd","operation":"modify"}}
+{"file":{"time":"2026-12-26T21:17:55.327502091Z","host":"art-vm","path":"/etc/shadow","operation":"modify"}}

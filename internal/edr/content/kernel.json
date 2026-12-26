@@ -1,0 +1,526 @@
+{
+ "pack": "kernel",
+ "rules": [
+  {
+   "id": "knl-shadow-read",
+   "name": "Password hash file read by an unusual program",
+   "description": "A program that does not normally authenticate users or manage accounts opened /etc/shadow or /etc/gshadow for reading (kernel file sensor). This sees shell redirections and built-ins that leave no command line.",
+   "tactic": "Credential Access",
+   "technique": "T1003.008",
+   "technique_name": "OS Credential Dumping: /etc/passwd and /etc/shadow",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "kernel_file",
+   "match": {
+    "all": [
+     {
+      "field": "path",
+      "op": "regex",
+      "pattern": "^/etc/g?shadow-?$"
+     },
+     {
+      "field": "operation",
+      "op": "equals",
+      "pattern": "read"
+     },
+     {
+      "not": {
+       "field": "command",
+       "op": "in",
+       "patterns": [
+        "sudo",
+        "su",
+        "sshd",
+        "sshd-session",
+        "login",
+        "passwd",
+        "chpasswd",
+        "chage",
+        "useradd",
+        "usermod",
+        "userdel",
+        "groupadd",
+        "groupmod",
+        "groupdel",
+        "adduser",
+        "deluser",
+        "unix_chkpwd",
+        "newgrp",
+        "sg",
+        "gpasswd",
+        "newusers",
+        "pwck",
+        "grpck",
+        "pwconv",
+        "grpconv",
+        "pwunconv",
+        "grpunconv",
+        "vipw",
+        "expiry",
+        "cron",
+        "crond",
+        "atd",
+        "polkitd",
+        "systemd",
+        "(systemd)",
+        "(sd-pam)",
+        "agetty",
+        "accounts-daemon",
+        "dpkg",
+        "apt",
+        "apt-get",
+        "shadowconfig",
+        "lightdm",
+        "gdm-session-wor",
+        "dpkg-preconfigu",
+        "frontend"
+       ]
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ebpf",
+    "linux",
+    "credential-access"
+   ],
+   "batch": "kernel-v1",
+   "tests": {
+    "positive": [
+     {
+      "path": "/etc/shadow",
+      "operation": "read",
+      "attrs": {
+       "command": "cat"
+      }
+     },
+     {
+      "path": "/etc/shadow",
+      "operation": "read",
+      "attrs": {
+       "command": "sh"
+      }
+     },
+     {
+      "path": "/etc/gshadow",
+      "operation": "read",
+      "attrs": {
+       "command": "python3"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "path": "/etc/shadow",
+      "operation": "read",
+      "attrs": {
+       "command": "sudo"
+      }
+     },
+     {
+      "path": "/etc/shadow",
+      "operation": "read",
+      "attrs": {
+       "command": "unix_chkpwd"
+      }
+     },
+     {
+      "path": "/etc/shadow",
+      "operation": "write",
+      "attrs": {
+       "command": "chpasswd"
+      }
+     },
+     {
+      "path": "/etc/passwd",
+      "operation": "read",
+      "attrs": {
+       "command": "cat"
+      }
+     },
+     {
+      "path": "/etc/shadow",
+      "operation": "read",
+      "attrs": {
+       "command": "dpkg-preconfigu"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "knl-cron-spool-write",
+   "name": "User crontab written without crontab",
+   "description": "A file in the cron spool was opened for writing by a program other than crontab (kernel file sensor).",
+   "tactic": "Persistence",
+   "technique": "T1053.003",
+   "technique_name": "Scheduled Task/Job: Cron",
+   "severity": "high",
+   "os": "linux",
+   "event_type": "kernel_file",
+   "match": {
+    "all": [
+     {
+      "field": "path",
+      "op": "regex",
+      "pattern": "^/var/spool/cron/(crontabs/|tabs/)?[^/]+$"
+     },
+     {
+      "field": "operation",
+      "op": "equals",
+      "pattern": "write"
+     },
+     {
+      "not": {
+       "field": "command",
+       "op": "in",
+       "patterns": [
+        "crontab",
+        "dpkg",
+        "apt",
+        "apt-get",
+        "rpm",
+        "dnf",
+        "yum",
+        "apk",
+        "unattended-upgr",
+        "ucf"
+       ]
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ebpf",
+    "linux",
+    "persistence"
+   ],
+   "batch": "kernel-v1",
+   "tests": {
+    "positive": [
+     {
+      "path": "/var/spool/cron/crontabs/root",
+      "operation": "write",
+      "attrs": {
+       "command": "sh"
+      }
+     },
+     {
+      "path": "/var/spool/cron/alice",
+      "operation": "write",
+      "attrs": {
+       "command": "tee"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "path": "/var/spool/cron/crontabs/tmp.Ab12",
+      "operation": "write",
+      "attrs": {
+       "command": "crontab"
+      }
+     },
+     {
+      "path": "/var/spool/cron/crontabs/root",
+      "operation": "read",
+      "attrs": {
+       "command": "cron"
+      }
+     },
+     {
+      "path": "/tmp/crontabs/x",
+      "operation": "write",
+      "attrs": {
+       "command": "sh"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "knl-authorized-keys-write",
+   "name": "SSH authorized_keys written",
+   "description": "A program opened an authorized_keys file for writing (kernel file sensor). Key deployment tools do this too: check that the change was expected.",
+   "tactic": "Persistence",
+   "technique": "T1098.004",
+   "technique_name": "Account Manipulation: SSH Authorized Keys",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "kernel_file",
+   "match": {
+    "all": [
+     {
+      "field": "path",
+      "op": "regex",
+      "pattern": "/\\.ssh/authorized_keys2?$"
+     },
+     {
+      "field": "operation",
+      "op": "equals",
+      "pattern": "write"
+     },
+     {
+      "not": {
+       "field": "command",
+       "op": "in",
+       "patterns": [
+        "cloud-init",
+        "dpkg",
+        "apt",
+        "apt-get",
+        "rpm",
+        "dnf",
+        "yum",
+        "apk",
+        "unattended-upgr",
+        "ucf"
+       ]
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ebpf",
+    "linux",
+    "persistence"
+   ],
+   "batch": "kernel-v1",
+   "tests": {
+    "positive": [
+     {
+      "path": "/home/a/.ssh/authorized_keys",
+      "operation": "write",
+      "attrs": {
+       "command": "bash"
+      }
+     },
+     {
+      "path": "/root/.ssh/authorized_keys",
+      "operation": "write",
+      "attrs": {
+       "command": "tee"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "path": "/home/a/.ssh/authorized_keys",
+      "operation": "read",
+      "attrs": {
+       "command": "sshd"
+      }
+     },
+     {
+      "path": "/home/a/.ssh/known_hosts",
+      "operation": "write",
+      "attrs": {
+       "command": "ssh"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "knl-shell-startup-write",
+   "name": "Shell start-up file written",
+   "description": "A system or user shell start-up file was opened for writing (kernel file sensor). Editors and tool installers do this too: check what was added.",
+   "tactic": "Persistence",
+   "technique": "T1546.004",
+   "technique_name": "Event Triggered Execution: Unix Shell Configuration Modification",
+   "severity": "medium",
+   "os": "linux",
+   "event_type": "kernel_file",
+   "match": {
+    "all": [
+     {
+      "field": "path",
+      "op": "regex",
+      "pattern": "^(/etc/(profile|bash\\.bashrc|zsh/zshrc|profile\\.d/[^/]+)|(/root|/home/[^/]+)/\\.(bashrc|bash_profile|bash_login|bash_logout|profile|zshrc))$"
+     },
+     {
+      "field": "operation",
+      "op": "equals",
+      "pattern": "write"
+     },
+     {
+      "not": {
+       "field": "command",
+       "op": "in",
+       "patterns": [
+        "useradd",
+        "adduser",
+        "usermod",
+        "dpkg",
+        "apt",
+        "apt-get",
+        "rpm",
+        "dnf",
+        "yum",
+        "apk",
+        "unattended-upgr",
+        "ucf"
+       ]
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ebpf",
+    "linux",
+    "persistence"
+   ],
+   "batch": "kernel-v1",
+   "tests": {
+    "positive": [
+     {
+      "path": "/etc/profile",
+      "operation": "write",
+      "attrs": {
+       "command": "sh"
+      }
+     },
+     {
+      "path": "/home/a/.bashrc",
+      "operation": "write",
+      "attrs": {
+       "command": "bash"
+      }
+     },
+     {
+      "path": "/root/.bash_logout",
+      "operation": "write",
+      "attrs": {
+       "command": "sh"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "path": "/home/a/.bashrc",
+      "operation": "read",
+      "attrs": {
+       "command": "bash"
+      }
+     },
+     {
+      "path": "/etc/profile.d/x.sh",
+      "operation": "write",
+      "attrs": {
+       "command": "dpkg"
+      }
+     },
+     {
+      "path": "/home/b/.profile",
+      "operation": "write",
+      "attrs": {
+       "command": "useradd"
+      }
+     },
+     {
+      "path": "/home/a/notes.txt",
+      "operation": "write",
+      "attrs": {
+       "command": "bash"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "knl-shell-history-read",
+   "name": "Shell history read by a program that is not a shell",
+   "description": "A program other than a shell opened a shell history file for reading (kernel file sensor). History often holds passwords typed on the command line. Backup tools read it too.",
+   "tactic": "Credential Access",
+   "technique": "T1552.003",
+   "technique_name": "Unsecured Credentials: Bash History",
+   "severity": "low",
+   "os": "linux",
+   "event_type": "kernel_file",
+   "match": {
+    "all": [
+     {
+      "field": "path",
+      "op": "regex",
+      "pattern": "^(/root|/home/[^/]+)/\\.(bash|zsh|sh|mysql|psql|python)_history$"
+     },
+     {
+      "field": "operation",
+      "op": "equals",
+      "pattern": "read"
+     },
+     {
+      "not": {
+       "field": "command",
+       "op": "in",
+       "patterns": [
+        "bash",
+        "sh",
+        "dash",
+        "zsh",
+        "rbash",
+        "fish",
+        "dpkg",
+        "apt",
+        "apt-get",
+        "rpm",
+        "dnf",
+        "yum",
+        "apk",
+        "unattended-upgr",
+        "ucf"
+       ]
+      }
+     }
+    ]
+   },
+   "tags": [
+    "ebpf",
+    "linux",
+    "credential-access"
+   ],
+   "batch": "kernel-v1",
+   "tests": {
+    "positive": [
+     {
+      "path": "/home/a/.bash_history",
+      "operation": "read",
+      "attrs": {
+       "command": "cat"
+      }
+     },
+     {
+      "path": "/root/.bash_history",
+      "operation": "read",
+      "attrs": {
+       "command": "grep"
+      }
+     }
+    ],
+    "negative": [
+     {
+      "path": "/home/a/.bash_history",
+      "operation": "read",
+      "attrs": {
+       "command": "bash"
+      }
+     },
+     {
+      "path": "/home/a/.bash_history",
+      "operation": "write",
+      "attrs": {
+       "command": "cat"
+      }
+     },
+     {
+      "path": "/home/a/history.txt",
+      "operation": "read",
+      "attrs": {
+       "command": "cat"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

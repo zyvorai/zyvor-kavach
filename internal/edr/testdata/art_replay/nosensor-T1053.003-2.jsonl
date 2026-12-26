@@ -1,0 +1,6 @@
+{"process":{"time":"2026-12-26T21:09:10.916464131Z","host":"art-vm","pid":482894,"ppid":417036,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"file":{"time":"2026-12-26T21:09:13.321056956Z","host":"art-vm","path":"/etc/cron.daily/persistevil","operation":"create"}}
+{"file":{"time":"2026-12-26T21:09:13.321056956Z","host":"art-vm","path":"/etc/cron.hourly/persistevil","operation":"create"}}
+{"file":{"time":"2026-12-26T21:09:13.321056956Z","host":"art-vm","path":"/etc/cron.monthly/persistevil","operation":"create"}}
+{"file":{"time":"2026-12-26T21:09:13.321056956Z","host":"art-vm","path":"/etc/cron.weekly/persistevil","operation":"create"}}
+{"process":{"time":"2026-12-26T21:09:13.795480682Z","host":"art-vm","pid":482896,"ppid":1894,"uid":501,"executable":"/usr/bin/bash","parent_exe":"/usr/sbin/sshd","command":"bash -c cd / || exit 1 ; exec /bin/bash -l -c 'systemctl is-active art-chain4'"}}

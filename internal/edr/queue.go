@@ -213,6 +213,9 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 	defer retry.Stop()
 	var sigLog signalLogger
 	collect := func() error {
+		if err := enqueueAll(ctx, q, scanner.DrainKernelExecs()); err != nil {
+			return err
+		}
 		if err := enqueueAll(ctx, q, scanner.Scan(time.Now())); err != nil {
 			return err
 		}

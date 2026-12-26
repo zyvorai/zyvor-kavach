@@ -1,0 +1,13 @@
+# The throwaway VM of the evaluation. No host directory is mounted and no SSH agent is forwarded.
+base:
+- template:_images/ubuntu-24.04
+vmType: vz
+cpus: 4
+memory: 6GiB
+disk: 20GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+ssh:
+  forwardAgent: false

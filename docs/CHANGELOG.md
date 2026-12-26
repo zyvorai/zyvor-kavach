@@ -6,6 +6,10 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Detection measured against Linux Atomic Red Team** ([detection-evaluation.md](detection-evaluation.md)): a right
+  alert for 24-27% of 78 tests before, 51% with the kernel sensors and 33% without after; 34 are still missed with
+  every sensor on. The kernel `exec` sensor now reports argv and feeds the process rules, `file` reports read or
+  write, two new packs add nine rules, two rules also match a search from `/`, and CI replays the recorded events.
 - **The event ledgers are bounded.** `<state>.events` and `<state>.events.telemetry` (files or Postgres rows) keep the newest 256 MB each by default; an age limit is available and off. New values `retention.*`. An existing larger ledger is cut at the first start, and replay de-duplication now covers at most the newest 250,000 events. Findings and audit records are not touched. See [operations.md](operations.md#event-ledger-retention).
 - fix(server): reloading a long telemetry ledger copied the 5000-event window once per line, and the whole findings file was held in memory at start. Both are now bounded.
 - fix(server): a batch of events is written to disk with one sync instead of one per event. With the kernel sensors on, the old behaviour stalled event ingestion and every `/v1/events` read.

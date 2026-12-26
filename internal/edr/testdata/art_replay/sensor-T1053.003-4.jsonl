@@ -1,0 +1,7 @@
+{"process":{"time":"2026-12-26T20:37:14.166521574Z","host":"art-vm","pid":414365,"ppid":348477,"uid":0,"executable":"/usr/bin/env","parent_exe":"/usr/bin/python3.12","command":"env -i HOME=/root USER=root USERNAME=root PathToAtomicsFolder=/opt/art/atomics SHELL=/bin/bash PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T20:37:14.167979901Z","host":"art-vm","pid":414365,"ppid":348477,"uid":0,"executable":"/usr/bin/timeout","parent_exe":"/usr/bin/python3.12","command":"timeout -k 2 60 bash"}}
+{"process":{"time":"2026-12-26T20:37:14.169063773Z","host":"art-vm","pid":414366,"ppid":414365,"uid":0,"executable":"/usr/bin/bash","parent_exe":"/usr/bin/timeout","command":"bash"}}
+{"type":"kernel_exec","time":"2026-12-26T20:37:14.166502035Z","host":"art-vm","pid":414365,"user":"0","executable":"/usr/bin/env","command":"env","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:37:14.167979901Z","host":"art-vm","pid":414365,"user":"0","executable":"/usr/bin/timeout","command":"timeout","source":"ebpf","ppid":348477,"cgroup_id":10825}
+{"type":"kernel_exec","time":"2026-12-26T20:37:14.169063773Z","host":"art-vm","pid":414366,"user":"0","executable":"/usr/bin/bash","command":"bash","source":"ebpf","ppid":414365,"cgroup_id":10825}
+{"type":"kernel_file","time":"2026-12-26T20:37:14.170104066Z","host":"art-vm","pid":414366,"user":"0","operation":"write","command":"bash","source":"ebpf","path":"/var/spool/cron/crontabs/persistevil","cgroup_id":10825}

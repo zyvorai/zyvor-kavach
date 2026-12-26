@@ -28,7 +28,13 @@ struct signal_struct {
 	atomic_t live;
 } __attribute__((preserve_access_index));
 
+struct mm_struct {
+	unsigned long arg_start;
+	unsigned long arg_end;
+} __attribute__((preserve_access_index));
+
 struct task_struct {
+	struct mm_struct *mm;
 	int pid;
 	int tgid;
 	int exit_code;
@@ -71,6 +77,17 @@ struct kavach_event {
 	__u32 tid;      /* thread id of the task that produced the event */
 };
 
+/* The exec sensor's record: the common event, then the new program's argument vector as the kernel laid it out
+   (NUL-separated). args_len bytes of args are valid; a longer vector is cut at KAVACH_ARGS_MAX - 1. */
+#define KAVACH_ARGS_MAX 2048
+
+struct kavach_exec_event {
+	struct kavach_event ev;
+	__u32 args_len;
+	__u32 args_truncated;
+	char  args[KAVACH_ARGS_MAX];
+};
+
 /* Records that could not be reserved in a full ring buffer are counted per CPU; the agent reads and reports them. */
 #define KAVACH_LOST_MAP                                  \
 	struct {                                         \
@@ -80,9 +97,9 @@ struct kavach_event {
 		__type(value, __u64);                    \
 	} lost_events SEC(".maps")
 
-static __always_inline void *kavach_reserve(void *ringbuf, void *lost)
+static __always_inline void *kavach_reserve_sized(void *ringbuf, void *lost, __u64 size)
 {
-	void *e = bpf_ringbuf_reserve(ringbuf, sizeof(struct kavach_event), 0);
+	void *e = bpf_ringbuf_reserve(ringbuf, size, 0);
 	if (!e) {
 		__u32 z = 0;
 		__u64 *c = bpf_map_lookup_elem(lost, &z);
@@ -90,6 +107,11 @@ static __always_inline void *kavach_reserve(void *ringbuf, void *lost)
 			*c += 1;
 	}
 	return e;
+}
+
+static __always_inline void *kavach_reserve(void *ringbuf, void *lost)
+{
+	return kavach_reserve_sized(ringbuf, lost, sizeof(struct kavach_event));
 }
 
 #endif /* KAVACH_COMMON_H */
