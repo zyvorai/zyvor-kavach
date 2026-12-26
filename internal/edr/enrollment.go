@@ -32,7 +32,14 @@ type AgentCredential struct {
 	LastSeen time.Time `json:"last_seen,omitempty"`
 	Sensor   string    `json:"sensor,omitempty"`
 	Queued   int       `json:"queued,omitempty"`
+	// Self marks a credential an agent enrolled for itself (see IssueSelf).
+	Self bool `json:"self,omitempty"`
 }
+
+var (
+	errCredentialRevoked = errors.New("this host's credential is revoked; an administrator has to enroll it again")
+	errCredentialInUse   = errors.New("this host has a credential that was not self-enrolled and is in use; revoke it or enroll the host by hand")
+)
 
 var hostPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
@@ -97,6 +104,17 @@ func filepathDir(path string) string {
 	return path[:i]
 }
 func (r *CredentialRegistry) Issue(host string) (string, error) {
+	return r.issue(host, false)
+}
+
+// IssueSelf is enrollment asked for by the host's own agent, which does it again whenever it has lost its
+// credential (a new pod). Unlike Issue it never lifts a revocation, and it does not replace a credential an
+// administrator enrolled once an agent has used it.
+func (r *CredentialRegistry) IssueSelf(host string) (string, error) {
+	return r.issue(host, true)
+}
+
+func (r *CredentialRegistry) issue(host string, self bool) (string, error) {
 	if !hostPattern.MatchString(host) {
 		return "", fmt.Errorf("invalid host name")
 	}
@@ -109,7 +127,15 @@ func (r *CredentialRegistry) Issue(host string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old, exists := r.agents[host]
-	r.agents[host] = AgentCredential{Host: host, Hash: hex.EncodeToString(sum[:]), Created: time.Now().UTC()}
+	if self && exists {
+		if old.Revoked {
+			return "", errCredentialRevoked
+		}
+		if !old.Self && !old.LastSeen.IsZero() {
+			return "", errCredentialInUse
+		}
+	}
+	r.agents[host] = AgentCredential{Host: host, Hash: hex.EncodeToString(sum[:]), Created: time.Now().UTC(), Self: self}
 	if err := r.save(); err != nil {
 		if exists {
 			r.agents[host] = old
@@ -251,12 +277,21 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 		defer req.Body.Close()
 		var payload struct {
 			Host string `json:"host"`
+			Self bool   `json:"self"`
 		}
 		if json.NewDecoder(req.Body).Decode(&payload) != nil {
 			http.Error(w, "bad json", 400)
 			return
 		}
-		token, err := r.Issue(payload.Host)
+		issue := r.Issue
+		if payload.Self {
+			issue = r.IssueSelf
+		}
+		token, err := issue(payload.Host)
+		if errors.Is(err, errCredentialRevoked) || errors.Is(err, errCredentialInUse) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if err != nil {
 			http.Error(w, "invalid host or persistence failure", 400)
 			return

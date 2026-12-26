@@ -230,6 +230,10 @@ resources:
 agent:
   # Privileged-ish node DaemonSet — one pod per node when enabled.
   enabled: true
+  # Heartbeats need a per-host credential. With this on, each agent enrolls its own node with the admin token it
+  # already holds and heartbeats with what it gets back, so the node shows in Fleet with a "last seen". A revoked
+  # node stays revoked. Needs a server and agent image that include self-enrollment.
+  selfEnroll: true
   # Override KAVACH_SERVER (default: in-cluster Service URL).
   server: ""
   nodeSelector: {}
