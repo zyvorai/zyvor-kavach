@@ -205,6 +205,19 @@ persistence:
   # Mount path for findings.jsonl + agents.json
   mountPath: /app/data
 
+# Limits of the two event ledgers: events (findings.jsonl.events: process, file, network) and telemetry
+# (findings.jsonl.events.telemetry: kernel_*, process_exit and the rest). The oldest records are removed; findings and
+# the audit records are never touched. 0 switches a limit off. Applies to the file and postgres backends.
+# At about 25 process starts a second, 256 MB holds roughly 1.5 days of events and 17 hours of telemetry.
+# Keep persistence.size above twice the sum of the two maxMB. See docs/operations.md.
+retention:
+  events:
+    maxMB: 256
+    maxDays: 0  # off: governance retention (/v1/governance/retention) sets ages per class
+  telemetry:
+    maxMB: 256
+    maxDays: 0
+
 # Real vulnerability data. Everything here is off by default: the console then shows
 # the small bundled SAMPLE set and Kavach makes no feed requests. What each switch
 # sends is listed in docs/vuln-feeds.md.

@@ -39,6 +39,38 @@ Restore needs the whole set of `<store>*` files and the credentials file from th
 
 In containers and Kubernetes, change the image tag and restart; keep the same volume or PVC.
 
+## Event ledger retention
+
+The server writes every process, file and network event to `<state>.events` and every other telemetry event to
+`<state>.events.telemetry` (ledger rows of the same names with Postgres), and reloads them at start. Both are bounded:
+
+| Variable | Helm value | Default |
+|---|---|---|
+| `KAVACH_EVENT_LEDGER_MAX_MB` | `retention.events.maxMB` | 256 |
+| `KAVACH_EVENT_LEDGER_MAX_DAYS` | `retention.events.maxDays` | 0 (no age limit) |
+| `KAVACH_TELEMETRY_LEDGER_MAX_MB` | `retention.telemetry.maxMB` | 256 |
+| `KAVACH_TELEMETRY_LEDGER_MAX_DAYS` | `retention.telemetry.maxDays` | 0 (no age limit) |
+
+0 switches a limit off; anything that is not a whole number stops the server at start.
+
+- **What goes.** The oldest records, in the order they arrived. A ledger over its size is cut to 80% of it. Age is
+  counted from when the server received a record (from the event's own time for records written before this existed),
+  and checked at start and then hourly while events arrive: an idle server does not delete anything. Deleted records
+  are gone; send events to a SIEM if you must keep them longer.
+- **What stays.** Findings (with the evidence embedded in them), the action and governance audit records and the
+  analyst ledgers are not touched.
+- **An existing installation** has its ledgers cut to the limit at the first start.
+- **Replay.** De-duplication covers the events still in the ledger, at most the newest 250,000. An event sent again
+  after that is ingested again.
+- **Disk.** Trimming a file writes what is kept to `<ledger>.retain.tmp` and renames it, so allow free space for one
+  more ledger. With Postgres, deleted rows are reused after autovacuum; the table does not shrink on disk by itself.
+- At about 25 process starts a second, 256 MB holds roughly 1.5 days of events and 17 hours of telemetry.
+
+The per-class ages of `/v1/governance/retention` still work, on the event ledger and findings, within these limits.
+They do not cover the telemetry ledger.
+
+`findings.jsonl` has no size limit: it is the record of what was detected. Purge it by age with governance retention.
+
 ## With Postgres (`KAVACH_STORE=postgres`)
 
 See [ha.md](ha.md) for setup and what is stored where.

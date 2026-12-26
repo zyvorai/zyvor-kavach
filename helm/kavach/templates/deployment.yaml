@@ -98,6 +98,18 @@ spec:
         {{- else if ne (.Values.store.backend | default "file") "file" }}
         {{- fail "store.backend must be file or postgres" }}
         {{- end }}
+        {{- /* Unset values (helm upgrade --reuse-values) leave the server's own defaults, which are the same. */}}
+        {{- range $class, $prefix := dict "events" "KAVACH_EVENT_LEDGER" "telemetry" "KAVACH_TELEMETRY_LEDGER" }}
+        {{- $limits := get ($.Values.retention | default dict) $class | default dict }}
+        {{- if not (kindIs "invalid" $limits.maxMB) }}
+        - name: {{ $prefix }}_MAX_MB
+          value: {{ $limits.maxMB | int | quote }}
+        {{- end }}
+        {{- if not (kindIs "invalid" $limits.maxDays) }}
+        - name: {{ $prefix }}_MAX_DAYS
+          value: {{ $limits.maxDays | int | quote }}
+        {{- end }}
+        {{- end }}
         {{- with .Values.session }}
         - name: KAVACH_REMEMBER_DAYS
           value: {{ .rememberDays | quote }}

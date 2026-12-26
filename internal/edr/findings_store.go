@@ -62,6 +62,9 @@ func (f fileFindings) Latest(n int) ([]Finding, error) {
 		var x Finding
 		if json.Unmarshal(sc.Bytes(), &x) == nil {
 			out = append(out, x)
+			if len(out) >= 2*n { // the file is never trimmed, so do not hold all of it
+				out = out[:copy(out, out[len(out)-n:])]
+			}
 		}
 	}
 	if len(out) > n {

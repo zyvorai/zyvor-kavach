@@ -229,6 +229,8 @@ type TelemetryStore struct {
 	max  int
 	ring map[string][]TelemetryEvent
 	path string
+
+	retention ledgerRetention // limits of path, applied under mu
 }
 
 var telemetryCounters = map[string]*atomic.Int64{}
@@ -298,7 +300,9 @@ var errCorruptTelemetry = errors.New("corrupt telemetry ledger")
 func (s *TelemetryStore) addLocked(typ string, e TelemetryEvent) {
 	r := append(s.ring[typ], e)
 	if len(r) > s.max {
-		r = append([]TelemetryEvent(nil), r[len(r)-s.max:]...)
+		// Re-slice: append copies the ring only when its array is used up. Copying it for every event made a long
+		// ledger take minutes to reload.
+		r = r[len(r)-s.max:]
 	}
 	s.ring[typ] = r
 }
@@ -310,15 +314,18 @@ func (s *TelemetryStore) Add(typ string, evs []TelemetryEvent) error {
 	defer s.mu.Unlock()
 	if s.path != "" {
 		recs := make([]any, len(evs))
+		at := time.Now().UTC()
 		for i, e := range evs {
 			recs[i] = struct {
-				Type string `json:"type"`
+				Type string    `json:"type"`
+				At   time.Time `json:"ingested_at"`
 				TelemetryEvent
-			}{typ, e}
+			}{typ, at, e}
 		}
 		if err := appendRecords(s.path, recs); err != nil {
 			return err
 		}
+		s.retention.apply(s.path, time.Now())
 	}
 	for _, e := range evs {
 		s.addLocked(typ, e)
@@ -473,6 +480,11 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 	if store != nil {
 		path = store.eventPath + ".telemetry"
 	}
+	var retention ledgerRetention
+	if store != nil {
+		retention = store.telemetryRetention
+	}
+	retention.apply(path, time.Now()) // before loading
 	ts, err := NewTelemetryStore(path, telemetryRingMax)
 	if _, _, db := inDatabase(path); db && err != nil && !errors.Is(err, errCorruptTelemetry) {
 		// The database could not be read: leave the ledger alone and keep appending to it.
@@ -493,6 +505,7 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 			ts, _ = NewTelemetryStore("", telemetryRingMax)
 		}
 	}
+	ts.retention = retention
 	defaultTelemetryMu.Lock()
 	DefaultTelemetry = ts
 	defaultTelemetryMu.Unlock()
