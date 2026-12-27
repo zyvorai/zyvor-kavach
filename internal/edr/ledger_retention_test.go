@@ -201,8 +201,11 @@ func TestOldFindingsFileLoadsOnlyTheNewest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := fileFindings{path}.Latest(10)
-	if err != nil || len(got) != 10 || got[0].ID != "15" || got[9].ID != "24" {
-		t.Fatalf("%v %v", got, err)
+	s, err := NewStore(path, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.List(); len(got) != 10 || got[0].ID != "15" || got[9].ID != "24" {
+		t.Fatalf("%v", got)
 	}
 }

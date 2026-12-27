@@ -10,7 +10,7 @@ Unless a row says otherwise, files are written atomically (temp file + rename) w
 * The credential registry (`-credentials`): invalid JSON is deliberately fail-closed. Startup exits with a clear error naming the file (not a panic, contents never printed) rather than starting empty, because an empty registry would silently drop every enrolled host credential. Restore from backup or move the file aside to re-enroll. A missing file is fine (empty registry).
 * `<store>.events.telemetry`: a corrupt file is moved aside to `<store>.events.telemetry.corrupt-<timestamp>` and persistence restarts empty (see [telemetry-types.md](telemetry-types.md)).
 
-The findings file itself is read line by line; lines that do not parse are skipped, and only the newest 1000 findings are kept in memory (the server is started with a 1000-finding window), although the file on disk keeps growing until the retention purge rewrites it.
+The findings file itself is read line by line; lines that do not parse are skipped, and at most 1000 findings are kept in memory (shared between [groups of repeats](console.md#repeated-findings), with a group index over all of them), although the file on disk keeps growing until the retention purge rewrites it.
 
 | File | Holds |
 |------|-------|

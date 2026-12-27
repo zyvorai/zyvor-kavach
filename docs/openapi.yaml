@@ -363,9 +363,32 @@ paths:
       responses:
         "200": { description: finding id, rule and guidance entry }
         "404": { description: finding or guidance not found }
+  /v1/finding-groups:
+    get:
+      summary: Repeated findings grouped, over every stored finding
+      parameters:
+        - { name: severity, in: query, schema: { type: string } }
+        - { name: rule, in: query, schema: { type: string } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: q, in: query, description: substring of rule, host, description, executable or command, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [severity, last, count] } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 1000 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200": { description: "groups (count, first_seen, last_seen, samples), total, occurrences, summary, groups_dropped" }
+  /v1/finding-groups/{id}:
+    get:
+      summary: One group and its occurrences, newest first
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 1000 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200": { description: "group, occurrences, total" }
+        "404": { description: group not found }
   /v1/findings:
     get:
-      summary: List findings
+      summary: List findings (at most 1000; when full, the oldest of the largest group of repeats is left out first)
       parameters:
         - name: severity
           in: query

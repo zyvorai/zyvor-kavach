@@ -23,7 +23,7 @@ func RegisterStream(mux *http.ServeMux, token string, store *Store) {
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("X-Accel-Buffering", "no")
 		seen := map[string]struct{}{}
-		for _, f := range store.List() {
+		for _, f := range store.Recent() {
 			seen[f.ID] = struct{}{}
 		}
 		fmt.Fprint(w, ": connected\n\n")
@@ -37,7 +37,7 @@ func RegisterStream(mux *http.ServeMux, token string, store *Store) {
 				return
 			case <-tick.C:
 				sent := false
-				for _, f := range store.List() {
+				for _, f := range store.Recent() {
 					if _, dup := seen[f.ID]; dup {
 						continue
 					}

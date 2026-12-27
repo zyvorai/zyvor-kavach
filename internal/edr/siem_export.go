@@ -138,7 +138,7 @@ func siemExport(w http.ResponseWriter, r *http.Request, store *Store) bool {
 
 	var recs []siemRec
 	if kind == "findings" {
-		fs := govMaybeRedact(store, store.List())
+		fs := govMaybeRedact(store, store.Recent())
 		for i := range fs {
 			f := fs[i]
 			if (sev != "" && strings.ToLower(f.Severity) != sev) || (host != "" && f.Host != host) || (rule != "" && f.Rule != rule) {

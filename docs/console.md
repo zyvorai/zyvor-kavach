@@ -66,7 +66,7 @@ These apply to every page unless its entry says otherwise.
 | Page | Hash | g-key | Purpose | Data |
 |------|------|-------|---------|------|
 | Overview | `#/overview` | `g o` | Story hero, live metrics, chapter links | `/v1/summary`, `/v1/fleet`, `/v1/findings`, `/v1/incidents`, `/v1/reports/summary` |
-| Detect | `#/detect` | `g d` | Findings from rules matched against process activity; a row opens the finding drawer, where analyst verdicts are recorded | `/v1/findings` |
+| Detect | `#/detect` | `g d` | Findings from rules matched against process activity, [repeats grouped](#repeated-findings); a row opens the finding drawer, where analyst verdicts are recorded | `/v1/findings`, `/v1/finding-groups` |
 | Detections | `#/detections` | `g t` | Insight detections with ATT&CK mapping and triage; Save search stores the current filter | `/v1/detections`, `/v1/saved-searches` |
 | Hunt | `#/hunt` | `g h` | FQL-lite queries across findings, processes and network events, for example `host: demo rule: ransomware`. Filters are `host:`, `rule:`, `severity:`, `exe:` and `cmdline:`, all must match, and a value with spaces is quoted; anything else is refused. `rule:` and `severity:` return findings only; connections can be filtered by `host:` only | `POST /v1/hunt/query` |
 | Incidents | `#/incidents` | `g i` | Analyst workflow state per finding; Transition records a state change with an optional note | `/v1/incidents`, `POST /v1/incidents/transition` |
@@ -181,6 +181,26 @@ Known limits: pages that render lists as cards rather than tables get no sort or
 All of the above use the same CSS tokens as the rest of the console (dark values under `[data-theme="dark"]`), and the tool rows and view bars wrap at phone width. The initial usability pass (palette, tables, saved views) and the later Models and Inspector tabs were each checked only in headless Chrome at desktop width in the light theme. **These were later checked in headless Chrome in light and dark at 1280px and 390px against synthetic data (palette, table tools, saved views, all 11 Models tabs, Inspector modes and results, Competitive); see [console-qa](console-qa.md) for exactly what was and was not exercised.** At phone width the section tabs wrap to their own row under the brand, and the Browse menu scrolls if the screen is short.
 
 ---
+
+## Repeated findings
+
+The Findings page shows one row per group, with a count and the first and last time seen. Select a row with more than one occurrence to list them, newest first; an occurrence opens the finding drawer. Sorting is by severity, then last seen. The filter box searches every group on the server.
+
+A group is the same severity, host, rule, executable, parent executable, destination, command line and description. Before comparing, the command line and description have their runs of spaces collapsed and these replaced: UUIDs, timestamps, `tmp.XXXXXX` suffixes, `/proc/<pid>`, hex runs of 12 characters or more and digit runs of 10 or more. IP addresses, ports, short numbers and numbers naming a URL's host are compared as they are. Findings of different severities or hosts are never grouped.
+
+Grouping is only a view. Every occurrence is stored as before.
+
+| Route | What it returns |
+|---|---|
+| `GET /v1/finding-groups?severity=&rule=&host=&q=&sort=severity\|last\|count&limit=&offset=` | groups (default 100, at most 1000 per page), each with its 3 newest and its oldest occurrence; `total`, `occurrences` and a per-severity `summary` of what matched |
+| `GET /v1/finding-groups/{id}?limit=&offset=` | the group and its occurrences read from storage, newest first |
+
+Limits:
+
+- `GET /v1/findings` still returns at most 1000 findings, from memory. When that is full the oldest finding of the largest group is dropped first, so a loop shrinks to its share and other findings stay. `/v1/export/findings`, `/v1/stream`, alerts and SIEM forwarding use the newest 1000 as before.
+- The group list holds at most about 20,000 groups. Beyond that the lowest-severity, least recently seen ones leave the list (`groups_dropped` counts them); their findings stay in storage.
+- Listing a group's occurrences reads the whole findings file or table, so it takes longer as that grows.
+- Scores, guidance and incident workflow work on the findings in memory. An older occurrence listed from storage opens in the drawer, but has no score and cannot be given a workflow state.
 
 ## Search page
 

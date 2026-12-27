@@ -86,7 +86,7 @@ Example alert rules (Prometheus):
 ```
 
 Limits: `/metrics` needs the token, so the scrape config must carry it (see below); metrics are
-computed from the in-memory window (1000 findings), not the whole findings file.
+computed from the in-memory window (1000 findings, [shared between groups of repeats](console.md#repeated-findings)), not the whole findings file.
 
 ## Prometheus scrape
 

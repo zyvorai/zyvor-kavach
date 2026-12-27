@@ -325,13 +325,9 @@ func govPurge(store *Store, p govPolicy, now time.Time, dryRun bool) (map[string
 		}
 		res["findings"] = n
 		if !dryRun && n > 0 {
-			f := store.findings[:0:0]
-			for _, x := range store.findings {
-				if !x.Time.Before(c) {
-					f = append(f, x)
-				}
+			if err := store.reloadFindingsLocked(); err != nil {
+				return nil, err
 			}
-			store.findings = f
 		}
 	}
 	cp, hasP := cut["process_events"]

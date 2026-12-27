@@ -68,7 +68,7 @@ database round trip, one at a time, so database latency bounds the ingest rate; 
 - **One writer.** A controller holds an advisory lock and sends every write of the state above, other than findings,
   through that connection. If it loses the connection and another controller ran meanwhile, it stops writing and fails
   `/livez` so that it is restarted.
-- **Findings.** The newest 1000 are held in memory, as with the file, and re-read every two seconds. A finding whose
+- **Findings.** 1000 are held in memory, as with the file; new rows are read every two seconds, and everything is read again after a purge. A finding whose
   id is already stored is not stored again.
 - **Database down.** `/readyz` answers 503. Requests that store findings or ledger records return an error. Findings
   (at most 10,000), changed documents and audit records are held in memory and written when the database returns; what

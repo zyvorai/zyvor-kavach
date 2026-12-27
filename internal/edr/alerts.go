@@ -198,7 +198,7 @@ func NewDispatcher(store *Store) *Dispatcher {
 	if b, err := stateReadFile(d.path); err == nil {
 		_ = json.Unmarshal(b, &d.rules)
 	}
-	for _, f := range store.List() {
+	for _, f := range store.Recent() {
 		d.seen[f.ID] = struct{}{}
 	}
 	return d
@@ -234,7 +234,7 @@ func (d *Dispatcher) Start(ctx context.Context) {
 
 func (d *Dispatcher) scan(ctx context.Context) {
 	var fresh []Finding
-	for _, f := range d.store.List() {
+	for _, f := range d.store.Recent() {
 		d.mu.Lock()
 		_, dup := d.seen[f.ID]
 		d.seen[f.ID] = struct{}{}

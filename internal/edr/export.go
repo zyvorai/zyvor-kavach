@@ -69,7 +69,7 @@ func exportFindings(w http.ResponseWriter, r *http.Request, store *Store) {
 		http.Error(w, "format must be csv, json or ndjson", 400)
 		return
 	}
-	fs, err := filterFindings(r, store.List())
+	fs, err := filterFindings(r, store.Recent())
 	if err != nil {
 		http.Error(w, err.Error(), 400)
 		return
@@ -114,7 +114,7 @@ type hostCount struct {
 }
 
 func buildReport(store *Store, registry *CredentialRegistry) map[string]any {
-	fs := store.List()
+	fs := store.Recent()
 	sev := map[string]int{}
 	hosts := map[string]int{}
 	for _, f := range fs {
