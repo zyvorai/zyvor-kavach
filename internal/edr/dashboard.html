@@ -8973,6 +8973,17 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   /* === end ransomware behaviour page === */
 
   /* === agent sessions page === */
+  // Local time as "12-27 13:38:46" (with the year when it is not this one), so rows still sort as text.
+  // The tooltip keeps the recorded value.
+  function agsTime(v) {
+    const d = new Date(v);
+    if (!v || Number.isNaN(d.getTime()) || d.getUTCFullYear() <= 1) return '—';
+    const p = (n) => String(n).padStart(2, '0');
+    const year = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '-';
+    const span = el('span', year + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()));
+    span.title = String(v);
+    return span;
+  }
   function agsDetail(s) {
     pgApi('/v1/agent-sessions/' + encodeURIComponent(s.id) + '?host=' + encodeURIComponent(s.host)).then((r) => {
       $('ags-detail').hidden = false;
@@ -8981,12 +8992,12 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       fb.replaceChildren(); eb.replaceChildren();
       ((r && r.findings) || []).forEach((f) => tableRow(fb, [f.severity, f.rule, f.description]));
       if (!fb.children.length) tableRow(fb, ['', 'No rule matched', '']);
-      ((r && r.tool_calls) || []).forEach((c) => tableRow(eb, [c.time, 'agent reported', c.pid || '', '', (c.key || '') + ' ' + (c.operation || '') + ' ' + (c.command || c.path || c.target || '')]));
+      ((r && r.tool_calls) || []).forEach((c) => tableRow(eb, [agsTime(c.time), 'agent reported', c.pid || '', '', (c.key || '') + ' ' + (c.operation || '') + ' ' + (c.command || c.path || c.target || '')]));
       ((r && r.events) || []).forEach((e) => {
         let detail = e.command || '';
         if (e.kind === 'file') detail = (e.command || '') + ' ' + (e.operation || '') + ' ' + (e.path || '');
         if (e.kind === 'connect') detail = (e.dest_ip || '') + ' port ' + (e.dest_port || '');
-        tableRow(eb, [e.time, e.kind, e.pid, e.via || '', detail]);
+        tableRow(eb, [agsTime(e.time), e.kind, e.pid, e.via || '', detail]);
       });
     }).catch((e) => setMsg('ags-msg', 'Could not load the session: ' + e.message, true));
   }
@@ -8999,7 +9010,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       const list = (r && r.sessions) || [];
       if (!list.length) { listEmpty(body, 10, 'No agent sessions', 'Start a host agent with -report-agent-sessions, then run a coding agent on that host.'); return; }
       body.replaceChildren();
-      list.forEach((s) => tableRow(body, [s.last_seen, s.host, s.agent, s.project || '', s.ci || '', (s.mcp_servers || []).join(', '), s.commands, s.files, s.connections,
+      list.forEach((s) => tableRow(body, [agsTime(s.last_seen), s.host, s.agent, s.project || '', s.ci || '', (s.mcp_servers || []).join(', '), s.commands, s.files, s.connections,
         s.findings ? s.findings + ' (' + s.highest_severity + ')' : '0'], { onClick: () => agsDetail(s) }));
     }).catch((e) => { body.replaceChildren(); setMsg('ags-msg', 'Could not load agent sessions: ' + e.message, true); });
   }
