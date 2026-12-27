@@ -316,21 +316,59 @@
    "os": "linux",
    "event_type": "process",
    "match": {
-    "any": [
+    "all": [
      {
-      "field": "executable",
-      "op": "regex",
-      "pattern": "^/proc/(self|\\d+)/fd/\\d+$"
+      "any": [
+       {
+        "field": "executable",
+        "op": "regex",
+        "pattern": "^/proc/(self|\\d+)/fd/\\d+$"
+       },
+       {
+        "field": "executable",
+        "op": "regex",
+        "pattern": "^/memfd:"
+       },
+       {
+        "field": "command",
+        "op": "regex",
+        "pattern": "^/proc/(self|\\d+)/fd/\\d+(\\s|$)"
+       }
+      ]
      },
      {
-      "field": "executable",
-      "op": "regex",
-      "pattern": "^/memfd:"
-     },
-     {
-      "field": "command",
-      "op": "regex",
-      "pattern": "^/proc/(self|\\d+)/fd/\\d+(\\s|$)"
+      "not": {
+       "any": [
+        {
+         "all": [
+          {
+           "field": "parent_exe",
+           "op": "regex",
+           "pattern": "^(/usr(/local)?/s?bin|/var/lib/rancher/k3s/data/[0-9a-f]+/bin)/runc$"
+          },
+          {
+           "field": "command",
+           "op": "regex",
+           "pattern": "^runc init$"
+          }
+         ]
+        },
+        {
+         "all": [
+          {
+           "field": "parent_exe",
+           "op": "regex",
+           "pattern": "^(/usr)?/lib/systemd/systemd$"
+          },
+          {
+           "field": "command",
+           "op": "regex",
+           "pattern": "^(/usr)?/lib/systemd/systemd-executor\\s"
+          }
+         ]
+        }
+       ]
+      }
      }
     ]
    },
@@ -341,6 +379,16 @@
    "batch": "a1-linux",
    "tests": {
     "positive": [
+      {
+       "executable": "/proc/self/fd/6",
+       "parent_exe": "/tmp/runc",
+       "command": "runc init"
+      },
+      {
+       "executable": "/proc/self/fd/3",
+       "parent_exe": "/usr/bin/bash",
+       "command": "/usr/lib/systemd/systemd-executor --deserialize 1"
+      },
      {
       "executable": "/proc/self/fd/3",
       "command": "/proc/self/fd/3 -d"
@@ -351,6 +399,16 @@
      }
     ],
     "negative": [
+      {
+       "executable": "/proc/self/fd/6",
+       "parent_exe": "/var/lib/rancher/k3s/data/e6ab6378493c/bin/runc",
+       "command": "runc init"
+      },
+      {
+       "executable": "/proc/self/fd/16",
+       "parent_exe": "/usr/lib/systemd/systemd",
+       "command": "/usr/lib/systemd/systemd-executor --deserialize 1"
+      },
      {
       "executable": "/bin/bash",
       "command": "ls /proc/self/fd"
