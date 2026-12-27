@@ -76,7 +76,7 @@ func loadToolToken(path string) (string, error) {
 			return "", err
 		}
 		tok := hex.EncodeToString(raw[:])
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 			return "", err
 		}
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)

@@ -53,7 +53,7 @@ kavach -mode=agent -url https://kavach.example:8099 ... \
 ```
 
 It listens on loopback only. The token file is created with mode 0600 if missing; give the AI agent's user read access
-and no more, for example `chgrp developers /etc/kavach/agent-hooks.token && chmod 0640 …`. A token you write yourself
+to it (and search access to its directory) and no more, for example `chgrp developers /etc/kavach/agent-hooks.token && chmod 0640 …`. A token you write yourself
 must be at least 32 characters and differ from the agent's credential. Upgrade the server first: an older one does not
 know `agent_tool`.
 
