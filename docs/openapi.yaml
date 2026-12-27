@@ -619,6 +619,35 @@ paths:
       summary: Ingest one host's AI coding agent posture snapshot (names and settings only); host credential or admin
       responses:
         "200": { description: counts of findings raised and files changed }
+  /v1/selftest:
+    get:
+      summary: Self-test results, the latest per host and probe (query host, or id of one order); 409 while self-tests are off
+      responses:
+        "200": { description: results with state, furthest stage and the probe's labelled findings }
+  /v1/selftest/orders:
+    post:
+      summary: Order a compiled-in self-test probe on one host (admin); body host and optional probe
+      responses:
+        "200": { description: the pending order }
+        "409": { description: self-tests are off, or one is already waiting for the host }
+  /v1/selftest/agent:
+    get:
+      summary: The probe ID and single-use code waiting for a host's agent (query host); host credential or admin
+      responses:
+        "200": { description: order id, probe ID and code }
+        "204": { description: nothing waiting }
+  /v1/selftest/agent/claim:
+    post:
+      summary: An agent takes an order, naming its process id and program; host credential or admin
+      responses:
+        "204": { description: taken }
+        "409": { description: no such order waiting }
+  /v1/selftest/agent/report:
+    post:
+      summary: An agent says the probe started, or why it could not; host credential or admin
+      responses:
+        "204": { description: recorded }
+        "409": { description: no such order taken }
   /v1/events/ai_agent:
     get:
       summary: Recent AI-agent events (query host, limit)

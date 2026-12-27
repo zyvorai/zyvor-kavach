@@ -530,7 +530,7 @@ func doctorCmd(out io.Writer) error {
 
 func topLevelCommands() []string {
 	return []string{
-		"status", "version", "findings", "detections", "incidents", "timeline", "recent-events", "hunt",
+		"status", "selftest", "version", "findings", "detections", "incidents", "timeline", "recent-events", "hunt",
 		"fleet", "hosts", "host-groups", "agents", "tenants", "sensor", "sensor-health", "ebpf", "finance",
 		"sectors", "containment", "rtr", "cases", "threat-graph", "storyline", "air", "intel", "identity",
 		"ueba", "watchlists", "ioc", "ioa", "exclusions", "rules", "overwatch", "dns", "modules", "world",

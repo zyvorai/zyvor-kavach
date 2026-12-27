@@ -251,7 +251,7 @@ func (s *Store) Ingest(e Event) ([]Finding, error) {
 	s.eventRetention.apply(s.eventPath, time.Now())
 	s.recentEvents = append(s.recentEvents, stored)
 	s.trimRecent()
-	findings := Detect(e)
+	findings := s.divertSelfTest(e, Detect(e))
 	for _, n := range s.networkEvents {
 		if correlates(e, n) {
 			findings = append(findings, correlationFinding(e, n))
@@ -303,7 +303,7 @@ func (s *Store) IngestBatch(events []Event) (int, error) {
 	}
 	var findings []Finding
 	for _, e := range fresh {
-		findings = append(findings, Detect(e)...)
+		findings = append(findings, s.divertSelfTest(e, Detect(e))...)
 		for _, n := range s.networkEvents {
 			if correlates(e, n) {
 				findings = append(findings, correlationFinding(e, n))

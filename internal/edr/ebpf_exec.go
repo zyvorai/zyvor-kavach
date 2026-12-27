@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -18,7 +19,8 @@ const commandMax = 2048
 // noteKernelExec queues a process event for an exec the kernel reported. Programs the agent itself starts (its
 // inventory collectors) are left out.
 func (s *Scanner) noteKernelExec(ev KernelEvent, now time.Time) {
-	if ev.PID == 0 || ev.Path == "" || int(ev.PPID) == os.Getpid() {
+	// A self-test probe is the exception: it is there to be seen.
+	if ev.PID == 0 || ev.Path == "" || (int(ev.PPID) == os.Getpid() && !strings.Contains(ev.Args, selfTestMarker)) {
 		return
 	}
 	pid := int(ev.PID)

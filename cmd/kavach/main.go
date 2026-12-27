@@ -49,6 +49,7 @@ func main() {
 	postureRoot := flag.String("ai-posture-root", "/", "agent: where the host filesystem is mounted, when the agent runs in a container")
 	reportSessions := flag.Bool("report-agent-sessions", false, "agent: attribute commands, sensitive file opens and connections to the AI coding agent they descend from (agent_activity events; needs a server that knows the type; complete only with -ebpf-exits and -ebpf-sensors exec,file)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
+	selfTest := flag.Bool("selftest", false, "agent: opt-in; let the server order harmless, compiled-in self-test probes on this host (a bash process that only waits; needs a server with KAVACH_SELFTEST=1)")
 	flag.Parse()
 	token := os.Getenv("KAVACH_TOKEN")
 	if token == "" {
@@ -131,6 +132,10 @@ func main() {
 		scanner := edr.NewScanner("/proc", host)
 		if msg := procMissing("/proc", runtime.GOOS); msg != "" {
 			log.Print(msg)
+		}
+		if *selfTest {
+			scanner.EnableSelfTest()
+			log.Printf("agent: self-test probes are allowed on this host")
 		}
 		kernelRunning := false
 		if *kernelExits {

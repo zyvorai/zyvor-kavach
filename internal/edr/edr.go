@@ -80,6 +80,7 @@ type Scanner struct {
 	spoolDir       string         // see agent_spool.go
 	spoolSig       string
 	agentWatch     atomic.Pointer[agentTracker] // nil unless agent sessions are reported (agentwatch.go)
+	selfTest       bool                         // the server may order probes (selftest_agent.go)
 }
 
 func NewScanner(root, host string) *Scanner {
@@ -343,6 +344,8 @@ type Store struct {
 
 	eventRetention     ledgerRetention // limits of eventPath, applied under mu
 	telemetryRetention ledgerRetention // limits of the telemetry ledger, handed to its store
+
+	selfTest *selfTestLedger // nil unless self-tests are on (selftest_server.go)
 }
 
 func NewStore(path string, max int) (*Store, error) {
@@ -411,6 +414,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterFileRoutes(mux, token, store, registry)
 	RegisterTelemetryRoutes(mux, token, store, registry)
 	registerAIPostureRoutes(mux, token, store, registry)
+	registerSelfTestRoutes(mux, token, store, registry)
 	registerHuntSeq(mux, token, store)
 	incidents, incidentErr := NewIncidentStore(store)
 	if incidentErr != nil {

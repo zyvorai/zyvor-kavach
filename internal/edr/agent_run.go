@@ -260,6 +260,10 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 			}
 		}
 	})
+	if scanner.selfTestEnabled() {
+		tests := &selfTestRunner{endpoint: endpoint, token: token, host: scanner.Host, client: client, run: runSelfTestProbe}
+		run(func() { tests.loop(ctx) })
+	}
 	// Host inventories (persistence/firewall/browser/sbom) — observation only.
 	go RunHostCollectors(ctx, endpoint, token, scanner.Host, client)
 	// Default FIM roots when -watch-files unset: observe /etc metadata.

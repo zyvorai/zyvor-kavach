@@ -66,6 +66,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [syslog-listener.md](syslog-listener.md): opt-in agentless syslog receiver and its hard limits.
 - [ai-agent-posture.md](ai-agent-posture.md): AI coding agent configuration posture on hosts and CI runners.
 - [ai-agent-sessions.md](ai-agent-sessions.md): what coding agents do on servers and CI runners, the rules and what evades them.
+- [self-test.md](self-test.md): opt-in harmless probes that show whether a detection works on a live host.
 - [telemetry-types.md](telemetry-types.md): registry, dns, auth and module event types and ingest.
 - [ebpf.md](ebpf.md): the Linux eBPF observe sensors.
 - [detection-evaluation.md](detection-evaluation.md): detection measured against Linux Atomic Red Team tests, with misses and false alarms.
