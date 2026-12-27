@@ -293,6 +293,10 @@ agent:
     # Comma-separated: exec (program path of every new process), file, priv, net, or all. Empty: none.
     # file, priv and net also mount the host's /sys/kernel/tracing read-only; file sees every open on the node.
     sensors: exec
+  # Report what AI coding agents do, per session (docs/ai-agent-sessions.md). Off by default. Observation only.
+  # Complete only with ebpf.enabled, ebpf.exits and ebpf.sensors: "exec,file"; without them, short-lived
+  # commands and file opens are missed.
+  reportAgentSessions: false
   watchFiles: ""
   interval: 3s
   queuePath: /var/lib/kavach/outbox

@@ -11,6 +11,13 @@ is blocked or killed. No prompt, no file content and no environment variable is 
 kavach -mode agent -report-agent-sessions -ebpf-exits -ebpf-sensors exec,file ...
 ```
 
+With the Helm chart:
+
+```sh
+helm upgrade kavach ./helm/kavach --reset-then-reuse-values \
+  --set agent.reportAgentSessions=true --set agent.ebpf.enabled=true --set 'agent.ebpf.sensors=exec\,file'
+```
+
 Run the agent as root. Upgrade the server first: an older server refuses the new event type.
 
 The two kernel flags are not optional in practice. In the lab run below, **polling alone reported 3 or 4 of the session's
