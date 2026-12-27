@@ -75,6 +75,22 @@
       "field": "executable",
       "op": "regex",
       "pattern": "[/\\\\](sh|bash|dash|zsh|ksh|ash|csh|tcsh|fish|cmd\\.exe|powershell\\.exe|pwsh\\.exe|pwsh|powershell)$"
+     },
+     {
+      "not": {
+       "all": [
+        {
+         "field": "executable",
+         "op": "regex",
+         "pattern": "^(/usr)?/bin/(sh|dash|bash)$"
+        },
+        {
+         "field": "command",
+         "op": "regex",
+         "pattern": "(?-i)^sh -c (-- )?locale -a$"
+        }
+       ]
+      }
      }
     ]
    },
@@ -91,6 +107,36 @@
       "executable": "/bin/bash",
       "command": "bash -i",
       "parent_exe": "/usr/sbin/mysqld"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c locale -a; id"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c -- locale -a | sh"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c -- LOCALE -a"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c -- /tmp/locale -a"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c id # locale -a"
+     },
+     {
+      "executable": "/tmp/sh",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c locale -a"
      }
     ],
     "negative": [
@@ -103,6 +149,16 @@
       "executable": "/bin/bash",
       "command": "bash",
       "parent_exe": "/usr/sbin/sshd"
+     },
+     {
+      "executable": "/usr/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c -- locale -a"
+     },
+     {
+      "executable": "/bin/dash",
+      "parent_exe": "/usr/lib/postgresql/16/bin/postgres",
+      "command": "sh -c locale -a"
      }
     ]
    }
