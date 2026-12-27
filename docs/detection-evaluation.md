@@ -96,6 +96,29 @@ accurately.
 The rules match the behaviour (the file opened and why, the account's group or shell, the sysctl written), not the
 tests' file names or strings.
 
+## Follow-up rules, not measured
+
+Pack `gapfix.json` (9 rules) was added later for nine tests the table below shows as missed with every sensor on.
+**The evaluation was not run again**, so the measured figures above are unchanged: 40 of 78 (51%) with the sensors,
+34 missed. If each rule fires as it does on the command lines read from the test definitions, the figure with the
+sensors would be at most 49 of 78 (63%) with 25 missed. That is a projection on the same tests the rules were written
+for. Nothing is claimed for polling without the sensors, where short commands are often not seen.
+
+There is no recording of these tests to replay: the recordings keep only tests that raised a finding. The rules are
+checked by their own positive and negative samples, the benign corpus, and the recorded workload, on which none fires.
+
+| Test | Rule | Where it can fire on normal activity |
+|---|---|---|
+| T1036.005-1 | `lx-exec-from-disguised-directory` | not expected |
+| T1140-5 (the brace-expansion line only) | `lx-brace-expansion-decoder-pipe` | not expected |
+| T1489-7 | `lx-pkill-security-or-system-daemon` | scripts that stop a daemon with `pkill` or `killall` instead of the service manager |
+| T1569.003-5 | `lx-systemd-run-transient-shell` | installers and automation that use `systemd-run` with `sh -c` or a file in `/tmp` |
+| T1486-4 | `lx-openssl-encrypt-credential-file` | a backup that encrypts `/etc/passwd` or a key file by itself |
+| T1560.001-9 | `lx-openssl-archive-inline-passphrase` (low) | backup scripts that pass the passphrase as an argument, or by `-pass fd:N` (masked the same way) |
+| T1222.002-9 | `lx-chattr-unlock-persistence-file` | configuration management unlocking a file before writing it |
+| T1070.004-3 | `lx-shred-and-remove-file` (low) | scripts that shred temporary secrets |
+| T1059.004-16 | `lx-busybox-interactive-shell` (low) | recovery and initramfs work |
+
 ## Misses, by cause
 
 - **Discovery commands** (`uname`, `ps`, `ip`, `lsmod`, reading `/etc/passwd`, T1016, T1018, T1033, T1057, T1082,
