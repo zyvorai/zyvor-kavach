@@ -102,6 +102,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 |-----|----------|
 | [security-review.md](security-review.md) | Security review of Kavach itself, accepted risks and what was not reviewed |
 | [secret-masking.md](secret-masking.md) | Masking of tokens and passwords in command lines, and its limits |
+| [agent-tool-events.md](agent-tool-events.md) | What AI coding agents report about their tool calls (opt-in) |
 | [verification-log.md](verification-log.md) | Which research claims were verified against sources, and which are still unverified |
 | [competitive-analysis.md](research/competitive-analysis.md) | Capability comparison from public documentation (may be out of date) |
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/zyvorai/zyvor-kavach/internal/agenthook"
 	"github.com/zyvorai/zyvor-kavach/internal/edr"
 	"github.com/zyvorai/zyvor-kavach/internal/licence"
 	"log"
@@ -34,6 +35,8 @@ func main() {
 	agentCert := flag.String("agent-cert", "", "agent client certificate PEM")
 	agentKey := flag.String("agent-key", "", "agent client key PEM")
 	fileRoot := flag.String("watch-files", "", "opt-in file metadata watch directory")
+	hooksListen := flag.String("agent-hooks-listen", "", "agent: opt-in; receive AI coding agents' own tool-call reports (hooks, OTLP/HTTP JSON logs) on this loopback address, e.g. "+agenthook.DefaultListen+" (agent_tool events; needs a server that knows the type)")
+	hooksToken := flag.String("agent-hooks-token-file", "./data/agent-hooks.token", "agent: file holding the token those senders must present; created if missing")
 	period := flag.Duration("interval", 3*time.Second, "process polling interval")
 	reportExits := flag.Bool("report-exits", false, "agent: report processes that have ended (process_exit events; needs a server that knows the type)")
 	reportModules := flag.Bool("report-modules", false, "agent: report libraries mapped from outside the system library directories (module events; run as root to see other users' processes)")
@@ -155,6 +158,15 @@ func main() {
 			if err := scanner.SetSpool(filepath.Join(*queue, "signals")); err != nil {
 				log.Printf("agent: signal spool unavailable, undelivered signals will not survive a restart: %v", err)
 			}
+		}
+		if *hooksListen != "" {
+			receiver, err := edr.StartToolReceiver(edr.ToolReceiverConfig{Listen: *hooksListen, TokenFile: *hooksToken,
+				Endpoint: *url, Token: token, Client: client, Host: host, ProcRoot: "/proc"})
+			if err != nil {
+				log.Fatal(err)
+			}
+			defer receiver.Close()
+			log.Printf("agent: receiving AI tool-call reports on %s", receiver.Addr())
 		}
 		if err := edr.RunAgentWithOptions(ctx, scanner, *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot); err != nil {
 			log.Fatal(err)

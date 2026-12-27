@@ -42,8 +42,8 @@ var (
 	// Evaluated on the live path: process, network, file, plus the telemetry types (registry, dns,
 	// auth, module), which are evaluated after their POST /v1/events/{type} handler accepts them.
 	// pending_telemetry stays in the schema for compatibility and is false for every known type.
-	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true, "kernel_exec": true, "kernel_file": true, "kernel_priv": true, "kernel_net": true}
-	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true, "kernel_exec": true, "kernel_file": true, "kernel_priv": true, "kernel_net": true}
+	contentLiveTypes = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true, "agent_tool": true, "kernel_exec": true, "kernel_file": true, "kernel_priv": true, "kernel_net": true}
+	contentAllTypes  = map[string]bool{"process": true, "network": true, "file": true, "registry": true, "dns": true, "auth": true, "module": true, "process_exit": true, "ai_agent": true, "agent_tool": true, "kernel_exec": true, "kernel_file": true, "kernel_priv": true, "kernel_net": true}
 	contentOps       = map[string]string{"equals": "equals", "contains": "contains", "regex": "regex", "prefix": "startswith", "suffix": "endswith", "in": "in"}
 )
 
@@ -122,6 +122,7 @@ var contentTelemetryRuleFields = map[string][]string{
 	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
 	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms", "exit_code", "signal", "source"},
 	"ai_agent":     {"user", "pid", "guid", "executable", "command", "key", "agent_kind"},
+	"agent_tool":   {"user", "pid", "guid", "executable", "command", "key", "outcome", "target", "cwd", "session_id", "tool_use_id", "exit_code", "source"},
 	"kernel_exec":  {"user", "pid", "ppid", "command", "executable", "cgroup_id"},
 	"kernel_file":  {"user", "pid", "command", "cgroup_id"},
 	"kernel_priv":  {"user", "pid", "ppid", "command", "target", "cgroup_id"},
@@ -529,7 +530,7 @@ func contentTelemetryEvent(typ string, e TelemetryEvent) LabEvent {
 		ev.Path = e.ModulePath
 	case "process_exit", "ai_agent", "kernel_exec":
 		ev.Path = e.Executable
-	case "kernel_file":
+	case "kernel_file", "agent_tool":
 		ev.Path = e.Path
 	case "kernel_net":
 		ev.Destination = e.DestIP
@@ -566,6 +567,8 @@ func telemetrySummary(typ string, e TelemetryEvent) string {
 		s = fmt.Sprintf("%s pid=%d %s target=%s", e.Operation, e.PID, e.Command, e.Target)
 	case "kernel_net":
 		s = fmt.Sprintf("connect pid=%d %s %s:%d", e.PID, e.Command, e.DestIP, e.DestPort)
+	case "agent_tool":
+		s = fmt.Sprintf("agent reported %s %s session=%s %s%s%s", e.Key, e.Operation, e.SessionID, e.Command, e.Path, e.Target)
 	case "ai_agent":
 		s = fmt.Sprintf("ai agent %s (%s) pid=%d %s", e.Key, e.Kind, e.PID, e.Executable)
 	}
