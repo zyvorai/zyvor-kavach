@@ -52,6 +52,7 @@ var routeRules = []struct{ pattern, perm string }{
 	{"/v1/journal", permCases},
 	{"/v1/evidence/cases/", permCases},
 
+	{"/v1/ai-posture", permIngest},
 	{"/v1/events", permIngest},
 	{"/v1/events/", permIngest},
 	{"/v1/file-events", permIngest},
@@ -206,7 +207,7 @@ func agentRoute(method, path string) bool {
 		return false
 	}
 	switch path {
-	case "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events":
+	case "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events", "/v1/ai-posture":
 		return true
 	}
 	return strings.HasPrefix(path, "/v1/events/")

@@ -64,6 +64,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [openapi.yaml](openapi.yaml): the full HTTP API contract.
 - [siem-export.md](siem-export.md): pull-based SIEM export (CEF, LEEF, OCSF, ECS, STIX, Navigator).
 - [syslog-listener.md](syslog-listener.md): opt-in agentless syslog receiver and its hard limits.
+- [ai-agent-posture.md](ai-agent-posture.md): AI coding agent configuration posture on hosts and CI runners.
 - [telemetry-types.md](telemetry-types.md): registry, dns, auth and module event types and ingest.
 - [ebpf.md](ebpf.md): the Linux eBPF observe sensors.
 - [detection-evaluation.md](detection-evaluation.md): detection measured against Linux Atomic Red Team tests, with misses and false alarms.

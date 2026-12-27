@@ -51,6 +51,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [xdr.md](xdr.md) | Netra XDR: the timeline, hunt fields, attack-path edges, MCP tools and limits |
 | [guestkit.md](guestkit.md) | Offline VM ingest from GuestKit reports |
 | [host-identity.md](host-identity.md) | Host naming rule for joining Netra flows to Kavach processes |
+| [ai-agent-posture.md](ai-agent-posture.md) | AI coding agent configuration: MCP servers, hooks, permissions, changes |
 | [telemetry-types.md](telemetry-types.md) | Registry, DNS, auth and module telemetry |
 | [syslog-listener.md](syslog-listener.md) | Agentless syslog from network gear |
 | [cloud-audit.md](cloud-audit.md) | CloudTrail, Azure, GCP, Okta and M365 audit-log detection |

@@ -129,7 +129,7 @@ and anything named for the Model Context Protocol; it misses an agent that is re
 process that only mentions a tool in a path (the match is against program words, not every argument, but it is a
 guess). It reads no agent configuration file, no environment, and no tool list, and it never talks to the process,
 so what an MCP server offers or which model a process uses is not known. A coding agent started as an MCP server
-is reported as the agent. The `ai-agents` rule pack (see `content-framework.md`) alerts on one of these running
+is reported as the agent. For what an agent is configured to allow, see [ai-agent-posture.md](ai-agent-posture.md). The `ai-agents` rule pack (see `content-framework.md`) alerts on one of these running
 from `/tmp`, `/var/tmp` or `/dev/shm`, on one whose program file was deleted, and on an MCP server launched
 straight from a git or archive URL; an agent running a shell is deliberately not a rule, because coding agents do
 that all day.

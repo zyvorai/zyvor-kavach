@@ -1836,6 +1836,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <button type="button" data-page="tuning" role="menuitem">Tuning</button>
         <button type="button" data-page="itdr" role="menuitem">Identity threats</button>
         <button type="button" data-page="vulns" role="menuitem">Vulnerabilities</button>
+        <button type="button" data-page="aiagents" role="menuitem">AI agents</button>
         <button type="button" data-page="cases" role="menuitem">Cases</button>
         <button type="button" data-page="huntpacks" role="menuitem">Hunt packs</button>
         <button type="button" data-page="ransomware" role="menuitem">Ransomware</button>
@@ -3471,6 +3472,42 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </div>
     </section>
 
+    <section id="page-aiagents" class="page" hidden>
+      <header class="page-hero">
+        <p class="apple-eyebrow">Inventory</p>
+        <h1>AI agents. Observe only.</h1>
+        <p class="lede">Coding agents and MCP servers on your hosts and CI runners, and what their settings allow. Choose a host for detail.</p>
+      </header>
+      <div class="work-panel">
+        <div class="work-grid">
+          <div class="field px-actions"><button type="button" id="aa-refresh">Refresh</button> <button type="button" class="secondary" id="aa-export">Export JSON</button></div>
+        </div>
+        <p class="work-msg" id="aa-msg" role="status"></p>
+      </div>
+      <div class="table-wrap">
+        <h3 style="margin:0 0 12px;font-size:17px">Hosts</h3>
+        <table><thead><tr><th>Host</th><th>Seen</th><th>Agents</th><th>Config files</th><th>High</th><th>Medium</th><th>Low</th><th>Actions</th></tr></thead><tbody id="aa-hosts"></tbody></table>
+      </div>
+      <div id="aa-detail" hidden>
+        <div class="table-wrap">
+          <h3 style="margin:0 0 12px;font-size:17px" id="aa-host-title">Host</h3>
+          <table><thead><tr><th>Severity</th><th>Rule</th><th>Where</th><th>Detail</th></tr></thead><tbody id="aa-risks"></tbody></table>
+        </div>
+        <div class="table-wrap">
+          <h3 style="margin:0 0 12px;font-size:17px">Running agents and MCP servers</h3>
+          <table><thead><tr><th>PID</th><th>Name</th><th>User</th><th>Parent</th><th>Program</th><th>Directory</th><th>Command</th></tr></thead><tbody id="aa-procs"></tbody></table>
+        </div>
+        <div class="table-wrap">
+          <h3 style="margin:0 0 12px;font-size:17px">Configured MCP servers and hooks</h3>
+          <table><thead><tr><th>File</th><th>Kind</th><th>Name</th><th>Runs or reaches</th></tr></thead><tbody id="aa-items"></tbody></table>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <h3 style="margin:0 0 12px;font-size:17px">Configuration changes</h3>
+        <table><thead><tr><th>Time</th><th>Host</th><th>Change</th><th>File</th><th>Detail</th></tr></thead><tbody id="aa-changes"></tbody></table>
+      </div>
+    </section>
+
     <section id="page-governance" class="page" hidden>
       <header class="page-hero">
         <p class="apple-eyebrow">Governance</p>
@@ -4767,8 +4804,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const pages = ['xdr', 'overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor'];
-  const pageLabels = { xdr: 'XDR (Netra)', overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle' };
+  const pages = ['xdr', 'overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents'];
+  const pageLabels = { xdr: 'XDR (Netra)', overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle', aiagents: 'AI agents' };
   let current = 'overview';
   // Theme choice is auto (follow the OS), light or dark; stored with try/catch.
   let themeChoice = 'auto';
@@ -5361,7 +5398,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return res.json();
   }
 
-  const browsePages = new Set(['xdr', 'timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor']);
+  const browsePages = new Set(['xdr', 'timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents']);
 
   function closeBrowse() {
     const browse = $('nav-browse');
@@ -5411,6 +5448,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (current === 'fleethealth' && typeof loadFleetHealth === 'function') loadFleetHealth();
     if (current === 'prevalence' && typeof loadPrevalence === 'function') loadPrevalence();
     if (current === 'canaries' && typeof loadCanaries === 'function') loadCanaries();
+    if (current === 'aiagents' && typeof loadAiAgents === 'function') loadAiAgents();
     if (current === 'governance' && typeof loadGovernance === 'function') loadGovernance();
     if (current === 'tuning' && typeof loadTuning === 'function') loadTuning();
     if (current === 'itdr' && typeof loadItdr === 'function') loadItdr();
@@ -11844,6 +11882,36 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('pv-refresh').addEventListener('click', loadPrevalence);
   $('pv-first-btn').addEventListener('click', pvFirstSeen);
   $('pv-blast-btn').addEventListener('click', pvBlast);
+
+  /* AI agents. Every value comes from a file or process on a host: it is only ever set as text. */
+  const aaSev = (s) => el('span', s, 'tag ' + (s === 'high' ? 'high' : s === 'medium' ? 'medium' : 'low'));
+  async function aaHost(host) {
+    try {
+      const r = await pgApi('/v1/ai-posture?host=' + encodeURIComponent(host));
+      const s = r.snapshot || {};
+      $('aa-detail').hidden = false;
+      $('aa-host-title').textContent = 'Risks on ' + host;
+      pxFill('aa-risks', 4, r.risks, 'No risks', 'Nothing in this snapshot needs attention.', (tb, x) => tableRow(tb, [aaSev(x.severity), x.rule, x.pid ? 'pid ' + x.pid : x.path, x.detail]));
+      pxFill('aa-procs', 7, s.processes, 'Nothing running', 'No coding agent or MCP server was running.', (tb, x) => tableRow(tb, [x.pid, x.agent, x.user || '-', x.parent || '-', (x.executable || '-') + (x.sha256 ? ' · ' + x.sha256.slice(0, 12) : ''), x.cwd || '-', x.command || '-']));
+      const items = [];
+      (s.files || []).forEach((f) => {
+        (f.mcp_servers || []).forEach((m) => items.push([f.path, 'MCP server', m.name, m.url || m.package || m.program || '-']));
+        (f.hooks || []).forEach((h) => items.push([f.path, 'Hook', h.event, [h.program].concat(h.hosts || []).filter(Boolean).join(' ') || h.type]));
+      });
+      pxFill('aa-items', 4, items, 'Nothing configured', 'No MCP server or hook is configured.', (tb, x) => tableRow(tb, x));
+    } catch (e) { setMsg('aa-msg', 'Could not load ' + host + ': ' + e.message, true); }
+  }
+  async function loadAiAgents() {
+    setMsg('aa-msg', '', false);
+    $('aa-detail').hidden = true;
+    try {
+      const r = await pgApi('/v1/ai-posture');
+      pxFill('aa-hosts', 8, r.hosts, 'No hosts', 'Start an agent with -report-ai-posture, or run kavachctl ai-posture scan --submit.', (tb, x) => tableRow(tb, [x.host, pxTime(x.time), (x.agents || []).map((a) => a.agent).join(', ') || '-', x.config_files, x.risks.high || 0, x.risks.medium || 0, x.risks.low || 0, pgBtn('View', 'secondary', () => aaHost(x.host), 'View ' + x.host)]));
+      pxFill('aa-changes', 5, r.changes, 'No changes', 'The first snapshot of a host is its baseline.', (tb, x) => tableRow(tb, [pxTime(x.time), x.host, x.change, x.path, x.detail]));
+    } catch (e) { pxFail('aa-hosts', 8, 'AI agents', e); }
+  }
+  $('aa-refresh').addEventListener('click', loadAiAgents);
+  $('aa-export').addEventListener('click', () => { location.href = '/v1/ai-posture/export'; });
 
   /* canaries */
   async function cnDelete(id) {

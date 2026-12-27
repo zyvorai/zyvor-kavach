@@ -40,6 +40,9 @@ func run(args []string) error {
 		usage()
 		return nil
 	}
+	if handled, err := aiPostureDispatch(args, os.Stdout); handled {
+		return err // before ensureConfig: "scan" runs without a server or token
+	}
 	ensureConfig()
 	if handled, err := surfDispatch(args, os.Stdout); handled {
 		return err

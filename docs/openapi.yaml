@@ -581,6 +581,21 @@ paths:
       summary: Ingest process-exit event(s); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/ai-posture/export:
+    get:
+      summary: Every host's AI coding agent and MCP server inventory, with risks and changes
+      responses:
+        "200": { description: JSON export }
+  /v1/ai-posture:
+    get:
+      summary: AI coding agent posture by host, with risks and recent configuration changes (query host)
+      responses:
+        "200": { description: hosts and changes, or one host's snapshot, risks and changes }
+        "404": { description: no snapshot for that host }
+    post:
+      summary: Ingest one host's AI coding agent posture snapshot (names and settings only); host credential or admin
+      responses:
+        "200": { description: counts of findings raised and files changed }
   /v1/events/ai_agent:
     get:
       summary: Recent AI-agent events (query host, limit)

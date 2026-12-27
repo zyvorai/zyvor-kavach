@@ -159,6 +159,8 @@ func allCLICommands() []cliCommand {
 		{Name: "ai-capabilities", Args: []string{"ai", "capabilities"}},
 		{Name: "ai-briefing", Args: []string{"ai", "briefing"}},
 		{Name: "ai-scores", Args: []string{"ai", "scores"}},
+		{Name: "ai-posture-export", Args: []string{"ai-posture", "export"}},
+		{Name: "ai-posture-list", Args: []string{"ai-posture", "list"}},
 		{Name: "ai-agents", Args: []string{"ai", "agents"}},
 		{Name: "ai-chat", Args: []string{"ai", "chat", "summarize findings"}, Mutating: true},
 
