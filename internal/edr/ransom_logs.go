@@ -171,7 +171,7 @@ func rwNormalize(m map[string]any) (rwEvent, string) {
 	} else if old != "" && e.Path == "" {
 		e.Path = webTruncate(webSanitise(old), 400)
 	}
-	e.Cmd = webTruncate(webSanitise(webPick(flat, "command", "command_line", "commandline", "cmdline", "process.command_line", "commandlinearguments")), rwCmdMax)
+	e.Cmd = webTruncate(MaskSecrets(webSanitise(webPick(flat, "command", "command_line", "commandline", "cmdline", "process.command_line", "commandlinearguments"))), rwCmdMax)
 	e.Job = webTruncate(webSanitise(webPick(flat, "job", "job_name", "jobname", "backup_job", "policy")), 120)
 	opRaw := webPick(flat, "operation", "op", "action", "event_type", "eventtype", "event", "activity", "activity_type", "activitytype", "event_name", "eventname", "kind")
 	e.Op = rwOp(opRaw)

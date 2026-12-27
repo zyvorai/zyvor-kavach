@@ -114,6 +114,9 @@ func (s *exceptionService) load() {
 	var f exceptionFile
 	if json.Unmarshal(b, &f) == nil {
 		s.d = f
+		for i := range s.d.Suppressed {
+			s.d.Suppressed[i].Finding = maskFinding(s.d.Suppressed[i].Finding)
+		}
 	}
 }
 
@@ -231,7 +234,7 @@ func (s *exceptionService) suppress(f Finding) bool {
 	e := &s.d.Exceptions[i]
 	e.Suppressed++
 	e.LastSuppressed = now.UTC()
-	s.d.Suppressed = append(s.d.Suppressed, SuppressedFinding{ExceptionID: e.ID, At: now.UTC(), Finding: f})
+	s.d.Suppressed = append(s.d.Suppressed, SuppressedFinding{ExceptionID: e.ID, At: now.UTC(), Finding: maskFinding(f)})
 	if len(s.d.Suppressed) > excSuppressedMax {
 		s.d.Suppressed = s.d.Suppressed[len(s.d.Suppressed)-excSuppressedMax:]
 	}

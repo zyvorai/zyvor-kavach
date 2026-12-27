@@ -26,6 +26,7 @@ func (s *Scanner) noteKernelExec(ev KernelEvent, now time.Time) {
 	if cmd == "" {
 		cmd = ev.Comm
 	}
+	cmd = MaskSecrets(cmd) // as readProcess does, so the two compare equal
 	if len(cmd) > commandMax {
 		cmd = cmd[:commandMax]
 	}

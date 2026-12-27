@@ -143,6 +143,9 @@ func RegisterInventoryIngest(mux *http.ServeMux, token string) {
 		if body.Item != nil {
 			items = append(items, body.Item)
 		}
+		for _, it := range items {
+			maskValues(it)
+		}
 		if body.Replace && body.Host != "" {
 			Live.ReplaceHost(body.Domain, body.Host, items)
 		} else {

@@ -162,7 +162,7 @@ func (s *Store) loadEvents() error {
 			return
 		}
 		if v.Process != nil {
-			e := *v.Process
+			e := maskEvent(*v.Process) // a ledger written before masking; the id stays what it was
 			s.markSeen("p:" + eventID(e))
 			s.recentEvents = append(s.recentEvents, e)
 		}
@@ -241,12 +241,15 @@ func (s *Store) Ingest(e Event) ([]Finding, error) {
 	if _, ok := s.seen[key]; ok {
 		return nil, nil
 	}
-	if err := appendRecord(s.eventPath, ledgerEntry{At: time.Now().UTC(), Process: &e}); err != nil {
+	// Rules run on the event as it arrived; only the masked copy is stored (and findings are masked as they are).
+	stored := maskEvent(e)
+	e.ID = stored.ID
+	if err := appendRecord(s.eventPath, ledgerEntry{At: time.Now().UTC(), Process: &stored}); err != nil {
 		return nil, err
 	}
 	s.markSeen(key)
 	s.eventRetention.apply(s.eventPath, time.Now())
-	s.recentEvents = append(s.recentEvents, e)
+	s.recentEvents = append(s.recentEvents, stored)
 	s.trimRecent()
 	findings := Detect(e)
 	for _, n := range s.networkEvents {
@@ -268,7 +271,7 @@ func (s *Store) Ingest(e Event) ([]Finding, error) {
 func (s *Store) IngestBatch(events []Event) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var fresh []Event
+	var fresh, stored []Event
 	var keys []string
 	var lines []any
 	inBatch := map[string]struct{}{}
@@ -286,8 +289,11 @@ func (s *Store) IngestBatch(events []Event) (int, error) {
 			continue
 		}
 		inBatch[key] = struct{}{}
+		m := maskEvent(e)
+		e.ID = m.ID
 		fresh, keys = append(fresh, e), append(keys, key)
-		lines = append(lines, ledgerEntry{At: at, Process: &e})
+		stored = append(stored, m)
+		lines = append(lines, ledgerEntry{At: at, Process: &m})
 	}
 	if len(fresh) == 0 {
 		return 0, nil
@@ -310,7 +316,7 @@ func (s *Store) IngestBatch(events []Event) (int, error) {
 	for _, key := range keys {
 		s.markSeen(key)
 	}
-	s.recentEvents = append(s.recentEvents, fresh...)
+	s.recentEvents = append(s.recentEvents, stored...)
 	s.trimRecent()
 	s.eventRetention.apply(s.eventPath, time.Now())
 	return len(findings), nil
@@ -334,7 +340,8 @@ func (s *Store) appendFindingsLocked(in []Finding) error {
 		if ruleShadowed(x) || exceptionSuppress(x) {
 			continue
 		}
-		keep, values = append(keep, x), append(values, x)
+		m := maskFinding(x)
+		keep, values = append(keep, m), append(values, m)
 	}
 	if len(keep) == 0 {
 		return nil

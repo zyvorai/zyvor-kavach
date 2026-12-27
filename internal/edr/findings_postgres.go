@@ -141,7 +141,16 @@ func (p *postgresFindings) importFile(path string) error {
 			if failed != nil || json.Unmarshal(l, &x) != nil {
 				return
 			}
-			_, failed = tx.ExecContext(ctx, `INSERT INTO kavach_findings (id, time, doc) VALUES ($1, $2, $3) ON CONFLICT (id) WHERE id <> '' DO NOTHING`, x.ID, x.Time.UTC(), string(l))
+			doc := string(l)
+			if m := maskFinding(x); m.Description != x.Description || m.Destination != x.Destination || m.Evidence.Command != x.Evidence.Command {
+				b, err := json.Marshal(m)
+				if err != nil {
+					failed = err
+					return
+				}
+				doc = string(b)
+			}
+			_, failed = tx.ExecContext(ctx, `INSERT INTO kavach_findings (id, time, doc) VALUES ($1, $2, $3) ON CONFLICT (id) WHERE id <> '' DO NOTHING`, x.ID, x.Time.UTC(), doc)
 			n++
 		})
 	}

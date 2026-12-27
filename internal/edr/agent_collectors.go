@@ -66,7 +66,7 @@ func CollectPersistence(host string) []map[string]any {
 				if strings.Contains(low, "curl") || strings.Contains(low, "wget") || strings.Contains(low, "/dev/tcp") {
 					risk = "critical"
 				}
-				add("cron", truncate(line, 120), risk)
+				add("cron", truncate(MaskSecrets(line), 120), risk)
 			}
 		}
 	}
@@ -106,9 +106,9 @@ func CollectFirewall(host string) []map[string]any {
 				action = "allow"
 			}
 			out = append(out, map[string]any{
-				"id": "fw-" + host + "-" + formatInt(n), "host": host, "name": truncate(line, 80),
+				"id": "fw-" + host + "-" + formatInt(n), "host": host, "name": truncate(MaskSecrets(line), 80),
 				"direction": "mixed", "proto": "any", "action": action, "enabled": true, "source": "agent",
-				"raw": truncate(line, 200),
+				"raw": truncate(MaskSecrets(line), 200),
 			})
 			n++
 			if n >= 100 {

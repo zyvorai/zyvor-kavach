@@ -6,6 +6,7 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+- **Security: tokens and passwords in command lines are masked** ([secret-masking.md](secret-masking.md)). Findings, event ledgers, telemetry, the agent outbox, exports and SIEM forwarding kept them in full, for example the service account token in `kubectl --token=…`. The agent masks before it stores or sends, the server masks what older agents send, and older records are masked when read. **Files and database rows written before this are not rewritten**, so rotate credentials that were captured. Masking is by pattern and will miss some secrets.
 - **Fix:** with the `exec` sensor on, a host with a slow disk could not keep up: the queue grew, heartbeats stopped and telemetry froze. The agent now writes and sends process events in batches (new `POST /v1/events/batch`, one disk sync per batch on both sides), and heartbeats, queue writing and sending no longer wait for one another. A full queue no longer stops the agent; what it has to discard is reported as `sensor_loss`. Send failures are logged once per change. Upgrade the server before the agents, and see [operations.md](operations.md#what-happens-when-the-server-is-down-measured) before rolling an agent back.
 - **Detection measured against Linux Atomic Red Team** ([detection-evaluation.md](detection-evaluation.md)): a right
   alert for 24-27% of 78 tests before, 51% with the kernel sensors and 33% without after; 34 are still missed with

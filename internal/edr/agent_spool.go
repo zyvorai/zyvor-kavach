@@ -61,7 +61,7 @@ func (s *Scanner) SetSpool(dir string) error {
 				out = append(out, e)
 			}
 		}
-		return capPending(out)
+		return maskTelemetrySlice(capPending(out))
 	}
 	s.pendingExits = append(fresh(d.Exits), s.pendingExits...)
 	s.pendingModules = append(fresh(d.Modules), s.pendingModules...)
