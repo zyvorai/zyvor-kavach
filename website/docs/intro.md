@@ -7,7 +7,7 @@ title: Intro
 
 **Security without compromise.**
 
-Observation-first endpoint, cloud, and AI security — the sister console to Netra. Detect and report. Never contain, kill, or isolate.
+Observation-first endpoint, cloud, and AI security — the sister console to Netra. Detect and report. Never contain, kill, or isolate. It blocks nothing unless you opt a host in to refusing risky AI agent tool calls through the agent's own hook (off by default, and bypassable).
 
 Start with the [product story](/), then the [tutorial](./tutorial.md) for a first-hour path from install to hunt.
 

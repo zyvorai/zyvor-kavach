@@ -22,7 +22,7 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
 | process_exit | guid, executable, command, observed_ms (how long the process was seen running), and from the kernel sensor only: exit_code (0-255; absent when not known, and 0 is a real code), signal (the signal that ended it, 1-64; then there is no exit_code), source (`proc` or `ebpf`) |
 | ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
-| agent_tool | what an AI agent **reported** about a tool call, forgeable by that agent: key (tool), operation (pre\|post\|failure\|denied\|decision), outcome, command (masked), path, target, cwd, session_id, tool_use_id, exit_code, guid, executable, source. See [agent-tool-events.md](agent-tool-events.md) |
+| agent_tool | what an AI agent **reported** about a tool call, forgeable by that agent: key (tool), operation (pre\|post\|failure\|denied\|decision), outcome, command (masked), path, target, cwd, session_id, tool_use_id, exit_code, guid, executable, source, policy_rule. See [agent-tool-events.md](agent-tool-events.md) |
 | kernel_exec | ppid, executable, command (15-character name), cgroup_id (the argument vector goes in the `process` event made from the same exec) |
 | kernel_file | path (sensitive paths only), operation (read\|write), command, cgroup_id |
 | kernel_priv | operation (setuid\|memfd_create\|ptrace\|init_module\|bpf), target, command, ppid, cgroup_id |

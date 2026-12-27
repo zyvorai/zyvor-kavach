@@ -82,6 +82,8 @@ type TelemetryEvent struct {
 	SessionID string `json:"session_id,omitempty"`
 	ToolUseID string `json:"tool_use_id,omitempty"`
 	Cwd       string `json:"cwd,omitempty"`
+	// PolicyRule is the blocking rule the call broke; Outcome is then blocked or would_block.
+	PolicyRule string `json:"policy_rule,omitempty"`
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -133,7 +135,7 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	if e.PID < 0 {
 		return fmt.Errorf("invalid pid")
 	}
-	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP, e.SessionID, e.ToolUseID, e.Cwd} {
+	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP, e.SessionID, e.ToolUseID, e.Cwd, e.PolicyRule} {
 		if badStr(s, 4096) {
 			return fmt.Errorf("field too long")
 		}
@@ -474,6 +476,7 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		put("cwd", e.Cwd)
 		put("session_id", e.SessionID)
 		put("tool_use_id", e.ToolUseID)
+		put("policy_rule", e.PolicyRule)
 		put("guid", e.GUID)
 		put("executable", e.Executable)
 		put("source", e.Source)

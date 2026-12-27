@@ -1,6 +1,6 @@
 # Kavach documentation index
 
-Every document in `docs/`, grouped by area. Kavach is observation-only: it records, scores and explains; it never contains, blocks or remediates. See [README.md](README.md) for the short reading order and [openapi.yaml](openapi.yaml) for the HTTP contract (every registered route is listed there; a Go test enforces it).
+Every document in `docs/`, grouped by area. Kavach is observation-only: it records, scores and explains; it never contains or remediates, and blocks nothing unless a host is opted in to [refusing risky AI agent tool calls](agent-tool-blocking.md) (off by default). See [README.md](README.md) for the short reading order and [openapi.yaml](openapi.yaml) for the HTTP contract (every registered route is listed there; a Go test enforces it).
 
 ## Feature inventory
 
@@ -124,6 +124,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [verification-log.md](verification-log.md): 2026-11-16 verification pass for reporting regimes, framework controls and configuration defaults.
 - [auth.md](auth.md): the shared token, console users with analyst and viewer roles, personal tokens, and how a session is checked.
 - [security-review.md](security-review.md): pre-release security review of Kavach itself: method, findings with severity and status, accepted risks, and what was not reviewed.
+- [agent-tool-blocking.md](agent-tool-blocking.md): opt-in refusal of risky AI agent tool calls, off by default, and how it can be bypassed.
 - [agent-tool-events.md](agent-tool-events.md): tool calls reported by AI coding agents, their limits and how far to trust them.
 - [secret-masking.md](secret-masking.md): how tokens and passwords in command lines are masked, what is missed and what stays on disk.
 - [observability.md](observability.md): metrics, probes, ATT&CK coverage, compliance score and live stream.
