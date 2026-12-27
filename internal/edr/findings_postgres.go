@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"sync"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver
@@ -40,9 +39,7 @@ const (
 )
 
 type postgresFindings struct {
-	db    *sql.DB
-	mu    sync.Mutex
-	cache map[int64]Finding // rows already read, so a refresh only fetches new ones
+	db *sql.DB
 }
 
 // openPostgresFindings connects (waiting up to wait for the database to answer) and migrates the schema.
@@ -70,7 +67,7 @@ func openPostgresFindings(dsn string, wait time.Duration) (*postgresFindings, er
 		_ = db.Close()
 		return nil, fmt.Errorf("postgres: %w", err)
 	}
-	return &postgresFindings{db: db, cache: map[int64]Finding{}}, nil
+	return &postgresFindings{db: db}, nil
 }
 
 func migratePostgres(db *sql.DB, migrations []string) error {
@@ -189,69 +186,10 @@ func (p *postgresFindings) Add(x Finding) (bool, error) {
 	return n > 0, err
 }
 
-// Latest lists the newest sequence numbers and fetches only the rows it has not seen. Listing them all, not just
-// those above the last one, also picks up rows committed out of order and drops rows another replica purged.
-func (p *postgresFindings) Latest(n int) ([]Finding, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), pgTimeout)
-	defer cancel()
-	var seqs, missing []int64
-	rows, err := p.db.QueryContext(ctx, `SELECT seq FROM kavach_findings ORDER BY seq DESC LIMIT $1`, n)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var seq int64
-		if err := rows.Scan(&seq); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		seqs = append(seqs, seq)
-		if _, ok := p.cache[seq]; !ok {
-			missing = append(missing, seq)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if len(missing) > 0 {
-		rows, err := p.db.QueryContext(ctx, `SELECT seq, doc FROM kavach_findings WHERE seq = ANY($1)`, missing)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var seq int64
-			var doc string
-			if err := rows.Scan(&seq, &doc); err != nil {
-				return nil, err
-			}
-			var x Finding
-			if json.Unmarshal([]byte(doc), &x) == nil {
-				p.cache[seq] = x
-			}
-		}
-		if err := rows.Err(); err != nil {
-			return nil, err
-		}
-	}
-	next := make(map[int64]Finding, len(seqs))
-	out := make([]Finding, 0, len(seqs))
-	for i := len(seqs) - 1; i >= 0; i-- {
-		if x, ok := p.cache[seqs[i]]; ok {
-			next[seqs[i]] = x
-			out = append(out, x)
-		}
-	}
-	p.cache = next
-	return out, nil
-}
-
-func (p *postgresFindings) scan(fn func(seq int64, doc []byte)) error {
+func (p *postgresFindings) Since(after int64, fn func(seq int64, doc []byte)) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	rows, err := p.db.QueryContext(ctx, `SELECT seq, doc FROM kavach_findings ORDER BY seq`)
+	rows, err := p.db.QueryContext(ctx, `SELECT seq, doc FROM kavach_findings WHERE seq > $1 ORDER BY seq`, after)
 	if err != nil {
 		return err
 	}
@@ -268,12 +206,12 @@ func (p *postgresFindings) scan(fn func(seq int64, doc []byte)) error {
 }
 
 func (p *postgresFindings) Each(fn func([]byte)) error {
-	return p.scan(func(_ int64, doc []byte) { fn(doc) })
+	return p.Since(0, func(_ int64, doc []byte) { fn(doc) })
 }
 
 func (p *postgresFindings) Delete(drop func([]byte) bool, dryRun bool) (int, error) {
 	var seqs []int64
-	if err := p.scan(func(seq int64, doc []byte) {
+	if err := p.Since(0, func(seq int64, doc []byte) {
 		if drop(doc) {
 			seqs = append(seqs, seq)
 		}
@@ -291,6 +229,14 @@ func (p *postgresFindings) Delete(drop func([]byte) bool, dryRun bool) (int, err
 		}
 	}
 	return len(seqs), nil
+}
+
+func (p *postgresFindings) CountThrough(seq int64) (int64, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), pgTimeout)
+	defer cancel()
+	var n int64
+	err := p.db.QueryRowContext(ctx, `SELECT count(*) FROM kavach_findings WHERE seq <= $1`, seq).Scan(&n)
+	return n, err
 }
 
 func (p *postgresFindings) Ping() error {

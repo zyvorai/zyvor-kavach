@@ -1944,7 +1944,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <header class="page-hero">
         <p class="apple-eyebrow">Detect</p>
         <h1>Findings</h1>
-        <p class="lede">Rules matched against observed process activity.</p>
+        <p class="lede">Rules matched against observed process activity. Repeats are shown as one row with a count; select it to list each occurrence.</p>
       </header>
       <div class="toolbar-pill">
         <input class="input-field" id="detect-filter" type="search" placeholder="Filter findings" aria-label="Filter findings" autocomplete="off">
@@ -1958,12 +1958,15 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
               <th>Rule</th>
               <th>Host / PID</th>
               <th>Description</th>
-              <th>Time (UTC)</th>
+              <th>Count</th>
+              <th>First seen (UTC)</th>
+              <th>Last seen (UTC)</th>
             </tr>
           </thead>
           <tbody id="findings-rows"></tbody>
         </table>
       </div>
+      <div class="field px-actions"><button type="button" id="fg-prev" class="secondary" disabled>Previous</button><button type="button" id="fg-next" class="secondary" disabled>Next</button><span class="hint" id="fg-page" role="status"></span></div>
     </section>
 
     <section id="page-timeline" class="page" hidden>
@@ -4956,6 +4959,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     const f = $('detect-filter');
     if (f) f.value = sev || '';
     showPage('detect');
+    fg.offset = 0;
     renderFindings(cache.findings);
   }
 
@@ -5525,13 +5529,13 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   }
 
   function findingsCols() {
-    return scoresAvailable ? 6 : 5;
+    return scoresAvailable ? 8 : 7;
   }
 
   function syncFindingsHead() {
     const head = $('findings-head');
     head.replaceChildren();
-    const labels = ['Severity', 'Rule', 'Host / PID', 'Description', 'Time (UTC)'];
+    const labels = ['Severity', 'Rule', 'Host', 'Description', 'Count', 'First seen (UTC)', 'Last seen (UTC)'];
     if (scoresAvailable) labels.splice(1, 0, 'Risk');
     for (const label of labels) head.appendChild(el('th', label));
   }
@@ -5722,49 +5726,117 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     scheduleViz();
     syncFindingsHead();
     syncIncidentFindingSelect();
-    const q = ($('detect-filter').value || '').trim().toLowerCase();
+    loadFindingGroups();
+  }
+
+  // ── Findings table: repeats grouped by the server, which covers every stored finding, not only the loaded ones ──
+  const FG_PAGE = 100, FG_OCC = 20;
+  const fg = { offset: 0, token: 0, open: {}, page: null };
+
+  async function loadFindingGroups() {
+    const my = ++fg.token;
+    const q = ($('detect-filter').value || '').trim();
+    let r;
+    try {
+      r = await request('/v1/finding-groups?limit=' + FG_PAGE + '&offset=' + fg.offset + '&q=' + encodeURIComponent(q));
+    } catch (e) {
+      if (my === fg.token) listEmpty($('findings-rows'), findingsCols(), 'Findings could not be loaded', e.message, '', null);
+      return;
+    }
+    if (my !== fg.token) return;
+    if (fg.offset && fg.offset >= (r.total || 0)) { fg.offset = 0; loadFindingGroups(); return; }
+    fg.page = r;
+    drawFindingGroups(q);
+  }
+
+  function drawFindingGroups(q) {
     const tbody = $('findings-rows');
-    const filtered = cache.findings.filter((f) => matchFilter([f.severity, f.rule, f.host, f.pid, f.description, (f.tags || []).join(' ')].join(' '), q));
-    if (!filtered.length) {
+    const r = fg.page || {}, groups = r.groups || [], total = r.total || 0;
+    $('fg-prev').disabled = !fg.offset;
+    $('fg-next').disabled = fg.offset + groups.length >= total;
+    $('fg-page').textContent = total ? (fg.offset + 1) + '–' + (fg.offset + groups.length) + ' of ' + total + ' rows, ' + (r.occurrences || 0) + ' findings' +
+      (r.groups_dropped ? '. The least recent low-severity groups are not listed; export findings to see everything.' : '') : '';
+    if (!groups.length) {
       listEmpty(
         tbody, findingsCols(),
-        cache.findings.length ? 'No matches' : 'No findings yet',
-        cache.findings.length ? 'Try a different filter.' : 'When agents report process activity that matches a rule, findings appear here.',
-        cache.findings.length ? '' : 'View fleet',
-        cache.findings.length ? null : () => showPage('fleet')
+        q ? 'No matches' : 'No findings yet',
+        q ? 'Try a different filter.' : 'When agents report process activity that matches a rule, findings appear here.',
+        q ? '' : 'View fleet',
+        q ? null : () => showPage('fleet')
       );
       return;
     }
     tbody.replaceChildren();
-    tbody.dataset.total = String(filtered.length);
-    for (const f of filtered.slice().reverse().slice(0, 200)) {
-      const ruleCell = document.createElement('div');
-      ruleCell.className = 'cell-stack';
-      ruleCell.appendChild(el('span', f.rule || '—'));
-      if (hasXdr(f)) ruleCell.appendChild(el('span', 'xdr', 'tag xdr'));
+    for (const g of groups) fgRow(tbody, g);
+  }
 
-      const cells = [
-        severityTag(f.severity),
-        ruleCell,
-        (f.host || '—') + ' / ' + (f.pid ?? '—'),
-        f.description || '',
-        fmtTime(f.time),
-      ];
-      if (scoresAvailable) {
-        const raw = scoresById[f.id];
-        const score = scorePayload(raw);
-        const risk = document.createElement('div');
-        risk.className = 'cell-stack';
-        if (score && score.score != null) {
-          risk.appendChild(el('span', String(score.score), 'mono'));
-          if (score.level) risk.appendChild(el('span', String(score.level).toLowerCase(), 'tag ' + String(score.level).toLowerCase()));
-        } else {
-          risk.appendChild(el('span', '—', 'mono'));
-        }
-        cells.splice(1, 0, risk);
+  function fgRow(tbody, g) {
+    const latest = (g.samples || [])[0] || {};
+    const ruleCell = document.createElement('div');
+    ruleCell.className = 'cell-stack';
+    ruleCell.appendChild(el('span', g.rule || '—'));
+    if (hasXdr(latest)) ruleCell.appendChild(el('span', 'xdr', 'tag xdr'));
+    const cells = [severityTag(g.severity), ruleCell, g.host || '—', g.description || '', String(g.count), fmtTime(g.first_seen), fmtTime(g.last_seen)];
+    if (scoresAvailable) {
+      const score = scorePayload(scoresById[latest.id]);
+      const risk = document.createElement('div');
+      risk.className = 'cell-stack';
+      if (score && score.score != null) {
+        risk.appendChild(el('span', String(score.score), 'mono'));
+        if (score.level) risk.appendChild(el('span', String(score.level).toLowerCase(), 'tag ' + String(score.level).toLowerCase()));
+      } else {
+        risk.appendChild(el('span', '—', 'mono'));
       }
-      tableRow(tbody, cells, { onClick: () => openDrawer(f) });
+      cells.splice(1, 0, risk);
     }
+    if (g.count < 2) { tableRow(tbody, cells, { onClick: () => openDrawer(latest) }); return; }
+    // The detail row exists only while open, so the table's column sorting works the rest of the time.
+    let row = null, detail = null;
+    const show = (open) => {
+      fg.open[g.id] = open;
+      row.setAttribute('aria-expanded', String(open));
+      if (detail) { detail.remove(); detail = null; }
+      if (!open) return;
+      detail = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = findingsCols();
+      detail.appendChild(td);
+      row.after(detail);
+      fgOccurrences(td, g);
+    };
+    tableRow(tbody, cells, { onClick: () => show(!fg.open[g.id]) });
+    row = tbody.lastElementChild;
+    show(!!fg.open[g.id]);
+  }
+
+  function fgOccurrences(td, g) {
+    const list = document.createElement('div');
+    list.style.cssText = 'display:grid;justify-items:start;gap:4px;margin-bottom:8px';
+    const note = el('p', 'Loading…', 'hint');
+    const more = el('button', 'Show older', 'secondary');
+    more.type = 'button';
+    more.hidden = true;
+    let offset = 0;
+    async function next() {
+      more.disabled = true;
+      let r;
+      try { r = await request('/v1/finding-groups/' + encodeURIComponent(g.id) + '?limit=' + FG_OCC + '&offset=' + offset); }
+      catch (e) { note.textContent = 'The occurrences could not be loaded (' + e.message + ').'; more.disabled = false; return; }
+      for (const f of r.occurrences || []) {
+        const ev = f.evidence || {};
+        const b = el('button', fmtTime(f.time) + ' · pid ' + (f.pid ?? '—') + ' · ' + (ev.command || f.destination || f.description || ''), 'apple-text-link mono');
+        b.type = 'button';
+        b.addEventListener('click', () => openDrawer(f));
+        list.appendChild(b);
+      }
+      offset += (r.occurrences || []).length;
+      note.textContent = offset + ' of ' + (r.total || 0) + ' occurrences, newest first';
+      more.hidden = offset >= (r.total || 0) || !(r.occurrences || []).length;
+      more.disabled = false;
+    }
+    more.addEventListener('click', next);
+    td.replaceChildren(list, note, more);
+    next();
   }
 
   function syncIncidentFindingSelect() {
@@ -7075,7 +7147,10 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     try { await request('/v1/logout', { method: 'POST' }); } catch (_) {}
     location.reload();
   });
-  $('detect-filter').addEventListener('input', () => renderFindings(cache.findings));
+  let fgTyping = 0;
+  $('detect-filter').addEventListener('input', () => { clearTimeout(fgTyping); fgTyping = setTimeout(() => { fg.offset = 0; loadFindingGroups(); }, 200); });
+  $('fg-prev').addEventListener('click', () => { fg.offset = Math.max(0, fg.offset - FG_PAGE); loadFindingGroups(); });
+  $('fg-next').addEventListener('click', () => { fg.offset += FG_PAGE; loadFindingGroups(); });
   $('detections-filter').addEventListener('input', () => renderDetections(cache.detections));
   $('incident-filter').addEventListener('input', () => renderIncidents(cache.incidents));
   $('fin-view-all').addEventListener('click', () => finView(false));

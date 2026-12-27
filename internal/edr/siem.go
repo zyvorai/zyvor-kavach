@@ -300,7 +300,7 @@ func (s *SIEMExporter) RegisterRoutes(mux *http.ServeMux, token string, store *S
 		if store == nil {
 			return
 		}
-		for _, f := range store.List() {
+		for _, f := range store.Recent() {
 			b, err := json.Marshal(FindingToECS(f))
 			if err != nil {
 				continue

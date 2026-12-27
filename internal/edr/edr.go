@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -293,7 +294,11 @@ type Store struct {
 	fileEvents    []FileEvent
 	mu            sync.Mutex
 	path          string
-	findings      []Finding
+	findings      []Finding // the findings kept in memory: at most max, shared fairly between groups (fairWindow)
+	recent        []Finding // the newest max, for exports, alerts and the stream
+	window        *fairWindow
+	groups        *groupIndex // every stored finding, grouped
+	tail          *sharedTail // shared backend only
 	max           int
 
 	backend FindingStore     // nil: the file at path
@@ -312,11 +317,10 @@ func NewStore(path string, max int) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	findings, err := fileFindings{path}.Latest(max)
-	if err != nil {
+	if err := s.reloadFindingsLocked(); err != nil {
 		return nil, err
 	}
-	s.findings = maskFindings(findings)
+	var err error
 	if s.eventRetention, err = retentionFromEnv("KAVACH_EVENT_LEDGER"); err != nil {
 		return nil, err
 	}
@@ -343,6 +347,17 @@ func (s *Store) List() []Finding {
 	out := make([]Finding, len(s.findings))
 	copy(out, s.findings)
 	return out
+}
+
+// Recent is the newest findings, oldest first, with nothing left out between them. Exports, alerts and the event
+// stream use it. List differs once findings repeat: it keeps older findings of other groups instead (fairWindow).
+func (s *Store) Recent() []Finding {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.shared() && time.Since(s.synced) > sharedStale {
+		s.syncLocked()
+	}
+	return slices.Clone(s.recent)
 }
 
 func (s *Store) ListFiles() []FileEvent {
@@ -438,6 +453,9 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		return true
 	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
+	registerFindingGroupRoutes(mux, store, func(w http.ResponseWriter, r *http.Request) bool {
+		return validSession(r, token) || authorized(w, r)
+	})
 	mux.HandleFunc("GET /v1/findings", func(w http.ResponseWriter, r *http.Request) {
 		if !validSession(r, token) && !authorized(w, r) {
 			return

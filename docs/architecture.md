@@ -107,7 +107,7 @@ The token comes from `KAVACH_TOKEN` (legacy alias `ZYVOR_EDR_TOKEN`): at least 8
 1. **Discover** — agent uses eBPF pin (if present) → proc connector → `/proc` poll. Agents also push host inventories (persistence, firewall, browser, SBOM) and file metadata.  
 2. **Ingest** — `POST /v1/events` (process), `/v1/network-events`, `/v1/file-events`, `/v1/events/{type}` (registry, dns, auth, module), `POST /v1/ebpf/events`, `POST /v1/cloud/audit/events` (admin), syslog listener (opt-in), SBOM upload (`PUT /v1/exposure/sboms/{host}`, admin).  
 3. **Detect** — process/file/network/telemetry/cloud-audit signals evaluated by the content rule packs (JSON, validated at load), IOC/IOA, custom rules, Sigma imports, the built-in auth-burst counter and the local behaviour models.  
-4. **Persist** — findings and recent events in append-only JSONL; the in-memory window is the newest 1000 findings. Inventory domains in `*.inventory.json`; all other state as listed in [persistence-files.md](persistence-files.md).  
+4. **Persist** — findings and recent events in append-only JSONL; the in-memory window is 1000 findings, shared between [groups of repeats](console.md#repeated-findings); the group index covers all of them. Inventory domains in `*.inventory.json`; all other state as listed in [persistence-files.md](persistence-files.md).  
 5. **Correlate** — Netra-shaped network events join by host + PID; threat graph / storyline / provenance / attack-chain APIs.  
 6. **Present** — console, `kavachctl`, MCP tools, SIEM pull endpoints (`/v1/export/*`) and the optional push sink ([siem-export.md](siem-export.md)).  
 7. **Assist** — AI Hub scores, briefs, NL hunt (optional external LLM via `KAVACH_LLM_URL` / `KAVACH_LLM_API_KEY`).
@@ -230,7 +230,7 @@ Chart: `helm/kavach`. Deploy script: `scripts/deploy-remote.sh`, gated by the te
 | Agent queue full | New events wait in memory (up to 10,000); past that they are discarded, counted and reported as `sensor_loss` |
 | No eBPF pin or no `CAP_BPF` | Agent falls back to proc connector, then `/proc` polling (`sensor_kind: proc-poll`) |
 | Corrupt state file | Most files are ignored and treated as empty; a corrupt `.incidents` ledger or credential registry aborts startup ([persistence-files.md](persistence-files.md)) |
-| Findings window | Only the newest 1000 findings are served from memory; exports and metrics reflect that window |
+| Findings window | 1000 findings are served from memory, shared between [groups of repeats](console.md#repeated-findings); metrics reflect that window, exports the newest 1000 |
 | Evaluation budget | Telemetry and cloud-audit batches are evaluated within a time budget (150 ms and 2 s); the rest are stored or counted as `not_evaluated` |
 | Push sink failures | SIEM push is fire-and-forget with no retry; use pull export with a cursor for completeness |
 | Several controller replicas | Not supported: with `KAVACH_STORE=postgres` some state is in the database, but one controller holds the writer lock and a second is refused ([ha.md](ha.md)) |

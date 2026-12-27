@@ -237,3 +237,37 @@ func TestOpenStoreSelection(t *testing.T) {
 		t.Fatal("postgres without a DSN was accepted")
 	}
 }
+
+// Groups on a replica cover what the others wrote, count each finding once and follow a purge made elsewhere.
+func TestPostgresFindingGroups(t *testing.T) {
+	dsn, db := testPostgresDSN(t)
+	a, b := replica(t, dsn), replica(t, dsn) // three findings in memory
+	if err := a.Append(loopFinding(0, "rare", "critical", "h", "cat /etc/shadow")); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 20; i++ {
+		s := []*Store{a, b}[i%2]
+		if err := s.Append(loopFinding(i, "noisy", "low", "h", "kubectl get pods")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(s *Store, noisy int) {
+		t.Helper()
+		list := refresh(s)
+		groups, total, occurrences, _, _ := s.FindingGroups(nil, "severity", 10, 0)
+		if total != 2 || occurrences != noisy+1 || groups[1].Count != noisy || len(list) != 3 {
+			t.Fatalf("groups %d occurrences %d list %s", total, occurrences, ids(list))
+		}
+		if _, n, err := s.Occurrences(groups[1], 5, 0); err != nil || n != noisy {
+			t.Fatalf("stored %d %v", n, err)
+		}
+	}
+	check(a, 20)
+	check(b, 20)
+	check(a, 20) // reading again counts nothing twice
+	check(replica(t, dsn), 20)
+	if _, err := db.Exec("DELETE FROM kavach_findings WHERE seq IN (SELECT seq FROM kavach_findings WHERE id LIKE '%noisy%' ORDER BY seq LIMIT 5)"); err != nil {
+		t.Fatal(err)
+	}
+	check(a, 15)
+}
