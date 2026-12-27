@@ -2,7 +2,8 @@
 
 AI coding agents can report each tool call they make. With this turned on, Kavach keeps those reports as
 `agent_tool` events beside what the host agent saw happen, on Linux servers and CI runners. It is **opt-in** and
-**observation only**: nothing here blocks, changes or approves a tool call.
+**observation only**: nothing on this page blocks, changes or approves a tool call. Refusing calls is a separate opt-in,
+[agent-tool-blocking.md](agent-tool-blocking.md).
 
 Supported, from each product's own documentation:
 

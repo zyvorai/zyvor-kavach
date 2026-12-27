@@ -14,7 +14,7 @@ A commercial licence is required beyond the free grants of the [Free Use Addendu
 
 - A server counts as 3 endpoints.
 - Volume: 256-499 endpoints -10%, 500-999 -15%, 1,000 or more -20%. Multi-year: 2 years -5%, 3 years -10%. Volume and multi-year together are capped at 25%.
-- Kavach observes and reports only; it never contains, kills or isolates.
+- Kavach observes and reports; it never contains, kills or isolates. Refusing risky AI agent tool calls is an opt-in, off by default.
 - After payment you receive a GST invoice (India) or a US-dollar invoice, and the Zyvor team issues your licence and helps with onboarding. Nothing renews automatically.
 
 ## How to pay

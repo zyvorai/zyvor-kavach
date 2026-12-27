@@ -56,7 +56,7 @@ const STATS: {n: string; label: string}[] = [
 ];
 
 const PRINCIPLES: {title: string; body: string}[] = [
-  {title: 'Observation only', body: 'Findings, ledgers and exports. Containment stays a request ledger; nothing is blocked, killed or isolated.'},
+  {title: 'Observation only', body: 'Findings, ledgers and exports. Containment stays a request ledger; nothing is killed or isolated, and nothing is blocked unless you opt a host in to refusing risky AI agent tool calls.'},
   {title: 'Offline by design', body: 'You send audit logs, SBOMs and messages. Kavach reads them offline. It never calls a cloud API, scans a host or fetches a link.'},
   {title: 'Their own sign-in', body: 'Give each person a login and a role. Viewers are read-only on every endpoint, and every change names who made it.'},
   {title: 'Evidence or silence', body: 'The investigation step keeps a claim only if it cites a finding or event. A model can phrase it. It cannot invent it.'},
@@ -99,7 +99,8 @@ export default function Home(): ReactNode {
           </h1>
           <p className="kv-hero__lede">
             Observation-first security for endpoints, cloud and AI agents.
-            Kavach detects and reports. It never contains.
+            Kavach detects and reports. It never contains. Refusing a risky AI agent tool call is
+            opt-in and off by default.
           </p>
           <div className="kv-cta">
             <Link className="kv-btn kv-btn--primary" to="/docs/intro">Get started</Link>

@@ -220,7 +220,7 @@ func TestToolHookDeliversAndNeverFails(t *testing.T) {
 	in := `{"hook_event_name":"PreToolUse","tool_name":"Bash","session_id":"s","tool_use_id":"u","tool_input":{"command":"id"}}`
 	args := []string{"-url", "http://" + r.Addr(), "-token-file", tokenFile, "-debug"}
 	var errOut strings.Builder
-	if code := agenthook.Run(args, strings.NewReader(in), &errOut); code != 0 || errOut.Len() != 0 {
+	if code := agenthook.Run(args, strings.NewReader(in), &errOut, &errOut); code != 0 || errOut.Len() != 0 {
 		t.Fatalf("%d %q", code, errOut.String())
 	}
 	if err := r.flush(t.Context()); err != nil {
@@ -251,7 +251,7 @@ func TestToolHookDeliversAndNeverFails(t *testing.T) {
 	} {
 		start := time.Now()
 		var quiet strings.Builder
-		if code := agenthook.Run(c.args, strings.NewReader(c.stdin), &quiet); code != 0 {
+		if code := agenthook.Run(c.args, strings.NewReader(c.stdin), &quiet, &quiet); code != 0 {
 			t.Errorf("%s: exit %d", name, code)
 		}
 		if d := time.Since(start); d > 500*time.Millisecond+time.Second {

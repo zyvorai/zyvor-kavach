@@ -122,7 +122,7 @@ var contentTelemetryRuleFields = map[string][]string{
 	"module":       {"user", "pid", "module_path", "hash", "signed", "signer", "module_kind"},
 	"process_exit": {"user", "pid", "guid", "executable", "command", "observed_ms", "exit_code", "signal", "source"},
 	"ai_agent":     {"user", "pid", "guid", "executable", "command", "key", "agent_kind"},
-	"agent_tool":   {"user", "pid", "guid", "executable", "command", "key", "outcome", "target", "cwd", "session_id", "tool_use_id", "exit_code", "source"},
+	"agent_tool":   {"user", "pid", "guid", "executable", "command", "key", "outcome", "target", "cwd", "session_id", "tool_use_id", "exit_code", "source", "policy_rule"},
 	"kernel_exec":  {"user", "pid", "ppid", "command", "executable", "cgroup_id"},
 	"kernel_file":  {"user", "pid", "command", "cgroup_id"},
 	"kernel_priv":  {"user", "pid", "ppid", "command", "target", "cgroup_id"},
