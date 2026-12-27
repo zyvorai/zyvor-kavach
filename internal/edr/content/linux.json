@@ -342,6 +342,11 @@
         {
          "all": [
           {
+           "field": "uid",
+           "op": "equals",
+           "pattern": "0"
+          },
+          {
            "field": "parent_exe",
            "op": "regex",
            "pattern": "^(/usr(/local)?/s?bin|/var/lib/rancher/k3s/data/[0-9a-f]+/bin)/runc$"
@@ -355,6 +360,11 @@
         },
         {
          "all": [
+          {
+           "field": "uid",
+           "op": "equals",
+           "pattern": "0"
+          },
           {
            "field": "parent_exe",
            "op": "regex",
@@ -379,16 +389,18 @@
    "batch": "a1-linux",
    "tests": {
     "positive": [
-      {
-       "executable": "/proc/self/fd/6",
-       "parent_exe": "/tmp/runc",
-       "command": "runc init"
-      },
-      {
-       "executable": "/proc/self/fd/3",
-       "parent_exe": "/usr/bin/bash",
-       "command": "/usr/lib/systemd/systemd-executor --deserialize 1"
-      },
+     {
+      "executable": "/proc/self/fd/6",
+      "parent_exe": "/tmp/runc",
+      "command": "runc init",
+      "uid": 0
+     },
+     {
+      "executable": "/proc/self/fd/3",
+      "parent_exe": "/usr/bin/bash",
+      "command": "/usr/lib/systemd/systemd-executor --deserialize 1",
+      "uid": 0
+     },
      {
       "executable": "/proc/self/fd/3",
       "command": "/proc/self/fd/3 -d"
@@ -396,19 +408,33 @@
      {
       "executable": "/memfd:payload (deleted)",
       "command": "memfd:payload"
+     },
+     {
+      "executable": "/proc/self/fd/6",
+      "parent_exe": "/usr/bin/runc",
+      "command": "runc init",
+      "uid": 1000
+     },
+     {
+      "executable": "/proc/self/fd/16",
+      "parent_exe": "/usr/lib/systemd/systemd",
+      "command": "/usr/lib/systemd/systemd-executor --deserialize 1",
+      "uid": 1000
      }
     ],
     "negative": [
-      {
-       "executable": "/proc/self/fd/6",
-       "parent_exe": "/var/lib/rancher/k3s/data/e6ab6378493c/bin/runc",
-       "command": "runc init"
-      },
-      {
-       "executable": "/proc/self/fd/16",
-       "parent_exe": "/usr/lib/systemd/systemd",
-       "command": "/usr/lib/systemd/systemd-executor --deserialize 1"
-      },
+     {
+      "executable": "/proc/self/fd/6",
+      "parent_exe": "/var/lib/rancher/k3s/data/e6ab6378493c/bin/runc",
+      "command": "runc init",
+      "uid": 0
+     },
+     {
+      "executable": "/proc/self/fd/16",
+      "parent_exe": "/usr/lib/systemd/systemd",
+      "command": "/usr/lib/systemd/systemd-executor --deserialize 1",
+      "uid": 0
+     },
      {
       "executable": "/bin/bash",
       "command": "ls /proc/self/fd"
