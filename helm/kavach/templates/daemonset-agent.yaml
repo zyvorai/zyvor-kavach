@@ -70,6 +70,9 @@ spec:
         - {{ .Values.agent.queuePath | quote }}
         - -interval
         - {{ .Values.agent.interval | quote }}
+        {{- if .Values.agent.selfTest }}
+        - -selftest
+        {{- end }}
         {{- if .Values.agent.reportAgentSessions }}
         - -report-agent-sessions
         {{- end }}

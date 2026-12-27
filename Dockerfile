@@ -21,6 +21,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags kavachbpf
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags='-s -w' -o /kavach-hook ./cmd/kavach-hook
 
 FROM alpine:3.24
+# bash is what the agent's opt-in self-test probe runs (-selftest); busybox sh does not count as a shell to the rule.
+RUN apk add --no-cache bash
 RUN addgroup -S kavach && adduser -S -G kavach kavach \
  && mkdir -p /app/data && chown -R kavach:kavach /app
 USER kavach

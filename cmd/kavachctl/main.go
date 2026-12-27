@@ -127,6 +127,8 @@ func run(args []string) error {
 	}
 
 	switch args[0] {
+	case "selftest":
+		return selftestCmd(args[1:], os.Stdout)
 	case "status":
 		return statusCmd(args[1:], os.Stdout)
 	case "version", "--version":

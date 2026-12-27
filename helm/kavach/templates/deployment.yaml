@@ -77,6 +77,10 @@ spec:
         - name: {{ if .Values.tls.enabled }}https{{ else }}http{{ end }}
           containerPort: {{ .Values.service.targetPort | default 8099 }}
         env:
+        {{- if (.Values.selfTest | default dict).enabled }}
+        - name: KAVACH_SELFTEST
+          value: "1"
+        {{- end }}
         - name: KAVACH_TOKEN
           valueFrom:
             secretKeyRef:

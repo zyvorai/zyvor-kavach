@@ -218,6 +218,8 @@ func allCLICommands() []cliCommand {
 		{Name: "lateral", Args: []string{"lateral"}},
 
 		// ops_content.go: detection content library.
+		{Name: "selftest", Args: []string{"selftest", "--host", "h1"}, Mutating: true, Optional: true},
+		{Name: "selftest-status", Args: []string{"selftest", "status"}, Optional: true},
 		{Name: "content-list", Args: []string{"content", "list", "--severity", "high"}},
 		{Name: "content-show", Args: []string{"content", "show", "demo"}, Optional: true},
 		{Name: "content-coverage", Args: []string{"content", "coverage"}},

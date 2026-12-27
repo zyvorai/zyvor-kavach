@@ -207,7 +207,7 @@ func agentRoute(method, path string) bool {
 		return false
 	}
 	switch path {
-	case "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events", "/v1/ai-posture":
+	case "/v1/selftest/agent/claim", "/v1/selftest/agent/report", "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events", "/v1/ai-posture":
 		return true
 	}
 	return strings.HasPrefix(path, "/v1/events/")

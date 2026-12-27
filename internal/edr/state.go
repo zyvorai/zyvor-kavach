@@ -38,7 +38,7 @@ var stateDomains = map[string][]stateFile{
 	"events": {{".events", true}, {".events.telemetry", true}},
 	"detection": {{".customcontent.json", false}, {".contentsnaps.json", false}, {".contentversions.json", false},
 		{".labrules.json", false}, {".scheduled_detections.json", false}, {".tuning.json", false},
-		{".rulelifecycle.json", false}, {".regression.json", false}, {".alerts.json", false}, {".tripwires.json", false},
+		{".rulelifecycle.json", false}, {".selftest.json", false}, {".regression.json", false}, {".alerts.json", false}, {".tripwires.json", false},
 		{".deception.json", false}, {".mlbehaviour.json", false}, {".mlext.json", false}},
 	"intel": {{".intel.json", false}, {".iocimport.json", false}, {".certfeeds.json", false},
 		{".exploitintel.json", false}, {".epss.json", false}, {".vulncache.json", false}},
