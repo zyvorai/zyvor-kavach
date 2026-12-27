@@ -11,6 +11,17 @@ The agent keeps working. It writes every event to its `-queue` directory first a
 | Agent started with no server listening | stays running; heartbeats fail with `heartbeat failed, this host will not show as online`; after 25 s the queue held 357 files |
 | Server started | the queue drained to 0 within 10 s; the findings appeared on the server |
 
+Process events are written and sent in batches: the agent gathers them for 200 ms, writes them to one file with one
+disk sync, and sends up to 500 in one request to `POST /v1/events/batch`, which the server also stores with one sync.
+The `-queue` limit (10000) counts events. Events wait in memory for up to about 200 ms before they are on disk, and are
+written on a clean stop; an agent that is killed loses what it had not yet written. When the queue is full the agent
+keeps running, holds up to 10000 more in memory and reports what it discards as `sensor_loss`.
+
+Mixed versions: a newer agent in front of an older server sends one event per request, at most 80 a second, and an
+older server syncs once per event, so it will fall behind on a busy host with the exec sensor on; upgrade the server
+first. An older agent works unchanged with a newer server. An agent **rolled back** to an older version does not read
+the batch files (`*.jsonl`) left in its queue; they stay there and are sent once a newer agent runs again.
+
 So a server restart or upgrade does not lose agent events, as long as the agent host's disk holds the queue. The queue directory is the only state an agent has; keep it on persistent storage (the path you pass as `-queue`; `/var/lib/kavach-agent/outbox` in the shipped unit).
 
 **Not tested:** a very long outage (queue size limits and what is dropped when the disk fills), and a restart of the agent while its queue holds files.

@@ -81,7 +81,7 @@ CONTAIN / KILL / ISOLATE / DROP  ✗
 | `-tls-cert`, `-tls-key` | empty | server | Serve HTTPS (both or neither) |
 | `-client-ca` | empty | server | Verify client certificates; `-client-auth require` (default) or `optional` ([agent-mtls.md](agent-mtls.md)) |
 | `-url` | `http://127.0.0.1:8099` | agent | Server URL; `http://` is refused for any non-loopback host |
-| `-queue` | `./data/outbox` | agent | Durable event queue directory (limit 10,000 queued events; when full the agent refuses to drop silently and returns an error) |
+| `-queue` | `./data/outbox` | agent | Durable event queue directory (limit 10,000 queued events; when full the agent keeps running, holds up to 10,000 more in memory and reports what it discards as `sensor_loss`) |
 | `-ca`, `-agent-cert`, `-agent-key` | empty | agent | Trusted CA and client certificate pair |
 | `-watch-files` | empty | agent | Opt-in file metadata watch root (otherwise `/etc` metadata is observed) |
 | `-report-exits`, `-report-modules`, `-report-connections`, `-report-ai-agents`, `-ebpf-exits` | off | agent | Opt-in `/proc` signals: process exits, unusual mapped libraries, connections with the five-tuple, running AI agents, MCP servers and model servers by name shape, process exits with exit codes from the kernel (see `telemetry-types.md`, `ebpf.md`) |
@@ -227,7 +227,7 @@ Chart: `helm/kavach`. Deploy script: `scripts/deploy-remote.sh`, gated by the te
 | Situation | Behaviour |
 |-----------|-----------|
 | Controller down | Agents queue events on disk (up to 10,000) and retry every 2 s; heartbeats stop, so fleet health shows them stale |
-| Agent queue full | The agent returns an error instead of silently dropping events |
+| Agent queue full | New events wait in memory (up to 10,000); past that they are discarded, counted and reported as `sensor_loss` |
 | No eBPF pin or no `CAP_BPF` | Agent falls back to proc connector, then `/proc` polling (`sensor_kind: proc-poll`) |
 | Corrupt state file | Most files are ignored and treated as empty; a corrupt `.incidents` ledger or credential registry aborts startup ([persistence-files.md](persistence-files.md)) |
 | Findings window | Only the newest 1000 findings are served from memory; exports and metrics reflect that window |

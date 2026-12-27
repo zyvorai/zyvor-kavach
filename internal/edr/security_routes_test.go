@@ -34,6 +34,7 @@ var publicRoutes = map[string]string{
 // TestIngestRoutesRejectUnauthenticated with a well-formed payload instead.
 var ingestRoutes = map[string]string{
 	"POST /v1/events":              "agent process events; host credential or admin",
+	"POST /v1/events/batch":        "agent process events, many at once; host credential or admin",
 	"POST /v1/file-events":         "agent file metadata; host credential or admin",
 	"POST /v1/events/registry":     "agent telemetry; host credential or admin",
 	"POST /v1/events/dns":          "agent telemetry; host credential or admin",
@@ -121,6 +122,7 @@ func TestIngestRoutesRejectUnauthenticated(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	bodies := map[string]string{
 		"POST /v1/events":              `{"host":"h1","pid":5,"time":"` + now + `","command":"ls"}`,
+		"POST /v1/events/batch":        `[{"host":"h1","pid":5,"time":"` + now + `","command":"ls"}]`,
 		"POST /v1/file-events":         `{"host":"h1","time":"` + now + `","path":"/tmp/a","operation":"write"}`,
 		"POST /v1/events/registry":     `{"host":"h1","time":"` + now + `","key":"HKLM\\x","operation":"set"}`,
 		"POST /v1/events/dns":          `{"host":"h1","time":"` + now + `","query":"a.example"}`,

@@ -1,21 +1,20 @@
-// Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-
 package edr
 
 import (
-	"context"
 	"testing"
+	"time"
 )
 
-func TestEnqueueAllStopsOnCancel(t *testing.T) {
+// Writing what is left at shutdown is bounded in time.
+func TestPersistStopsAtDeadline(t *testing.T) {
 	q := Queue{Dir: t.TempDir(), Limit: 10}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := enqueueAll(ctx, q, []Event{{Host: "h", PID: 1}, {Host: "h", PID: 2}}); err != nil {
+	in := &intake{limit: 10, scanner: NewScanner(t.TempDir(), "h")}
+	in.add(Event{Host: "h", PID: 1}, Event{Host: "h", PID: 2})
+	if err := in.persist(q, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := q.Pending(); err != nil || n != 0 {
-		t.Fatalf("queued %d after cancel (err %v)", n, err)
+	if n, err := q.Pending(); err != nil || n != 0 || in.len() != 2 {
+		t.Fatalf("wrote %d events past the deadline: %v", n, err)
 	}
 }

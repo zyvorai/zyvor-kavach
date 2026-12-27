@@ -494,6 +494,43 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]int{"findings": len(findings)})
 	})
+	// Up to eventBatchMax events in one request and one disk sync. An agent talking to a server without this route
+	// sends them one at a time to POST /v1/events.
+	mux.HandleFunc("POST /v1/events/batch", func(w http.ResponseWriter, r *http.Request) {
+		if registry == nil && !authorized(w, r) {
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, eventBatchBodyMax)
+		defer r.Body.Close()
+		var in []Event
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in) == 0 || len(in) > eventBatchMax {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		admin := registry == nil || isAdminRequest(r, token)
+		valid, rejected := make([]Event, 0, len(in)), []int{}
+		for i, e := range in {
+			if !admin && !registry.Verify(e.Host, got) {
+				http.Error(w, "unauthorized for host", 401)
+				return
+			}
+			// One bad event must not hold back the rest; the agent is told which and sets them aside.
+			if e.PID <= 0 || e.Host == "" || e.Time.IsZero() || len(e.ID) > 128 {
+				rejected = append(rejected, i)
+				continue
+			}
+			valid = append(valid, e)
+		}
+		findings, err := store.IngestBatch(valid)
+		if err != nil {
+			log.Printf("ingest: batch of %d events not stored: %v", len(valid), err)
+			http.Error(w, "storage error", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(eventBatchReply{Accepted: len(valid), Findings: findings, Rejected: rejected})
+	})
 	mux.HandleFunc("POST /v1/network-events", func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(w, r) {
 			return

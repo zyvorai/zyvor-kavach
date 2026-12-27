@@ -2,6 +2,7 @@
 package edr
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -428,5 +429,41 @@ func TestStateReportsAndSettingsThroughAPI(t *testing.T) {
 		if got := call("GET", path, ""); !strings.Contains(got, want) {
 			t.Errorf("%s does not have %q: %.300s", path, want, got)
 		}
+	}
+}
+
+// A batch of process events reaches the database ledger in order, after what the file already held.
+func TestIngestBatchPostgresLedger(t *testing.T) {
+	dsn, _ := testPostgresDSN(t)
+	dir := t.TempDir()
+	base := filepath.Join(dir, "findings.jsonl")
+	_ = os.WriteFile(base+".events", []byte("{}\n"), 0o600)
+	openState(t, dsn, dir)
+	s, err := NewStore(base, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.IngestBatch(batchEvents(1, 500)); err != nil {
+		t.Fatal(err)
+	}
+	var pids []int
+	size := int64(0)
+	if err := stateEachLine(s.eventPath, func(l []byte) {
+		var v ledgerEntry
+		if err := json.Unmarshal(l, &v); err != nil {
+			t.Fatal(err)
+		}
+		size += int64(len(l) + 1)
+		if v.Process != nil {
+			pids = append(pids, v.Process.PID)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pids) != 500 || pids[0] != 1 || pids[499] != 500 {
+		t.Fatalf("%d events in the ledger", len(pids))
+	}
+	if n, ok := stateSize(s.eventPath); !ok || n != size {
+		t.Fatalf("size %d, ledger holds %d", n, size)
 	}
 }

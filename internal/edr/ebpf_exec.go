@@ -79,6 +79,14 @@ func truncate512(cmd string) string {
 	return cmd
 }
 
+// AddProcessLost counts process events the agent had to discard because it could neither write nor hold them. They
+// are reported as sensor_loss with key "process".
+func (s *Scanner) AddProcessLost(n uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.kernel.addLost("process", "agent_queue", n)
+}
+
 // DrainKernelExecs returns the process events made from exec records since the last call.
 func (s *Scanner) DrainKernelExecs() []Event {
 	s.mu.Lock()
