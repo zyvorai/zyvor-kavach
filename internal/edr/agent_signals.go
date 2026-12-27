@@ -26,6 +26,7 @@ import (
 type SignalOptions struct {
 	Exits, Modules, Connections bool
 	AIAgents                    bool
+	AgentSessions               bool
 }
 
 // liveProc is what is remembered about a process that has been seen, so its end can be reported with something to

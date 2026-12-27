@@ -38,6 +38,7 @@ var aiPatterns = []aiPattern{
 	{"aider", AIKindCoding, regexp.MustCompile(`(?i)(^|/)aider(\s|$)`)},
 	{"goose", AIKindCoding, regexp.MustCompile(`(?i)(^|/)goose(\s|$)`)},
 	{"opencode", AIKindCoding, regexp.MustCompile(`(?i)(^|/)opencode(\s|$)`)},
+	{"copilot-cli", AIKindCoding, regexp.MustCompile(`(?i)@github/copilot`)},
 	{"cursor-agent", AIKindCoding, regexp.MustCompile(`(?i)(^|/)cursor-agent(\s|$)`)},
 	{"mcp", AIKindMCP, regexp.MustCompile(`(?i)modelcontextprotocol|fastmcp|mcp[-_](server|proxy|remote)|[-_]mcp(\s|$)|(^|/)mcp(\s|$)`)},
 	{"ollama", AIKindModel, regexp.MustCompile(`(?i)(^|/)ollama(\s|$)`)},

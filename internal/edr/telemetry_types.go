@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +32,7 @@ const (
 )
 
 // TelemetryTypes lists the supported event types.
-var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent", "agent_tool", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net", "sensor_loss"}
+var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent", "agent_tool", "agent_activity", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net", "sensor_loss"}
 
 // TelemetryEvent is the union wire shape; per-type validation decides which fields apply.
 type TelemetryEvent struct {
@@ -84,6 +85,11 @@ type TelemetryEvent struct {
 	Cwd       string `json:"cwd,omitempty"`
 	// PolicyRule is the blocking rule the call broke; Outcome is then blocked or would_block.
 	PolicyRule string `json:"policy_rule,omitempty"`
+	// agent_activity: Session is the GUID of the coding agent process the event descends from, Key the product,
+	// Target the project directory, Path the working directory (exec) or the file (file), CI the runner system.
+	Session string `json:"session,omitempty"`
+	CI      string `json:"ci,omitempty"`
+	Via     string `json:"via,omitempty"` // the MCP server, started inside the session, that the event descends from
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -104,7 +110,8 @@ var telemetryEnums = map[string]map[string][]string{
 	// ai_agent: what the process is (see agent_ai.go); key names the product or protocol.
 	"ai_agent": {"kind": {"mcp_server", "coding_agent", "model_server"}},
 	// agent_tool: the phase of the call.
-	"agent_tool": {"operation": {"pre", "post", "failure", "denied", "decision"}},
+	"agent_tool":     {"operation": {"pre", "post", "failure", "denied", "decision"}},
+	"agent_activity": {"kind": {"session", "exec", "file", "connect"}},
 }
 
 func inList(v string, l []string) bool {
@@ -135,7 +142,7 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	if e.PID < 0 {
 		return fmt.Errorf("invalid pid")
 	}
-	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP, e.SessionID, e.ToolUseID, e.Cwd, e.PolicyRule} {
+	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP, e.SessionID, e.ToolUseID, e.Cwd, e.PolicyRule, e.Session, e.CI, e.Via} {
 		if badStr(s, 4096) {
 			return fmt.Errorf("field too long")
 		}
@@ -238,6 +245,10 @@ func (e *TelemetryEvent) Validate(typ string) error {
 		}
 		if e.Key == "" {
 			return fmt.Errorf("key required")
+		}
+	case "agent_activity":
+		if e.PID <= 0 || e.Session == "" || len(e.Session) > 64 || e.Key == "" {
+			return fmt.Errorf("pid, session and key required")
 		}
 	}
 	e.Time = e.Time.UTC()
@@ -483,6 +494,14 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		if e.ExitCode != nil {
 			m["exit_code"] = strconv.Itoa(*e.ExitCode)
 		}
+	case "agent_activity":
+		for k, v := range map[string]string{"guid": e.GUID, "session": e.Session, "key": e.Key, "kind": e.Kind, "executable": e.Executable,
+			"command": e.Command, "path": e.Path, "operation": e.Operation, "target": e.Target, "dest_ip": e.DestIP, "ci": e.CI, "via": e.Via} {
+			put(k, v)
+		}
+		if e.Kind == "connect" {
+			m["dest_port"] = strconv.Itoa(e.DestPort)
+		}
 	}
 	return m
 }
@@ -627,6 +646,7 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 			_ = json.NewEncoder(w).Encode(map[string]any{"type": typ, "events": out})
 		})
 	}
+	registerAgentSessionRoutes(mux, token, ts, store)
 	mux.HandleFunc("GET /v1/events/summary", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r, token) {
 			return
@@ -646,15 +666,22 @@ func (s *Store) IngestTelemetry(typ string, evs []TelemetryEvent, budget time.Du
 	}
 	findings, skipped := contentTelemetryBatch(typ, evs, budget)
 	findings = append(findings, authBurstFindings(typ, evs)...)
+	findings = append(findings, agentFindings(typ, maskTelemetrySlice(evs))...)
 	if len(findings) == 0 {
 		return 0, skipped, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i, f := range findings {
-		if err := s.appendFindingLocked(f); err != nil {
-			return i, skipped, err
+	stored := 0
+	for _, f := range findings {
+		// An agent session raises a rule once per object, however often it is seen (agentwatch_rules.go).
+		if strings.HasPrefix(f.ID, "agent:") && slices.ContainsFunc(s.findings, func(x Finding) bool { return x.ID == f.ID && x.Host == f.Host }) {
+			continue
 		}
+		if err := s.appendFindingLocked(f); err != nil {
+			return stored, skipped, err
+		}
+		stored++
 	}
-	return len(findings), skipped, nil
+	return stored, skipped, nil
 }

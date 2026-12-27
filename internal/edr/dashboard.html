@@ -1852,6 +1852,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
         <button type="button" data-page="auditor" role="menuitem">Auditor bundle</button>
         <button type="button" data-page="models" role="menuitem">Models</button>
         <button type="button" data-page="inspector" role="menuitem">Inspector</button>
+        <button type="button" data-page="agentsessions" role="menuitem">Agent sessions</button>
         <button type="button" data-page="provenance" role="menuitem">Provenance</button>
         <button type="button" data-page="ransomware-behaviour" role="menuitem">Ransomware behaviour</button>
         <button type="button" data-page="ttp" role="menuitem">TTP similarity</button>
@@ -4062,6 +4063,34 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </div>
     </section>
 
+    <section id="page-agentsessions" class="page" hidden>
+      <header class="page-hero">
+        <p class="apple-eyebrow">AI agents</p>
+        <h1>What each coding agent session did.</h1>
+        <p class="lede">Commands, sensitive file opens and connections of the processes descended from a coding agent, with the rules they matched. Observation only. Needs the host agent started with -report-agent-sessions.</p>
+      </header>
+      <div class="nx-note bh-caveat" role="note">
+        <strong>Limitations</strong>
+        <ul><li>Only retained events are shown, so a long or old session appears in part.</li><li>Without the kernel sensors, short-lived commands and file opens are missed.</li><li>An agent that is renamed, or that runs inside an editor, is not recognised.</li></ul>
+      </div>
+      <p class="work-msg" id="ags-msg" role="status"></p>
+      <div class="toolbar-pill nx-filters bh-fields">
+        <button type="button" id="ags-go">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Last seen</th><th>Host</th><th>Agent</th><th>Project</th><th>Runner</th><th>MCP servers</th><th>Commands</th><th>Files</th><th>Connections</th><th>Findings</th></tr></thead><tbody id="ags-rows"></tbody></table>
+      </div>
+      <div id="ags-detail" hidden>
+        <h2 id="ags-title">Session</h2>
+        <div class="table-wrap">
+          <table><thead><tr><th>Severity</th><th>Rule</th><th>What happened</th></tr></thead><tbody id="ags-finding-rows"></tbody></table>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Time</th><th>Kind</th><th>Process id</th><th>MCP server</th><th>Detail</th></tr></thead><tbody id="ags-event-rows"></tbody></table>
+        </div>
+      </div>
+    </section>
+
     <section id="page-provenance" class="page" hidden>
       <header class="page-hero">
         <p class="apple-eyebrow">Provenance</p>
@@ -4807,8 +4836,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const pages = ['xdr', 'overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents'];
-  const pageLabels = { xdr: 'XDR (Netra)', overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle', aiagents: 'AI agents' };
+  const pages = ['xdr', 'overview', 'detect', 'detections', 'hunt', 'timeline', 'incidents', 'hosts', 'fleet', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'ai', 'world', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'modules', 'integrations', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'agentsessions', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents'];
+  const pageLabels = { xdr: 'XDR (Netra)', overview: 'Overview', detect: 'Detect', detections: 'Detections', hunt: 'Hunt', timeline: 'Timeline', incidents: 'Incidents', hosts: 'Hosts', fleet: 'Fleet', prevent: 'Prevent', intel: 'Intel', identity: 'Identity', spotlight: 'Spotlight', overwatch: 'OverWatch', response: 'Response', ops: 'Ops', ai: 'AI Hub', world: 'World', observe: 'Observe', ebpf: 'eBPF', alerts: 'Alerts', tokens: 'API tokens', account: 'Account', risk: 'Risk', soc: 'SOC', posture: 'Posture', finance: 'Finance', sectors: 'Sectors', modules: 'Modules', integrations: 'Integrations', lab: 'Detection lab', feeds: 'Intel feeds', evidence: 'Evidence', fleethealth: 'Fleet health', prevalence: 'Prevalence', canaries: 'Canaries', governance: 'Governance', tuning: 'Tuning', itdr: 'Identity threats', vulns: 'Vulnerabilities', cases: 'Cases', huntpacks: 'Hunt packs', ransomware: 'Ransomware', content: 'Content library', adversaries: 'Adversaries', rulehealth: 'Rule health', export: 'Export', search: 'Search', inspector: 'Inspector', models: 'Models', regulatory: 'Regulatory clocks', advisories: 'CERT advisories', agentsessions: 'Agent sessions', provenance: 'Provenance', 'ransomware-behaviour': 'Ransomware behaviour', ttp: 'TTP similarity', 'coverage': 'Coverage', 'huntseq': 'Sequence hunt', 'vulnprio': 'Vulnerability priority', 'feedback': 'Feedback', 'chains': 'Attack chains', 'automation': 'Automation', 'reports': 'Reports and SLO', 'versions': 'Content versions', 'syslog': 'Syslog', 'competitive': 'Competitive', 'trend': 'Posture trend', 'digest': 'Executive digest', 'auditor': 'Auditor bundle', aiagents: 'AI agents' };
   let current = 'overview';
   // Theme choice is auto (follow the OS), light or dark; stored with try/catch.
   let themeChoice = 'auto';
@@ -5402,7 +5431,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     return res.json();
   }
 
-  const browsePages = new Set(['xdr', 'timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents']);
+  const browsePages = new Set(['xdr', 'timeline', 'prevent', 'intel', 'identity', 'spotlight', 'overwatch', 'response', 'ops', 'modules', 'integrations', 'observe', 'ebpf', 'alerts', 'tokens', 'account', 'risk', 'soc', 'posture', 'finance', 'sectors', 'lab', 'feeds', 'evidence', 'fleethealth', 'prevalence', 'canaries', 'governance', 'tuning', 'itdr', 'vulns', 'cases', 'huntpacks', 'ransomware', 'content', 'adversaries', 'rulehealth', 'export', 'search', 'inspector', 'models', 'regulatory', 'advisories', 'agentsessions', 'provenance', 'ransomware-behaviour', 'ttp', 'coverage', 'huntseq', 'vulnprio', 'feedback', 'chains', 'automation', 'reports', 'versions', 'syslog', 'competitive', 'trend', 'digest', 'auditor', 'aiagents']);
 
   function closeBrowse() {
     const browse = $('nav-browse');
@@ -5469,6 +5498,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (current === 'regulatory' && typeof loadRegulatory === 'function') loadRegulatory();
     if (current === 'models' && typeof loadModels === 'function') loadModels();
     if (current === 'inspector' && typeof loadInspector === 'function') loadInspector();
+    if (current === 'agentsessions' && typeof loadAgentSessions === 'function') loadAgentSessions();
     if (current === 'provenance' && typeof loadProvenance === 'function') loadProvenance();
     if (current === 'ransomware-behaviour' && typeof loadRansomwareBehaviour === 'function') loadRansomwareBehaviour();
     if (current === 'ttp' && typeof loadTtp === 'function') loadTtp();
@@ -8941,6 +8971,40 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('rb-detail-close').addEventListener('click', () => { $('rb-detail').hidden = true; });
   $('rb-detail').addEventListener('keydown', (e) => { if (e.key === 'Escape') $('rb-detail').hidden = true; });
   /* === end ransomware behaviour page === */
+
+  /* === agent sessions page === */
+  function agsDetail(s) {
+    pgApi('/v1/agent-sessions/' + encodeURIComponent(s.id) + '?host=' + encodeURIComponent(s.host)).then((r) => {
+      $('ags-detail').hidden = false;
+      $('ags-title').textContent = s.agent + ' on ' + s.host;
+      const fb = $('ags-finding-rows'), eb = $('ags-event-rows');
+      fb.replaceChildren(); eb.replaceChildren();
+      ((r && r.findings) || []).forEach((f) => tableRow(fb, [f.severity, f.rule, f.description]));
+      if (!fb.children.length) tableRow(fb, ['', 'No rule matched', '']);
+      ((r && r.tool_calls) || []).forEach((c) => tableRow(eb, [c.time, 'agent reported', c.pid || '', '', (c.key || '') + ' ' + (c.operation || '') + ' ' + (c.command || c.path || c.target || '')]));
+      ((r && r.events) || []).forEach((e) => {
+        let detail = e.command || '';
+        if (e.kind === 'file') detail = (e.command || '') + ' ' + (e.operation || '') + ' ' + (e.path || '');
+        if (e.kind === 'connect') detail = (e.dest_ip || '') + ' port ' + (e.dest_port || '');
+        tableRow(eb, [e.time, e.kind, e.pid, e.via || '', detail]);
+      });
+    }).catch((e) => setMsg('ags-msg', 'Could not load the session: ' + e.message, true));
+  }
+  function loadAgentSessions() {
+    const body = $('ags-rows');
+    $('ags-detail').hidden = true;
+    setMsg('ags-msg', '', false);
+    skeletonRows(body, 10, 3);
+    pgApi('/v1/agent-sessions').then((r) => {
+      const list = (r && r.sessions) || [];
+      if (!list.length) { listEmpty(body, 10, 'No agent sessions', 'Start a host agent with -report-agent-sessions, then run a coding agent on that host.'); return; }
+      body.replaceChildren();
+      list.forEach((s) => tableRow(body, [s.last_seen, s.host, s.agent, s.project || '', s.ci || '', (s.mcp_servers || []).join(', '), s.commands, s.files, s.connections,
+        s.findings ? s.findings + ' (' + s.highest_severity + ')' : '0'], { onClick: () => agsDetail(s) }));
+    }).catch((e) => { body.replaceChildren(); setMsg('ags-msg', 'Could not load agent sessions: ' + e.message, true); });
+  }
+  $('ags-go').addEventListener('click', loadAgentSessions);
+  /* === end agent sessions page === */
 
   /* === provenance page === */
   let prvStories = [];

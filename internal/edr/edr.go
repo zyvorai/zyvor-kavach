@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zyvorai/zyvor-kavach/internal/licence"
@@ -53,6 +54,7 @@ type Finding struct {
 type Process struct {
 	PID, PPID, UID        int
 	Exe, Cmd, Start, PExe string
+	PGID, SID             int // process group and session leaders
 }
 type Scanner struct {
 	Root string
@@ -77,6 +79,7 @@ type Scanner struct {
 	execPaths      map[int]string // pid -> program of recent execs, to name a parent that has ended
 	spoolDir       string         // see agent_spool.go
 	spoolSig       string
+	agentWatch     atomic.Pointer[agentTracker] // nil unless agent sessions are reported (agentwatch.go)
 }
 
 func NewScanner(root, host string) *Scanner {
@@ -100,6 +103,8 @@ func (s *Scanner) Scan(now time.Time) []Event {
 	}
 	current := map[string]struct{}{}
 	events := []Event{}
+	watch, started := s.agentWatch.Load(), time.Now()
+	var procs []Process
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, ent := range entries {
@@ -110,6 +115,9 @@ func (s *Scanner) Scan(now time.Time) []Event {
 		p, err := readProcess(s.Root, pid)
 		if err != nil {
 			continue
+		}
+		if watch != nil {
+			procs = append(procs, p)
 		}
 		key := fmt.Sprintf("%d:%s", pid, p.Start)
 		current[key] = struct{}{}
@@ -126,6 +134,9 @@ func (s *Scanner) Scan(now time.Time) []Event {
 		}
 	}
 	s.seen = current
+	if watch != nil {
+		watch.scan(procs, started, now)
+	}
 	return events
 }
 
@@ -168,6 +179,8 @@ func readProcess(root string, pid int) (Process, error) {
 	if err != nil {
 		return Process{}, err
 	}
+	pgid, _ := strconv.Atoi(fields[2])
+	sid, _ := strconv.Atoi(fields[3])
 	exe, _ := os.Readlink(filepath.Join(dir, "exe"))
 	raw, err := os.ReadFile(filepath.Join(dir, "cmdline"))
 	if err != nil {
@@ -197,7 +210,7 @@ func readProcess(root string, pid int) (Process, error) {
 	if ppid > 0 {
 		parentExe, _ = os.Readlink(filepath.Join(root, strconv.Itoa(ppid), "exe"))
 	}
-	return Process{PID: pid, PPID: ppid, UID: uid, Exe: exe, Cmd: cmd, Start: fields[19], PExe: parentExe}, nil
+	return Process{PID: pid, PPID: ppid, UID: uid, Exe: exe, Cmd: cmd, Start: fields[19], PExe: parentExe, PGID: pgid, SID: sid}, nil
 }
 func Detect(e Event) []Finding {
 	cmd := strings.ToLower(e.Command)

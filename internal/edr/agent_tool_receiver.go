@@ -255,15 +255,11 @@ func (r *ToolReceiver) agentProcess(pid int) (found Process, ok bool) {
 	return Process{}, false
 }
 
-// isCodingAgent also looks at the name the process was started as on its own: the native Claude Code install runs a
-// file named after its version with the command name "claude", which the executable and arguments together miss.
+// isCodingAgent is the test that starts an agent session (agentwatch.go), so that the guid of a reported call is that
+// of a process the session holds.
 func isCodingAgent(p Process) bool {
-	if _, kind, ok := ClassifyAIAgent(p.Exe, p.Cmd); ok && kind == AIKindCoding {
-		return true
-	}
-	name, _, _ := strings.Cut(p.Cmd, " ")
-	_, kind, ok := ClassifyAIAgent(name, "")
-	return ok && kind == AIKindCoding
+	_, ok := agentRoot(p.Exe, p.Cmd)
+	return ok
 }
 
 func (r *ToolReceiver) event(c agenthook.ToolCall, at time.Time) TelemetryEvent {

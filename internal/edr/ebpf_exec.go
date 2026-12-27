@@ -33,10 +33,13 @@ func (s *Scanner) noteKernelExec(ev KernelEvent, now time.Time) {
 	p := Process{PID: pid, PPID: int(ev.PPID), UID: int(ev.UID), Exe: ev.Path, Cmd: cmd}
 	// While the process is alive /proc adds its start time and the resolved program path.
 	if live, err := readProcess(s.Root, pid); err == nil {
-		p.Start = live.Start
+		p.Start, p.PGID, p.SID = live.Start, live.PGID, live.SID
 		if live.Exe != "" && live.Cmd == cmd {
 			p.Exe = live.Exe
 		}
+	}
+	if watch := s.agentWatch.Load(); watch != nil {
+		watch.kernelExec(p, now)
 	}
 	p.PExe, _ = os.Readlink(filepath.Join(s.Root, strconv.Itoa(p.PPID), "exe"))
 

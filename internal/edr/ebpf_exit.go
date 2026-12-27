@@ -91,6 +91,14 @@ func ExitStatus(raw uint32) (code *int, signal int, core bool) {
 // report it again; one the poller never saw (it lived and died between two polls) has only what the kernel gave:
 // the pid, the user and the 15-character command name. Called from the sensor's goroutine.
 func (s *Scanner) IngestKernelExit(ev KernelEvent, now time.Time) {
+	if watch := s.agentWatch.Load(); watch != nil {
+		switch {
+		case ev.Type == kernelEvtFork:
+			watch.kernelFork(int(ev.PID), int(ev.PPID), now)
+		case ev.Type == kernelEvtExit && ev.Last:
+			watch.kernelExit(int(ev.PID), now)
+		}
+	}
 	if ev.Type != kernelEvtExit || ev.PID == 0 || !ev.Last {
 		return // not an exit, or one thread of a process that is still running
 	}

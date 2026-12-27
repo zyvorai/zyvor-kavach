@@ -637,6 +637,28 @@ paths:
       summary: Ingest AI tool-call report(s) from a host agent; object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/agent_activity:
+    get:
+      summary: Recent agent-session events (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest agent-session event(s) (what a coding agent's processes did); object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated }
+  /v1/agent-sessions:
+    get:
+      summary: Coding agent sessions built from retained agent_activity events (query host)
+      responses:
+        "200": { description: sessions with agent, project, CI system, MCP servers, counts and findings }
+  /v1/agent-sessions/{id}:
+    get:
+      summary: One agent session with its events and findings (query host)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: session, events (newest 1000), events_total, findings }
+        "404": { description: no such session in the retained events }
   /v1/events/kernel_exec:
     get:
       summary: Recent eBPF exec sensor events (query host, limit)

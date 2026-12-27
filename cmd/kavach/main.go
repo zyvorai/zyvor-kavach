@@ -47,6 +47,7 @@ func main() {
 	postureEvery := flag.Duration("ai-posture-interval", 5*time.Minute, "how often the AI agent configuration is looked at (at least 1m)")
 	postureProjects := flag.String("ai-posture-projects", "", "agent: comma-separated project directories to include, besides those found")
 	postureRoot := flag.String("ai-posture-root", "/", "agent: where the host filesystem is mounted, when the agent runs in a container")
+	reportSessions := flag.Bool("report-agent-sessions", false, "agent: attribute commands, sensitive file opens and connections to the AI coding agent they descend from (agent_activity events; needs a server that knows the type; complete only with -ebpf-exits and -ebpf-sensors exec,file)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
 	flag.Parse()
 	token := os.Getenv("KAVACH_TOKEN")
@@ -134,7 +135,7 @@ func main() {
 		kernelRunning := false
 		if *kernelExits {
 			*reportExits = true
-			stopK, err := edr.StartKernelExits(ctx, "", func(ev edr.KernelEvent) { scanner.IngestKernelExit(ev, time.Now()) }, func(n uint64) { scanner.AddKernelLost("exit", n) })
+			stopK, err := edr.StartKernelExits(ctx, "", *reportSessions, func(ev edr.KernelEvent) { scanner.IngestKernelExit(ev, time.Now()) }, func(n uint64) { scanner.AddKernelLost("exit", n) })
 			if err != nil {
 				log.Printf("agent: kernel exit sensor not started, exits stay polled (no exit codes): %v", err)
 			} else {
@@ -156,7 +157,7 @@ func main() {
 			edr.SetAgentSensor(edr.SensorProcPoll)
 			log.Printf("agent: WARNING: eBPF was asked for but no kernel sensor could be loaded; falling back to polling, so processes that live less than %s can be missed", *period)
 		}
-		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI})
+		scanner.SetSignals(edr.SignalOptions{Exits: *reportExits, Modules: *reportModules, Connections: *reportConns, AIAgents: *reportAI, AgentSessions: *reportSessions})
 		if *reportExits || *reportModules || *reportConns || *reportAI {
 			// Undelivered signals survive a restart of the agent; they sit next to the durable event queue.
 			if err := scanner.SetSpool(filepath.Join(*queue, "signals")); err != nil {

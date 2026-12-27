@@ -130,6 +130,9 @@ func (s *Scanner) IngestKernelEvent(ev KernelEvent, now time.Time) {
 	if ev.Type == kernelEvtExec {
 		s.noteKernelExec(ev, now)
 	}
+	if watch := s.agentWatch.Load(); watch != nil && ev.Type == kernelEvtFile {
+		watch.kernelFile(ev, now)
+	}
 	typ, out, ok := kernelTelemetry(ev, s.Host, now)
 	if !ok {
 		return

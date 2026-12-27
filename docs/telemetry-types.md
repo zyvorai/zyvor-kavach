@@ -1,6 +1,7 @@
 # Telemetry types
 
-Observation-only event types: registry, dns, auth, module, process_exit, ai_agent, agent_tool, and from the eBPF sensors
+Observation-only event types: registry, dns, auth, module, process_exit, ai_agent, agent_tool,
+agent_activity ([ai-agent-sessions.md](ai-agent-sessions.md)), and from the eBPF sensors
 kernel_exec, kernel_file, kernel_priv, kernel_net and sensor_loss ([ebpf.md](ebpf.md)). Ingest with
 `POST /v1/events/{type}` (object or array, max 500, body max 1 MiB; admin token
 or per-host credential). Read with `GET /v1/events/{type}?host=&limit=` (limit
@@ -21,8 +22,9 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | auth | user, source_ip, method (ssh\|sudo\|rdp\|console\|kerberos\|ntlm\|oauth), outcome (success\|failure) |
 | module | module_path, hash, signed, signer, kind (dll\|so\|kext\|driver) |
 | process_exit | guid, executable, command, observed_ms (how long the process was seen running), and from the kernel sensor only: exit_code (0-255; absent when not known, and 0 is a real code), signal (the signal that ended it, 1-64; then there is no exit_code), source (`proc` or `ebpf`) |
-| ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
+| ai_agent | guid, executable, command, key (the product or protocol: `claude-code`, `codex`, `gemini-cli`, `aider`, `goose`, `opencode`, `copilot-cli`, `cursor-agent`, `mcp`, `ollama`, `llama.cpp`, `vllm`), kind (mcp_server\|coding_agent\|model_server) |
 | agent_tool | what an AI agent **reported** about a tool call, forgeable by that agent: key (tool), operation (pre\|post\|failure\|denied\|decision), outcome, command (masked), path, target, cwd, session_id, tool_use_id, exit_code, guid, executable, source, policy_rule. See [agent-tool-events.md](agent-tool-events.md) |
+| agent_activity | session, key (the agent), kind (session\|exec\|file\|connect), guid, executable, command, path (the file, or the working directory of an exec), operation, target (project directory), dest_ip, dest_port, ci, via (MCP server) |
 | kernel_exec | ppid, executable, command (15-character name), cgroup_id (the argument vector goes in the `process` event made from the same exec) |
 | kernel_file | path (sensitive paths only), operation (read\|write), command, cgroup_id |
 | kernel_priv | operation (setuid\|memfd_create\|ptrace\|init_module\|bpf), target, command, ppid, cgroup_id |
@@ -30,7 +32,7 @@ Match view fields (all values strings; empty fields omitted; `signed` is
 | sensor_loss | key (sensor), kind (ringbuf\|agent_queue), lost (records lost since the last report) |
 
 Required: registry key+operation; dns query; auth user+method+outcome; module
-module_path+kind; process_exit pid; ai_agent pid+key; agent_tool key+operation+source; kernel_* pid (kernel_file also path, kernel_priv also operation,
+module_path+kind; process_exit pid; ai_agent pid+key; agent_tool key+operation+source; agent_activity pid+session+key+kind; kernel_* pid (kernel_file also path, kernel_priv also operation,
 kernel_net also dest_ip); sensor_loss key+kind+lost; all need host and time. Unknown JSON fields are rejected.
 
 ## Detection

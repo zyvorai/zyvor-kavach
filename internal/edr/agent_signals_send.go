@@ -40,6 +40,9 @@ func (s *Scanner) capExits() {
 func (s *Scanner) SetSignals(o SignalOptions) {
 	s.mu.Lock()
 	s.signals = o
+	if o.AgentSessions && s.agentWatch.Load() == nil {
+		s.agentWatch.Store(newAgentTracker(s.Root, s.Host))
+	}
 	s.mu.Unlock()
 }
 
@@ -159,6 +162,25 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 			sent++
 		}
 	}
+	if watch := s.agentWatch.Load(); opts.AgentSessions && watch != nil {
+		watch.connections(now)
+		evs, lost := watch.drain(now)
+		if lost > 0 {
+			s.mu.Lock()
+			s.kernel.addLost("agent_activity", "agent_queue", lost)
+			s.mu.Unlock()
+		}
+		for len(evs) > 0 {
+			n := agentBatch(evs)
+			if e := postSignal(ctx, client, endpoint+"/v1/events/agent_activity", token, evs[:n]); e != nil {
+				watch.requeue(evs)
+				note(e)
+				break
+			}
+			sent += n
+			evs = evs[n:]
+		}
+	}
 	n, e := s.sendKernel(ctx, endpoint, token, client, now)
 	sent += n
 	if e != nil {
@@ -166,6 +188,18 @@ func (s *Scanner) CollectSignals(ctx context.Context, endpoint, token string, cl
 	}
 	s.saveSpool()
 	return sent, err
+}
+
+// agentBatch is how many events fit one request: command lines are long, and the server limits the body.
+func agentBatch(evs []TelemetryEvent) int {
+	size := 0
+	for i, e := range evs {
+		size += 512 + len(e.Command) + len(e.Path) + len(e.Target) + len(e.Executable)
+		if i == telemetryBatchMax || (i > 0 && size > telemetryBodyMax/2) {
+			return i
+		}
+	}
+	return len(evs)
 }
 
 // signalLogger says a failure once per change, so a server that cannot take the events does not fill the log.
@@ -177,7 +211,7 @@ func (l *signalLogger) report(err error) {
 		msg = err.Error()
 	}
 	if msg != "" && msg != l.last {
-		log.Printf("agent: could not send process-exit, module, connection or ai-agent events (kept and retried; a server older than this agent does not know the type): %s", msg)
+		log.Printf("agent: could not send process-exit, module, connection, ai-agent or agent-session events (kept and retried; a server older than this agent does not know the type): %s", msg)
 	}
 	if msg == "" && l.last != "" {
 		log.Printf("agent: sending process-exit, module and connection events again")
