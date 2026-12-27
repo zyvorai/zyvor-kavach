@@ -212,6 +212,28 @@ func readProcess(root string, pid int) (Process, error) {
 	}
 	return Process{PID: pid, PPID: ppid, UID: uid, Exe: exe, Cmd: cmd, Start: fields[19], PExe: parentExe, PGID: pgid, SID: sid}, nil
 }
+
+// systemctlOnlyReads reports whether a systemctl command line asks a question and changes nothing, such as
+// "systemctl is-enabled x.timer". Only options known to take no separate value may precede the verb, so that
+// "systemctl -M status enable x" (a machine named status) is not read as the verb "status". Anything not
+// recognised counts as a change.
+func systemctlOnlyReads(command string) bool {
+	args := strings.Fields(command)
+	for i := 1; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--user" || a == "--system" || a == "--global" || a == "--quiet" || a == "-q" ||
+			a == "--no-pager" || a == "--no-legend" || a == "--plain" || a == "--full" || a == "-l" ||
+			a == "--all" || a == "-a":
+		case a == "is-enabled" || a == "is-active" || a == "is-failed" || a == "status" || a == "show" ||
+			a == "cat" || a == "list-units" || a == "list-unit-files" || a == "list-timers":
+			return true
+		default:
+			return false
+		}
+	}
+	return false
+}
+
 func Detect(e Event) []Finding {
 	cmd := strings.ToLower(e.Command)
 	base := strings.ToLower(filepath.Base(e.Executable))
@@ -244,7 +266,8 @@ func Detect(e Event) []Finding {
 		if tag == "netcat" && (strings.Contains(cmd, "-e") || strings.Contains(cmd, "-c ") || strings.Contains(cmd, "/bin/sh")) {
 			add("lolbin-netcat-shell", "high", "Netcat-style binary invoked with shell-execution flags")
 		}
-		if tag == "persistence" && (strings.Contains(cmd, "enable") || strings.Contains(cmd, "crontab") || strings.Contains(cmd, "/etc/cron")) {
+		if tag == "persistence" && !(base == "systemctl" && systemctlOnlyReads(e.Command)) &&
+			(strings.Contains(cmd, "enable") || strings.Contains(cmd, "crontab") || strings.Contains(cmd, "/etc/cron")) {
 			add("persistence-attempt", "medium", "Command resembles persistence via cron/systemd")
 		}
 		if tag == "script-interpreter" && (strings.Contains(cmd, "-c ") || strings.Contains(cmd, "base64") || strings.Contains(cmd, "/dev/tcp/")) {

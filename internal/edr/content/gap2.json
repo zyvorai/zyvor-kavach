@@ -4722,6 +4722,32 @@
         "field": "command",
         "op": "regex",
         "pattern": "(-nographic|-display\\s+none)"
+       },
+       {
+        "not": {
+         "all": [
+          {
+           "field": "uid",
+           "op": "regex",
+           "pattern": "^0$"
+          },
+          {
+           "field": "executable",
+           "op": "regex",
+           "pattern": "^/usr(/local)?/bin/qemu-system-[a-z0-9_]+$"
+          },
+          {
+           "field": "parent_exe",
+           "op": "regex",
+           "pattern": "^(/usr/local/bin/fluxctl|(/usr)?/lib/systemd/systemd)$"
+          },
+          {
+           "field": "command",
+           "op": "regex",
+           "pattern": "\\s-vnc unix:/var/lib/fluxvm/instances/[0-9a-f]{8}-[0-9a-f-]{27}/vnc\\.sock(\\s|$)"
+          }
+         ]
+        }
        }
       ]
      },
@@ -4755,6 +4781,48 @@
      {
       "executable": "/usr/bin/qemu-system-x86_64",
       "command": "qemu-system-x86_64 -m 2G -display none disk.img"
+     },
+     {
+      "uid": 1000,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/tmp/fluxctl",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/home/u/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/bin/bash",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/tmp/qemu-system-x86_64",
+      "parent_exe": "/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -display none disk.img"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -display none -vnc unix:/tmp/fluxvm/vnc.sock"
      }
     ],
     "negative": [
@@ -4765,6 +4833,18 @@
      {
       "executable": "/usr/bin/qemu-system-x86_64",
       "command": "qemu-system-x86_64 -m 2G disk.img"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/local/bin/fluxctl",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
+     },
+     {
+      "uid": 0,
+      "executable": "/usr/bin/qemu-system-x86_64",
+      "parent_exe": "/usr/lib/systemd/systemd",
+      "command": "qemu-system-x86_64 -enable-kvm -display none -vnc unix:/var/lib/fluxvm/instances/0b9f3c1e-1111-4222-8333-944445555666/vnc.sock"
      }
     ]
    }

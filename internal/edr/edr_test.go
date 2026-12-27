@@ -119,3 +119,37 @@ func TestScannerFakeProc(t *testing.T) {
 		t.Fatal("duplicate process")
 	}
 }
+
+func TestDetectSystemctlReadOnly(t *testing.T) {
+	hit := func(command string) bool {
+		for _, f := range Detect(Event{Executable: "/usr/bin/systemctl", ParentExe: "/usr/local/bin/zkube", Command: command}) {
+			if f.Rule == "persistence-attempt" {
+				return true
+			}
+		}
+		return false
+	}
+	for _, c := range []string{
+		"systemctl is-enabled backup.timer",
+		"systemctl --user --quiet is-enabled backup.timer",
+		"systemctl list-unit-files --state=enabled",
+		"systemctl status enable-me.service",
+	} {
+		if hit(c) {
+			t.Errorf("read-only command raised persistence-attempt: %s", c)
+		}
+	}
+	for _, c := range []string{
+		"systemctl enable backup.timer",
+		"systemctl --user enable --now backup.timer",
+		"systemctl reenable backup.timer",
+		"systemctl -M status enable backup.timer",
+		"systemctl -H is-enabled enable backup.timer",
+		"systemctl --host status enable backup.timer",
+		"systemctl enable is-enabled.service",
+	} {
+		if !hit(c) {
+			t.Errorf("change did not raise persistence-attempt: %s", c)
+		}
+	}
+}
