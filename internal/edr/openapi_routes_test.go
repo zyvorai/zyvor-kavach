@@ -32,7 +32,9 @@ func registeredRoutes(t *testing.T) map[string]string {
 	files, _ := filepath.Glob("*.go")
 	out := map[string]string{}
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
+		// agent_tool_receiver.go is the host agent's own loopback listener, not part of the server API; its
+		// authentication is tested in agent_tool_test.go.
+		if strings.HasSuffix(f, "_test.go") || f == "agent_tool_receiver.go" {
 			continue
 		}
 		b, err := os.ReadFile(f)

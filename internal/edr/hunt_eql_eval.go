@@ -233,6 +233,13 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 		f["command"], f["dest_ip"], f["dest_port"] = e.Command, e.DestIP, int64(e.DestPort)
 	case "ai_agent":
 		f["guid"], f["executable"], f["command"], f["key"], f["kind"] = e.GUID, e.Executable, e.Command, e.Key, e.Kind
+	case "agent_tool":
+		f["guid"], f["executable"], f["key"], f["operation"], f["outcome"] = e.GUID, e.Executable, e.Key, e.Operation, e.Outcome
+		f["command"], f["path"], f["target"], f["cwd"] = e.Command, e.Path, e.Target, e.Cwd
+		f["session_id"], f["tool_use_id"], f["source"] = e.SessionID, e.ToolUseID, e.Source
+		if e.ExitCode != nil {
+			f["exit_code"] = int64(*e.ExitCode)
+		}
 	}
 	return seqEvent{Cat: typ, ID: hashID("t"+typ[:1]+":", e), Time: e.Time, F: f}
 }

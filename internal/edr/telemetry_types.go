@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/zyvorai/zyvor-kavach/internal/agenthook"
 )
 
 // Telemetry types beyond process/network/file. Observation only: events are
@@ -29,7 +31,7 @@ const (
 )
 
 // TelemetryTypes lists the supported event types.
-var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net", "sensor_loss"}
+var TelemetryTypes = []string{"registry", "dns", "auth", "module", "process_exit", "ai_agent", "agent_tool", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net", "sensor_loss"}
 
 // TelemetryEvent is the union wire shape; per-type validation decides which fields apply.
 type TelemetryEvent struct {
@@ -75,6 +77,11 @@ type TelemetryEvent struct {
 	DestPort int    `json:"dest_port,omitempty"`
 	CgroupID uint64 `json:"cgroup_id,omitempty"`
 	Lost     uint64 `json:"lost,omitempty"` // sensor_loss: records lost since the last report; Key names the sensor
+	// agent_tool: what an AI agent reported about a tool call (see agent_tool.go). Key is the tool, Operation the
+	// phase; PID and GUID are the AI agent process, when the host agent could find it.
+	SessionID string `json:"session_id,omitempty"`
+	ToolUseID string `json:"tool_use_id,omitempty"`
+	Cwd       string `json:"cwd,omitempty"`
 }
 
 var telemetryEnums = map[string]map[string][]string{
@@ -94,6 +101,8 @@ var telemetryEnums = map[string]map[string][]string{
 	"sensor_loss":  {"kind": {"ringbuf", "agent_queue"}},
 	// ai_agent: what the process is (see agent_ai.go); key names the product or protocol.
 	"ai_agent": {"kind": {"mcp_server", "coding_agent", "model_server"}},
+	// agent_tool: the phase of the call.
+	"agent_tool": {"operation": {"pre", "post", "failure", "denied", "decision"}},
 }
 
 func inList(v string, l []string) bool {
@@ -124,7 +133,7 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	if e.PID < 0 {
 		return fmt.Errorf("invalid pid")
 	}
-	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP} {
+	for _, s := range []string{e.User, e.Key, e.ValueName, e.Query, e.QType, e.Resolver, e.SourceIP, e.Method, e.Outcome, e.ModulePath, e.Hash, e.Signer, e.Kind, e.Operation, e.GUID, e.Executable, e.Command, e.Path, e.Target, e.DestIP, e.SessionID, e.ToolUseID, e.Cwd} {
 		if badStr(s, 4096) {
 			return fmt.Errorf("field too long")
 		}
@@ -210,6 +219,16 @@ func (e *TelemetryEvent) Validate(typ string) error {
 	case "sensor_loss":
 		if e.Key == "" || e.Lost == 0 || e.Lost > 1<<40 {
 			return fmt.Errorf("key and lost required")
+		}
+	case "agent_tool":
+		if e.Key == "" {
+			return fmt.Errorf("key required")
+		}
+		if e.Source != agenthook.ToolSourceClaudeHook && e.Source != agenthook.ToolSourceCodexHook && e.Source != agenthook.ToolSourceClaudeOTel {
+			return fmt.Errorf("invalid source")
+		}
+		if e.ExitCode != nil && (*e.ExitCode < 0 || *e.ExitCode > 255) {
+			return fmt.Errorf("invalid exit_code")
 		}
 	case "ai_agent":
 		if e.PID <= 0 {
@@ -445,6 +464,22 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		put("command", e.Command)
 		put("key", e.Key)
 		put("kind", e.Kind)
+	case "agent_tool":
+		put("key", e.Key)
+		put("operation", e.Operation)
+		put("outcome", e.Outcome)
+		put("command", e.Command)
+		put("path", e.Path)
+		put("target", e.Target)
+		put("cwd", e.Cwd)
+		put("session_id", e.SessionID)
+		put("tool_use_id", e.ToolUseID)
+		put("guid", e.GUID)
+		put("executable", e.Executable)
+		put("source", e.Source)
+		if e.ExitCode != nil {
+			m["exit_code"] = strconv.Itoa(*e.ExitCode)
+		}
 	}
 	return m
 }

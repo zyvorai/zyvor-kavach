@@ -590,6 +590,15 @@ paths:
       summary: Ingest AI-agent event(s) (a process classified as a coding agent, MCP server or model server); object or array up to 500
       responses:
         "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
+  /v1/events/agent_tool:
+    get:
+      summary: Recent tool calls reported by AI agents; untrusted, forgeable by the agent (query host, limit)
+      responses:
+        "200": { description: events }
+    post:
+      summary: Ingest AI tool-call report(s) from a host agent; object or array up to 500
+      responses:
+        "200": { description: accepted count plus findings and not_evaluated (content-rule detections) }
   /v1/events/kernel_exec:
     get:
       summary: Recent eBPF exec sensor events (query host, limit)

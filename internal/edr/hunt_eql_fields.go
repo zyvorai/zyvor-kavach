@@ -15,7 +15,7 @@ const (
 )
 
 // SeqCategories is the ordered list of event categories.
-var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit", "ai_agent", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net"}
+var SeqCategories = []string{"process", "network", "file", "registry", "dns", "auth", "module", "process_exit", "ai_agent", "agent_tool", "kernel_exec", "kernel_file", "kernel_priv", "kernel_net"}
 
 // SeqField describes one queryable field.
 type SeqField struct {
@@ -132,6 +132,19 @@ var seqCatalogue = []seqCatalog{
 		{Name: "key", Type: ftString, Note: "product or protocol the agent classified the process as, e.g. claude-code, mcp"},
 		{Name: "kind", Type: ftString, Note: "mcp_server|coding_agent|model_server"},
 	}, []SeqAbsent{{"config_path", "no agent config file is read or hashed"}, {"tools", "what an MCP server offers is not observed"}}},
+	{"agent_tool", "telemetry ring (type agent_tool): what an AI agent reported, not what the host saw", []SeqField{
+		seqHost, seqPIDOpt, {Name: "user", Type: ftString, Optional: true},
+		{Name: "guid", Type: ftString, Optional: true, Note: "the AI agent process, same id as its process events"},
+		{Name: "executable", Type: ftString, Optional: true},
+		{Name: "key", Type: ftString, Note: "tool name, e.g. Bash, Read, mcp__server__tool"},
+		{Name: "operation", Type: ftString, Note: "pre|post|failure|denied|decision"},
+		{Name: "outcome", Type: ftString, Optional: true, Note: "ok|error|denied|accept|reject"},
+		{Name: "command", Type: ftString, Optional: true, Note: "masked, heredoc bodies removed"},
+		{Name: "path", Type: ftString, Optional: true}, {Name: "target", Type: ftString, Optional: true, Note: "URL server or MCP server"},
+		{Name: "cwd", Type: ftString, Optional: true}, {Name: "session_id", Type: ftString, Optional: true},
+		{Name: "tool_use_id", Type: ftString, Optional: true}, {Name: "exit_code", Type: ftInt, Optional: true},
+		{Name: "source", Type: ftString, Note: "claude-code-hook|codex-hook|claude-code-otel"},
+	}, []SeqAbsent{{"prompt", "prompts, model output, tool results and file contents are not stored"}}},
 	{"kernel_exec", "telemetry ring (type kernel_exec, eBPF exec sensor)", []SeqField{
 		seqHost, seqPIDReq, {Name: "ppid", Type: ftInt, Optional: true}, {Name: "user", Type: ftString, Optional: true, Note: "numeric uid as text"},
 		{Name: "executable", Type: ftString, Optional: true}, {Name: "command", Type: ftString, Note: "the 15-character command name, not the command line"},
