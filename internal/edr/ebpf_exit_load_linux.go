@@ -22,14 +22,17 @@ import (
 // KernelExitsAvailable is true in a build that can load the exit sensor.
 const KernelExitsAvailable = true
 
-const exitProgram = "kavach_sched_process_exit"
+const (
+	exitProgram = "kavach_sched_process_exit"
+	forkProgram = "kavach_sched_process_fork"
+)
 
-// StartKernelExits loads bpf/kavach_process.o from objDir, attaches only its process-exit program (the fork
-// program in the same object is not loaded) and calls sink for every record the kernel writes. It needs root or
+// StartKernelExits loads bpf/kavach_process.o from objDir, attaches its process-exit program and, with forks, its
+// fork program (which agent sessions need to follow a process that forks and never runs another program) and calls sink for every record the kernel writes. It needs root or
 // CAP_BPF and CAP_PERFMON and a kernel with BTF. The returned function detaches everything. The sensor only
 // observes: it never signals, blocks or changes a process. An error means no kernel exits are reported and the
 // caller keeps polling.
-func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent), lost func(uint64)) (stop func(), err error) {
+func StartKernelExits(ctx context.Context, objDir string, forks bool, sink func(KernelEvent), lost func(uint64)) (stop func(), err error) {
 	if binary.NativeEndian.Uint32([]byte{1, 0, 0, 0}) != 1 {
 		return nil, errors.New("the kernel sensor reads little-endian records; this host is big-endian")
 	}
@@ -60,7 +63,7 @@ func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)
 		return nil, fmt.Errorf("%s has no %s program", path, exitProgram)
 	}
 	for name := range spec.Programs {
-		if name != exitProgram {
+		if name != exitProgram && !(forks && name == forkProgram) {
 			delete(spec.Programs, name)
 		}
 	}
@@ -73,8 +76,23 @@ func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)
 		coll.Close()
 		return nil, fmt.Errorf("attach %s: %w", exitProgram, err)
 	}
+	var forkLink link.Link
+	if forks {
+		if p := coll.Programs[forkProgram]; p != nil {
+			forkLink, err = link.AttachTracing(link.TracingOptions{Program: p})
+		} else {
+			err = fmt.Errorf("%s has no %s program", path, forkProgram)
+		}
+		if err != nil { // exits still work; sessions are followed by exec and poll alone
+			log.Printf("agent: kernel fork sensor not started: %v", err)
+			forkLink = nil
+		}
+	}
 	rd, err := ringbuf.NewReader(coll.Maps["events"])
 	if err != nil {
+		if forkLink != nil {
+			forkLink.Close()
+		}
 		l.Close()
 		coll.Close()
 		return nil, fmt.Errorf("open the events ring buffer: %w", err)
@@ -113,6 +131,9 @@ func StartKernelExits(ctx context.Context, objDir string, sink func(KernelEvent)
 		<-lostDone
 		rd.Close() // ends the reader goroutine
 		<-done
+		if forkLink != nil {
+			forkLink.Close()
+		}
 		l.Close()
 		coll.Close()
 	}

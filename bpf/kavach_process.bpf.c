@@ -29,6 +29,9 @@ struct {
 SEC("tp_btf/sched_process_fork")
 int BPF_PROG(kavach_sched_process_fork, struct task_struct *parent, struct task_struct *child)
 {
+	/* A new thread is not a new process. */
+	if (BPF_CORE_READ(child, pid) != BPF_CORE_READ(child, tgid))
+		return 0;
 	struct kavach_event *e = kavach_reserve(&events, &lost_events);
 	if (!e)
 		return 0;

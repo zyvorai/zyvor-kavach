@@ -25,7 +25,7 @@ func TestKernelExitSensorOnALiveKernel(t *testing.T) {
 	var events []KernelEvent
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	stop, err := StartKernelExits(ctx, obj, func(ev KernelEvent) {
+	stop, err := StartKernelExits(ctx, obj, true, func(ev KernelEvent) {
 		mu.Lock()
 		events = append(events, ev)
 		mu.Unlock()
@@ -109,7 +109,7 @@ func TestKernelExitSensorMarksOneThreadLastUnderLoad(t *testing.T) {
 	records, lasts := map[int]int{}, map[int]int{}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	stop, err := StartKernelExits(ctx, obj, func(ev KernelEvent) {
+	stop, err := StartKernelExits(ctx, obj, true, func(ev KernelEvent) {
 		mu.Lock()
 		defer mu.Unlock()
 		records[int(ev.PID)]++
