@@ -269,7 +269,7 @@ func isCodingAgent(p Process) bool {
 func (r *ToolReceiver) event(c agenthook.ToolCall, at time.Time) TelemetryEvent {
 	e := TelemetryEvent{Time: at.UTC(), Host: r.cfg.Host, Source: c.Source, Operation: c.Phase, Key: c.Tool,
 		Command: c.Command, Path: c.Path, Target: c.Target, Cwd: c.Cwd, Outcome: c.Outcome, ExitCode: c.ExitCode,
-		SessionID: c.SessionID, ToolUseID: c.ToolUseID}
+		SessionID: c.SessionID, ToolUseID: c.ToolUseID, PolicyRule: c.Rule}
 	if p, ok := r.agentProcess(c.CallerPID); ok {
 		e.PID, e.User, e.Executable = p.PID, strconv.Itoa(p.UID), p.Exe
 		e.GUID = ProcessGUID(r.cfg.Host, p.PID, p.Start)

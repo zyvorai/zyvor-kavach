@@ -27,7 +27,7 @@ var rbacAnyone = []string{"/v1/session", "/v1/deception/trip", "/c/x"}
 var rbacMSSP = []string{
 	"/v1/incidents/transition", "/v1/detections/triage", "/v1/feedback",
 	"/v1/events", "/v1/events/", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat",
-	"/v1/ebpf/events", "/v1/auth/logs", "/v1/web/", "/v1/net/", "/v1/netcfg/", "/v1/idp/logs", "/v1/zscaler/logs",
+	"/v1/ebpf/events", "/v1/ai-posture", "/v1/auth/logs", "/v1/web/", "/v1/net/", "/v1/netcfg/", "/v1/idp/logs", "/v1/zscaler/logs",
 	"/v1/zscaler/zdx", "/v1/cloudflare/logs", "/v1/umbrella/logs", "/v1/ransom/logs", "/v1/cloud/audit/events",
 	"/v1/finance/events", "/v1/sectors/events", "/v1/identity/events", "/v1/evidence/import", "/v1/syslog/parse",
 	"/v1/k8s/",

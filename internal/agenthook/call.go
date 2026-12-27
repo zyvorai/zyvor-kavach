@@ -67,6 +67,8 @@ type ToolCall struct {
 	Cwd       string `json:"cwd,omitempty"`
 	Outcome   string `json:"outcome,omitempty"`
 	ExitCode  *int   `json:"exit_code,omitempty"`
+	// Rule is the blocking rule a call broke; Outcome is then "blocked" or "would_block".
+	Rule string `json:"rule,omitempty"`
 	// CallerPID is the process that started the hook. The host agent uses it to find the AI agent process.
 	CallerPID int `json:"caller_pid,omitempty"`
 }
@@ -255,9 +257,12 @@ func (c *ToolCall) Sanitize() error {
 	c.Cwd = cleanToolText(secretmask.Mask(c.Cwd), toolPathMax)
 	c.Target = cleanToolText(secretmask.Mask(c.Target), toolTargetMax)
 	switch c.Outcome {
-	case "", "ok", "error", "denied", "accept", "reject":
+	case "", "ok", "error", "denied", "accept", "reject", OutcomeBlocked, OutcomeWouldHave:
 	default:
 		c.Outcome = ""
+	}
+	if _, ok := ruleReasons[c.Rule]; !ok {
+		c.Rule = ""
 	}
 	if c.ExitCode != nil && (*c.ExitCode < 0 || *c.ExitCode > 255) {
 		c.ExitCode = nil

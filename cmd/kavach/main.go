@@ -43,6 +43,10 @@ func main() {
 	kernelExits := flag.Bool("ebpf-exits", false, "agent: take process exits, with exit codes and short-lived processes, from the kernel (build with -tags kavachbpf; needs root, BTF and kavach_process.o; implies -report-exits; falls back to polling if it cannot load)")
 	kernelSensors := flag.String("ebpf-sensors", "", "agent: comma-separated kernel sensors to attach, from exec, file, priv, net, or all (build with -tags kavachbpf; needs root, BTF and the kavach_*.o objects; observation only; sent to the server as kernel_* events; default none)")
 	reportAI := flag.Bool("report-ai-agents", false, "agent: report running AI coding agents, MCP servers and local model servers, by name shape only (ai_agent events; needs a server that knows the type)")
+	reportPosture := flag.Bool("report-ai-posture", false, "agent: report which AI coding agents are installed or running and what their MCP, hook and permission settings allow (names and settings only; needs a server that knows /v1/ai-posture; run as root to see every user)")
+	postureEvery := flag.Duration("ai-posture-interval", 5*time.Minute, "how often the AI agent configuration is looked at (at least 1m)")
+	postureProjects := flag.String("ai-posture-projects", "", "agent: comma-separated project directories to include, besides those found")
+	postureRoot := flag.String("ai-posture-root", "/", "agent: where the host filesystem is mounted, when the agent runs in a container")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
 	flag.Parse()
 	token := os.Getenv("KAVACH_TOKEN")
@@ -167,6 +171,15 @@ func main() {
 			}
 			defer receiver.Close()
 			log.Printf("agent: receiving AI tool-call reports on %s", receiver.Addr())
+		}
+		if *reportPosture {
+			collector := edr.AIPostureCollector{Host: host, Root: *postureRoot, ProcRoot: "/proc", System: true}
+			for _, p := range strings.Split(*postureProjects, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					collector.Projects = append(collector.Projects, p)
+				}
+			}
+			go edr.RunAIPosture(ctx, collector, *url, token, client, *postureEvery, filepath.Join(*queue, "signals"))
 		}
 		if err := edr.RunAgentWithOptions(ctx, scanner, *url, token, *period, edr.Queue{Dir: *queue, Limit: 10000}, client, *fileRoot); err != nil {
 			log.Fatal(err)

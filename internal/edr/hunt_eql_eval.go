@@ -237,6 +237,7 @@ func telemetrySeqEvent(typ string, e TelemetryEvent) seqEvent {
 		f["guid"], f["executable"], f["key"], f["operation"], f["outcome"] = e.GUID, e.Executable, e.Key, e.Operation, e.Outcome
 		f["command"], f["path"], f["target"], f["cwd"] = e.Command, e.Path, e.Target, e.Cwd
 		f["session_id"], f["tool_use_id"], f["source"] = e.SessionID, e.ToolUseID, e.Source
+		f["policy_rule"] = e.PolicyRule
 		if e.ExitCode != nil {
 			f["exit_code"] = int64(*e.ExitCode)
 		}

@@ -1,7 +1,8 @@
 # Kavach documentation
 
 Start here if you cloned the repo and want the full story. Kavach is observation-only: it detects, scores and
-explains, and never contains, kills, isolates or blocks. Measured detection rates and scores in these docs come
+explains, and never contains, kills or isolates. It blocks nothing unless you opt a host in to
+[refusing risky AI agent tool calls](agent-tool-blocking.md), which is off by default. Measured detection rates and scores in these docs come
 from synthetic corpora and heuristics; treat them as evidence about this software, not a guarantee about your
 environment.
 
@@ -50,6 +51,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [xdr.md](xdr.md) | Netra XDR: the timeline, hunt fields, attack-path edges, MCP tools and limits |
 | [guestkit.md](guestkit.md) | Offline VM ingest from GuestKit reports |
 | [host-identity.md](host-identity.md) | Host naming rule for joining Netra flows to Kavach processes |
+| [ai-agent-posture.md](ai-agent-posture.md) | AI coding agent configuration: MCP servers, hooks, permissions, changes |
 | [telemetry-types.md](telemetry-types.md) | Registry, DNS, auth and module telemetry |
 | [syslog-listener.md](syslog-listener.md) | Agentless syslog from network gear |
 | [cloud-audit.md](cloud-audit.md) | CloudTrail, Azure, GCP, Okta and M365 audit-log detection |
@@ -102,6 +104,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 |-----|----------|
 | [security-review.md](security-review.md) | Security review of Kavach itself, accepted risks and what was not reviewed |
 | [secret-masking.md](secret-masking.md) | Masking of tokens and passwords in command lines, and its limits |
+| [agent-tool-blocking.md](agent-tool-blocking.md) | Opt-in refusal of risky AI agent tool calls (off by default) |
 | [agent-tool-events.md](agent-tool-events.md) | What AI coding agents report about their tool calls (opt-in) |
 | [verification-log.md](verification-log.md) | Which research claims were verified against sources, and which are still unverified |
 | [competitive-analysis.md](research/competitive-analysis.md) | Capability comparison from public documentation (may be out of date) |
