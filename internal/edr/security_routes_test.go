@@ -48,6 +48,7 @@ var ingestRoutes = map[string]string{
 	"POST /v1/events/kernel_priv":  "agent telemetry; host credential or admin",
 	"POST /v1/events/kernel_net":   "agent telemetry; host credential or admin",
 	"POST /v1/events/sensor_loss":  "agent telemetry; host credential or admin",
+	"POST /v1/ai-posture":          "agent AI posture snapshot; host credential or admin",
 	"POST /v1/agents/heartbeat":    "agent liveness; host credential only",
 }
 
@@ -137,6 +138,7 @@ func TestIngestRoutesRejectUnauthenticated(t *testing.T) {
 		"POST /v1/events/kernel_priv":  `{"host":"h1","time":"` + now + `","pid":5,"operation":"ptrace"}`,
 		"POST /v1/events/kernel_net":   `{"host":"h1","time":"` + now + `","pid":5,"dest_ip":"203.0.113.1","dest_port":443}`,
 		"POST /v1/events/sensor_loss":  `{"host":"h1","time":"` + now + `","key":"exec","kind":"ringbuf","lost":1}`,
+		"POST /v1/ai-posture":          `{"host":"h1","time":"` + now + `"}`,
 		"POST /v1/agents/heartbeat":    `{"host":"h1","sensor":"s","queued":0}`,
 	}
 	for r := range ingestRoutes {

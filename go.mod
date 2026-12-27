@@ -3,6 +3,7 @@ module github.com/zyvorai/zyvor-kavach
 go 1.27
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/cilium/ebpf v0.22.0
 	github.com/jackc/pgx/v5 v5.14.0
 	golang.org/x/sys v0.51.0

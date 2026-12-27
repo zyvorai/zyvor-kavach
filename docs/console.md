@@ -77,7 +77,7 @@ These apply to every page unless its entry says otherwise.
 
 ## Browse menu
 
-Timeline, XDR (Netra), Prevent, Intel, Identity, Spotlight, OverWatch, Response, Ops, Observe, eBPF, Alerts, Risk, SOC, Posture, Finance, Sectors, Modules, Integrations, Detection lab, Intel feeds, Evidence, Fleet health, Prevalence, Canaries, Governance, Tuning, Identity threats, Vulnerabilities, Cases, Hunt packs, Ransomware, Content library, Adversaries, Rule health, Export, Search, CERT advisories, Regulatory clocks, Models, Inspector, Provenance, Ransomware behaviour, TTP similarity, Competitive, Syslog, Content versions, Reports and SLO, Automation, Attack chains, Feedback, Vulnerability priority, Sequence hunt, Coverage, Posture trend, Executive digest, Auditor bundle.
+Timeline, XDR (Netra), Prevent, Intel, Identity, Spotlight, OverWatch, Response, Ops, Observe, eBPF, Alerts, Risk, SOC, Posture, Finance, Sectors, Modules, Integrations, Detection lab, Intel feeds, Evidence, Fleet health, Prevalence, Canaries, Governance, Tuning, Identity threats, Vulnerabilities, Cases, Hunt packs, Ransomware, Content library, Adversaries, Rule health, Export, Search, CERT advisories, Regulatory clocks, Models, Inspector, Provenance, Ransomware behaviour, TTP similarity, Competitive, Syslog, Content versions, Reports and SLO, Automation, Attack chains, Feedback, Vulnerability priority, Sequence hunt, Coverage, Posture trend, Executive digest, Auditor bundle, AI agents.
 
 The menu is read from `internal/edr/dashboard.html`; `TestDocsConsoleListsMenuPages` fails when a page is missing here.
 
@@ -125,6 +125,7 @@ Every page has the hash `#/<id>` using the id column. Endpoints are what the pag
 | Tuning | `tuning` | `g q` | Advisory noise reduction (apply and revert are human actions) and scheduled digests. Critical findings are never suppressed | `/v1/tuning/*`, `/v1/digests*` |
 | Identity threats | `itdr` | `g g` | Credential theft, Kerberoasting, pass-the-hash, impossible travel and privileged use; indicators and timeline | `/v1/identity/itdr/*` |
 | Vulnerabilities | `vulns` | `g 1` | Installed software matched against advisories; SBOM download; advisory feed status and Refresh feeds. Advice only | `/v1/vulns/*`, `/v1/sbom/` |
+| AI agents | `aiagents` | none | AI coding agents and MCP servers by host, their risky settings, running processes, hooks and configuration changes; JSON export. See [ai-agent-posture.md](ai-agent-posture.md) | `/v1/ai-posture`, `/v1/ai-posture/export` |
 | Cases | `cases` | `g 2` | Correlated incidents, create and update cases, SLA clocks, comments, markdown export | `/v1/cases`, `/v1/incidents/correlated`, `/v1/case-templates` |
 | Hunt packs | `huntpacks` | `g 3` | Run prepared hunts, Run all packs, schedule, history, removable devices | `/v1/hunts/*`, `/v1/devices/removable` |
 | Ransomware | `ransomware` | `g 4` | Ransomware precursors, container posture, lateral movement. Report only | `/v1/ransomware/*`, `/v1/containers/risk`, `/v1/lateral/edges` |
