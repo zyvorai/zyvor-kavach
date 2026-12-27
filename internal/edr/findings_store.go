@@ -172,7 +172,7 @@ func newSharedStore(path string, max int, b FindingStore) (*Store, error) {
 	if len(latest) == 0 && len(s.findings) > 0 {
 		log.Printf("store: %d findings in %s are not in the database and are not shown", len(s.findings), path)
 	}
-	s.backend, s.findings, s.synced = b, latest, time.Now()
+	s.backend, s.findings, s.synced = b, maskFindings(latest), time.Now()
 	return s, nil
 }
 
@@ -203,7 +203,7 @@ func (s *Store) syncLocked() {
 		s.synced = s.synced.Add(5 * time.Second) // do not make every reader wait for the same timeout
 		return
 	}
-	s.findings = latest
+	s.findings = maskFindings(latest)
 }
 
 func (s *Store) flushPendingLocked() {
@@ -238,6 +238,7 @@ type pendingFinding struct {
 // storeLocked persists a finding and adds it to the list. A finding a shared backend could not take is held in
 // memory and retried (the caller still gets the error, so an agent keeps its event and sends it again).
 func (s *Store) storeLocked(x Finding, export bool) error {
+	x = maskFinding(x)
 	added, err := s.db().Add(x)
 	if err != nil {
 		if s.shared() && len(s.pending) < maxPending {

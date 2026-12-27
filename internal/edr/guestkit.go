@@ -208,7 +208,7 @@ func gkInspectIssues(r *gkInspect) []gkIssue {
 			l := strings.ToLower(line)
 			if (strings.Contains(l, "curl ") || strings.Contains(l, "wget ")) && strings.Contains(l, "|") && (strings.Contains(l, "sh") || strings.Contains(l, "python")) {
 				sum := sha256.Sum256([]byte(line))
-				out = append(out, gkNewIssue("cron-download-exec-"+hex.EncodeToString(sum[:4]), "high", "Crontab entry pipes a download into an interpreter: "+apClip(line, 300), "persistence"))
+				out = append(out, gkNewIssue("cron-download-exec-"+hex.EncodeToString(sum[:4]), "high", "Crontab entry pipes a download into an interpreter: "+apClip(MaskSecrets(line), 300), "persistence"))
 			}
 		}
 	}
@@ -363,6 +363,9 @@ func parseGuestKit(body []byte, hostParam string) (gkParsed, error) {
 	if len(p.issues) > gkMaxIssues {
 		p.issues = p.issues[:gkMaxIssues]
 	}
+	for i := range p.issues {
+		p.issues[i].Description = MaskSecrets(p.issues[i].Description)
+	}
 	return p, nil
 }
 
@@ -384,6 +387,11 @@ func loadGKRegistry(path string) *gkRegistry {
 		return g
 	}
 	for _, a := range list {
+		for _, issues := range a.Issues {
+			for i := range issues {
+				issues[i].Description = MaskSecrets(issues[i].Description)
+			}
+		}
 		g.assets[a.Host] = a
 	}
 	return g

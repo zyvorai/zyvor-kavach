@@ -214,8 +214,9 @@ func TestGovRedactionEndpointsAndExportHook(t *testing.T) {
 		t.Fatal(b)
 	}
 	_, ex := govReq(t, "GET", srv.URL+"/v1/export/findings?format=ndjson", govTok, "")
-	if !strings.Contains(ex, "hunter2") {
-		t.Fatal("expected raw export when toggle off")
+	// Passwords are masked whatever the toggle says; the toggle governs the rest, such as addresses.
+	if strings.Contains(ex, "hunter2") || !strings.Contains(ex, "10.1.2.3") {
+		t.Fatal("expected only the password masked when toggle off:", ex)
 	}
 	if c, _ := govReq(t, "POST", srv.URL+"/v1/governance/redaction", govTok, `{}`); c != 400 {
 		t.Fatal("missing enabled accepted")

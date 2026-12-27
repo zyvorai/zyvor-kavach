@@ -187,6 +187,9 @@ func (s *schedService) load() {
 	if s.d.Dedup == nil {
 		s.d.Dedup = map[string]map[string]int64{}
 	}
+	for _, fs := range s.d.Shadow {
+		maskFindings(fs)
+	}
 	if s.d.Shadow == nil {
 		s.d.Shadow = map[string][]Finding{}
 	}

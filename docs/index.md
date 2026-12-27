@@ -124,6 +124,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [verification-log.md](verification-log.md): 2026-11-16 verification pass for reporting regimes, framework controls and configuration defaults.
 - [auth.md](auth.md): the shared token, console users with analyst and viewer roles, personal tokens, and how a session is checked.
 - [security-review.md](security-review.md): pre-release security review of Kavach itself: method, findings with severity and status, accepted risks, and what was not reviewed.
+- [secret-masking.md](secret-masking.md): how tokens and passwords in command lines are masked, what is missed and what stays on disk.
 - [observability.md](observability.md): metrics, probes, ATT&CK coverage, compliance score and live stream.
 
 ## Sector and industry observe platforms

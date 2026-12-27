@@ -192,7 +192,7 @@ func evReplay(c *EvidenceCase, items []evItem) {
 			seen[key] = true
 			ef := EvFinding{N: len(c.Findings) + 1, Rule: f.Rule, Severity: f.Severity, Engine: engineOf(f), TechniqueID: id, Tactic: tac, Mapped: ok,
 				Description: evClip(f.Description, 512), Artefact: it.Artefact, Line: it.Line, Time: it.Time, TimeSynthetic: synth[i],
-				Evidence: EvEvidence{Host: host, PID: it.PID, Executable: evClip(it.Exe, 512), Command: evClip(it.Cmd, 1024), Destination: it.Dest, Path: it.Path}, Tags: f.Tags}
+				Evidence: EvEvidence{Host: host, PID: it.PID, Executable: evClip(it.Exe, 512), Command: evClip(MaskSecrets(it.Cmd), 1024), Destination: it.Dest, Path: it.Path}, Tags: f.Tags}
 			c.Findings = append(c.Findings, ef)
 			firedAt[i] = append(firedAt[i], f.Rule)
 		}
@@ -256,6 +256,18 @@ func evReplay(c *EvidenceCase, items []evItem) {
 	c.Totals.Findings = len(c.Findings)
 	c.Timeline = evTimeline(items, synth, firedAt)
 	c.IOCs = evIOCs(items)
+	// Replay ran on the artefacts as given; the case shows, and a promotion stores, masked text.
+	for i := range c.Findings {
+		f := &c.Findings[i]
+		f.Description, f.Evidence.Command = MaskSecrets(f.Description), MaskSecrets(f.Evidence.Command)
+		f.Evidence.Destination = MaskSecrets(f.Evidence.Destination)
+	}
+	for i := range c.Timeline {
+		c.Timeline[i].Summary = MaskSecrets(c.Timeline[i].Summary)
+	}
+	for i := range c.IOCs {
+		c.IOCs[i].Value = MaskSecrets(c.IOCs[i].Value)
+	}
 	sort.SliceStable(c.Findings, func(a, b int) bool { return valSevRank[c.Findings[a].Severity] > valSevRank[c.Findings[b].Severity] })
 	for i := range c.Findings {
 		c.Findings[i].N = i + 1
@@ -265,7 +277,7 @@ func evReplay(c *EvidenceCase, items []evItem) {
 func evSummary(it *evItem) string {
 	switch it.Type {
 	case "process":
-		return evClip(it.Cmd, 200)
+		return evClip(MaskSecrets(it.Cmd), 200)
 	case "network":
 		s := "connection to " + it.Dest
 		if it.Exe != "" {
@@ -275,7 +287,7 @@ func evSummary(it *evItem) string {
 	case "file":
 		return "listed " + it.Path
 	}
-	return evClip(it.Cmd, 200)
+	return evClip(MaskSecrets(it.Cmd), 200)
 }
 
 func evTimeline(items []evItem, synth []bool, fired map[int][]string) []EvTimelineEntry {

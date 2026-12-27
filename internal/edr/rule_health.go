@@ -92,7 +92,7 @@ func ruleShadowed(f Finding) bool {
 	if s.d.Lifecycle[f.Rule].State != "testing" {
 		return false
 	}
-	s.d.Shadow = append(s.d.Shadow, f)
+	s.d.Shadow = append(s.d.Shadow, maskFinding(f))
 	if len(s.d.Shadow) > ruleShadowMax {
 		s.d.Shadow = s.d.Shadow[len(s.d.Shadow)-ruleShadowMax:]
 	}
@@ -213,6 +213,7 @@ func (s *ruleService) load() {
 	if f.Lifecycle == nil {
 		f.Lifecycle = map[string]RuleLifecycle{}
 	}
+	maskFindings(f.Shadow)
 	s.d = f
 }
 

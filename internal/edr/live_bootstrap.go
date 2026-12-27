@@ -49,6 +49,11 @@ func (d *DomainInventory) Load(path string) error {
 	if err := json.Unmarshal(b, &rows); err != nil {
 		return err
 	}
+	for _, list := range rows {
+		for _, row := range list {
+			maskValues(row)
+		}
+	}
 	d.mu.Lock()
 	d.rows = rows
 	d.mu.Unlock()

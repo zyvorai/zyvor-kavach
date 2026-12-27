@@ -113,6 +113,7 @@ func (q Queue) EnqueueBatch(events []Event) (int, error) {
 		if n == room {
 			break
 		}
+		e.Command = MaskSecrets(e.Command)
 		if e.ID == "" {
 			e.ID = eventID(e)
 		}
@@ -228,6 +229,7 @@ func (s *queueSender) read(name string) (queuedFile, error) {
 		}
 	}
 	for i := 0; i < len(f.events); i++ {
+		f.events[i] = maskQueued(f.events[i])
 		if !json.Valid(f.events[i]) {
 			if err := s.setAside(f.events[i], "it is not valid JSON"); err != nil {
 				return f, err
@@ -237,6 +239,24 @@ func (s *queueSender) read(name string) (queuedFile, error) {
 		}
 	}
 	return f, nil
+}
+
+// maskQueued masks an event an older agent left in the queue, before it is sent or set aside. Its id is kept, so
+// the server still recognises it. The file itself is not rewritten.
+func maskQueued(raw json.RawMessage) json.RawMessage {
+	var e Event
+	if json.Unmarshal(raw, &e) != nil {
+		return raw
+	}
+	m := maskEvent(e)
+	if m.Command == e.Command {
+		return raw
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return b
 }
 
 // setAside keeps an event that can never be delivered in a .rejected file, which is not sent or counted.

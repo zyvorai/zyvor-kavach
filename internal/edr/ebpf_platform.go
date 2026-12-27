@@ -466,6 +466,7 @@ func IngestEBPFEvents(events []EBPFEvent) int {
 		if e.Type == "" {
 			continue
 		}
+		e.Comm, e.Detail = MaskSecrets(e.Comm), MaskSecrets(e.Detail)
 		if e.ID == "" {
 			e.ID = "ebpf-" + time.Now().UTC().Format("20060102T150405.000000000")
 		}

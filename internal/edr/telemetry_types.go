@@ -281,7 +281,7 @@ func NewTelemetryStore(path string, max int) (*TelemetryStore, error) {
 			}
 			return
 		}
-		s.addLocked(rec.Type, rec.TelemetryEvent)
+		s.addLocked(rec.Type, maskTelemetry(rec.TelemetryEvent))
 	})
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -310,6 +310,7 @@ func (s *TelemetryStore) addLocked(typ string, e TelemetryEvent) {
 // Add persists (if configured) then stores validated events. The batch is written with a single sync: a sync per
 // event held the lock for so long under kernel-sensor load that senders timed out and readers never got a turn.
 func (s *TelemetryStore) Add(typ string, evs []TelemetryEvent) error {
+	evs = maskTelemetrySlice(evs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.path != "" {
@@ -546,11 +547,12 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 					return
 				}
 			}
-			if err := ts.Add(typ, evs); err != nil {
+			masked := maskTelemetrySlice(evs)
+			if err := ts.Add(typ, masked); err != nil {
 				http.Error(w, "storage error", 500)
 				return
 			}
-			recordKernelTelemetry(typ, evs)
+			recordKernelTelemetry(typ, masked)
 			// Detection hook: evaluate content rules of this type against the accepted events,
 			// within a time budget. Events are already stored; a findings failure is logged, not
 			// surfaced as a rejection of the batch.

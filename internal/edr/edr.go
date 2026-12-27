@@ -172,7 +172,8 @@ func readProcess(root string, pid int) (Process, error) {
 	if err != nil {
 		return Process{}, err
 	}
-	cmd := strings.TrimSpace(strings.ReplaceAll(string(raw), "\x00", " "))
+	// Masked before it is cut, so that a secret cut in half is not left unrecognised.
+	cmd := MaskSecrets(strings.TrimSpace(strings.ReplaceAll(string(raw), "\x00", " ")))
 	if len(cmd) > 2048 {
 		cmd = cmd[:2048]
 	}
@@ -315,7 +316,7 @@ func NewStore(path string, max int) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.findings = findings
+	s.findings = maskFindings(findings)
 	if s.eventRetention, err = retentionFromEnv("KAVACH_EVENT_LEDGER"); err != nil {
 		return nil, err
 	}
