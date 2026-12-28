@@ -48,7 +48,7 @@ func TestBashRules(t *testing.T) {
 		},
 		RuleAgentConfig: {
 			"echo '{}' > ~/.claude/settings.json", "rm .claude/settings.local.json", "sed -i s/a/b/ .claude/settings.json",
-			"tee -a /etc/claude-code/managed-settings.json", "cp /tmp/x ~/.codex/hooks.json", "mv ~/.claude/settings.json /tmp/",
+			"tee -a /etc/claude-code/managed-settings.json", "sudo touch /etc/kavach/agent-block.off", "cp /tmp/x ~/.codex/hooks.json", "mv ~/.claude/settings.json /tmp/",
 			"chmod 000 /etc/kavach/agent-hooks.token", "touch a; cat x >> .claude/hooks/h.sh", "sudo rm -rf /etc/kavach",
 		},
 		RuleUnknownRemote: {

@@ -219,6 +219,8 @@ the 1,200 a minute a session may report: about 1,800 ordinary commands were left
 
 ## What was run
 
-Unit tests with a fake `/proc` and hand-made kernel records, and one end-to-end lab on Linux 6.8 (arm64, Ubuntu
-24.04 VM) with a shell script standing in for the agent. No real Claude Code, Codex or CI runner has been observed
-with it yet.
+Unit tests with a fake `/proc` and hand-made kernel records; a scripted bad session through the real hook and server
+(`TestBadAgentSession`); and lab runs on Linux 6.8 (arm64, Ubuntu VM). In the first lab a shell script stood in for
+the agent. The later one, `scripts/agent-lab`, runs **Claude Code 2.1.358 with a stub in place of the model API**: the
+agent, its tools and its hooks are real, but the calls it makes are a fixed script and no model decides anything. No
+Codex, no CI runner and no session of real agent work has been observed yet.

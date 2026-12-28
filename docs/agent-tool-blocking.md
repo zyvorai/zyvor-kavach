@@ -135,6 +135,15 @@ For enforcement that does not depend on the agent's cooperation, use the operati
 a separate user without the credentials, a sandbox, egress rules, and branch protection on the git server. Claude
 Code's own permission rules and managed settings (`allowManagedHooksOnly`) make the hook harder to remove.
 
+## What was run
+
+Unit tests; `TestBadAgentSession`, which plays a bad session through the real hook in each mode; and
+`scripts/agent-lab` in a throwaway Linux VM with Claude Code 2.1.358 and a stub in place of the model API. There, in
+block mode, the credential read, the upload of the credential file, the edits of the agent's settings and the attempt
+to create the off switch were refused, also with `--dangerously-skip-permissions`. An upload of the project's own
+`.env` was **not** refused: no rule covers it, and only the session rules flag it
+([ai-agent-sessions.md](ai-agent-sessions.md#a-secret-then-something-sent)). Codex has not been tried.
+
 ## Cost
 
 The agent waits for this hook on every tool call: one short process, plus up to 200 ms if the host agent's receiver
