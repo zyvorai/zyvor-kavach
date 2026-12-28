@@ -33,6 +33,11 @@ type Policy struct {
 	AllowedRemotes []string `json:"allowed_remotes,omitempty"`
 	AllowPaths     []string `json:"allow_paths,omitempty"`
 	Log            string   `json:"log,omitempty"`
+	// Kernel is the mode of the host agent's kernel enforcement (kavach -agent-enforce): off, the default, audit or
+	// block. The hook does not use it, and Mode does not set it.
+	Kernel string `json:"kernel,omitempty"`
+	// KernelPersist keeps the kernel enforcement in place when the host agent exits.
+	KernelPersist bool `json:"kernel_persist,omitempty"`
 }
 
 // LoadPolicy reads the policy in force. A missing file or a present off switch is mode off, with no error. A file
@@ -57,6 +62,9 @@ func LoadPolicy(file string) (Policy, error) {
 	}
 	if p.Mode != ModeOff && p.Mode != ModeAudit && p.Mode != ModeBlock {
 		return off, fmt.Errorf("policy %s: mode must be off, audit or block", file)
+	}
+	if p.Kernel != "" && p.Kernel != ModeOff && p.Kernel != ModeAudit && p.Kernel != ModeBlock {
+		return off, fmt.Errorf("policy %s: kernel must be off, audit or block", file)
 	}
 	for _, r := range p.Rules {
 		if _, ok := ruleReasons[r]; !ok {

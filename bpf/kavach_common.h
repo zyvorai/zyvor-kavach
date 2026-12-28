@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0 */
-/* Shared types for Kavach observation-only CO-RE programs. Never enforce. */
+/* Shared types for Kavach CO-RE programs. The sensors never enforce; kavach_agent_lsm.bpf.c is the opt-in exception. */
 #ifndef KAVACH_COMMON_H
 #define KAVACH_COMMON_H
 

@@ -551,6 +551,8 @@ func credentialHit(p string) agentHit {
 	return agentHit{"agent-credential-read", "high", "Read a credential file outside the project", obj}
 }
 
+const agentOutcomeBlocked = "blocked"
+
 // agentHits applies the rules to one agent_activity event.
 func agentHits(e TelemetryEvent) []agentHit {
 	project, ci := e.Target, e.CI
@@ -572,6 +574,14 @@ func agentHits(e TelemetryEvent) []agentHit {
 			out = append(out, agentHit{"agent-metadata-access", "medium", "Connected to the cloud instance metadata service, which hands out credentials", e.DestIP})
 		}
 	case "file":
+		// A record of the kernel enforcement. A refusal is a finding of its own; in audit mode the open went ahead
+		// and the file sensor's record of it is judged as usual.
+		if e.Outcome != "" {
+			if e.Outcome == agentOutcomeBlocked {
+				out = append(out, agentHit{"agent-kernel-refused", "high", "The kernel refused a session's " + e.Operation + " of a protected file", e.Path})
+			}
+			break
+		}
 		comm := e.Command
 		switch class := classifyAgentPath(e.Path, project, ci, e.Operation); class {
 		case pathProcEnviron:

@@ -49,8 +49,23 @@ func main() {
 	postureRoot := flag.String("ai-posture-root", "/", "agent: where the host filesystem is mounted, when the agent runs in a container")
 	reportSessions := flag.Bool("report-agent-sessions", false, "agent: attribute commands, sensitive file opens and connections to the AI coding agent they descend from (agent_activity events; needs a server that knows the type; complete only with -ebpf-exits and -ebpf-sensors exec,file)")
 	reportConns := flag.Bool("report-connections", false, "agent: report TCP and connected-UDP connections with the five-tuple (network events; run as root to see other users' processes)")
+	enforceAgent := flag.Bool("agent-enforce", false, "agent: opt-in; load the kernel (BPF LSM) rules that stop AI agent sessions reading credential files or changing agent and hook settings. Does nothing until the policy file has \"kernel\": \"audit\" or \"block\". Needs -report-agent-sessions, root and a kernel with BPF LSM (docs/agent-tool-blocking.md)")
+	enforcePolicy := flag.String("agent-enforce-policy", agenthook.DefaultPolicyFile, "agent: the policy file for -agent-enforce")
+	enforceDetach := flag.Bool("agent-enforce-detach", false, "remove a kernel enforcement left in place by \"kernel_persist\", then exit (needs root)")
 	selfTest := flag.Bool("selftest", false, "agent: opt-in; let the server order harmless, compiled-in self-test probes on this host (a bash process that only waits; needs a server with KAVACH_SELFTEST=1)")
 	flag.Parse()
+	if *enforceDetach {
+		found, err := edr.DetachAgentEnforcer()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if found {
+			fmt.Println("removed the pinned kernel enforcement")
+		} else {
+			fmt.Println("no kernel enforcement is pinned on this host")
+		}
+		return
+	}
 	token := os.Getenv("KAVACH_TOKEN")
 	if token == "" {
 		token = os.Getenv("ZYVOR_EDR_TOKEN") // legacy alias
@@ -168,6 +183,9 @@ func main() {
 			if err := scanner.SetSpool(filepath.Join(*queue, "signals")); err != nil {
 				log.Printf("agent: signal spool unavailable, undelivered signals will not survive a restart: %v", err)
 			}
+		}
+		if *enforceAgent {
+			startAgentEnforcer(ctx, scanner, *reportSessions, *enforcePolicy)
 		}
 		if *hooksListen != "" {
 			receiver, err := edr.StartToolReceiver(edr.ToolReceiverConfig{Listen: *hooksListen, TokenFile: *hooksToken,
@@ -292,6 +310,24 @@ func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []str
 		}
 	}()
 	return true
+}
+
+// startAgentEnforcer loads the kernel enforcement. A failure is said plainly and the agent carries on without it.
+func startAgentEnforcer(ctx context.Context, scanner *edr.Scanner, sessions bool, policy string) {
+	if !sessions {
+		log.Printf("agent: WARNING: kernel enforcement is off: -agent-enforce needs -report-agent-sessions")
+		return
+	}
+	e, err := edr.StartAgentEnforcer(ctx, scanner, edr.AgentEnforceOptions{PolicyFile: policy})
+	if err != nil {
+		log.Printf("agent: WARNING: kernel enforcement is off, nothing is refused: %v", err)
+		return
+	}
+	keeps := "it ends when this process ends"
+	if e.Persists() {
+		keeps = "it stays when this process ends"
+	}
+	log.Printf("agent: kernel enforcement loaded, mode %s (from %s); %s", e.Mode(), policy, keeps)
 }
 
 // procMissing returns a warning when the process source the agent reads does not exist (macOS, Windows, a

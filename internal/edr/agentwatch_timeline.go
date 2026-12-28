@@ -38,6 +38,8 @@ func hostEntry(e TelemetryEvent) timelineEntry {
 		t.Kind = "process"
 	case "file":
 		t.Detail = e.Operation + " " + e.Path + " (" + e.Command + ")"
+		// Set only on records of the kernel enforcement.
+		t.Outcome, t.Rule = e.Outcome, e.PolicyRule
 	case "connect":
 		t.Kind, t.Detail = "connection", hostPort(e.DestIP, e.DestPort)
 		if e.Operation == "attempt" {

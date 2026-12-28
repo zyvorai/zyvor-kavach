@@ -496,7 +496,8 @@ func TelemetryMatchView(typ string, e TelemetryEvent) map[string]string {
 		}
 	case "agent_activity":
 		for k, v := range map[string]string{"guid": e.GUID, "session": e.Session, "key": e.Key, "kind": e.Kind, "executable": e.Executable,
-			"command": e.Command, "path": e.Path, "operation": e.Operation, "target": e.Target, "dest_ip": e.DestIP, "ci": e.CI, "via": e.Via} {
+			"command": e.Command, "path": e.Path, "operation": e.Operation, "target": e.Target, "dest_ip": e.DestIP, "ci": e.CI, "via": e.Via,
+			"outcome": e.Outcome, "policy_rule": e.PolicyRule} {
 			put(k, v)
 		}
 		if e.Kind == "connect" {

@@ -2,8 +2,9 @@
 
 Linux CO-RE programs for **observation-only** host telemetry (Falco / Tracee /
 Tetragon-observe class). Kavach **never** kills, isolates, drops packets, or
-LSM-denies. Network datapath enforce stays with Netra; Kavach mirrors Netra
-observe APIs under `/v1/ebpf/netra/*`.
+LSM-denies, with one opt-in exception: `kavach_agent_lsm.o` (below). Network
+datapath enforce stays with Netra; Kavach mirrors Netra observe APIs under
+`/v1/ebpf/netra/*`.
 
 ## Programs
 
@@ -14,6 +15,11 @@ observe APIs under `/v1/ebpf/netra/*`.
 | `kavach_file.o` | `sys_enter_openat` | path metadata (no content) |
 | `kavach_priv.o` | setuid, memfd, ptrace, init_module, bpf | privilege / abuse signals |
 | `kavach_net.o` | `sys_enter_connect` | host connect (never drop) |
+
+`kavach_agent_lsm.o` is the only program that refuses anything. It is loaded by
+`-agent-enforce`, applies to AI agent sessions only and does nothing until the
+host's policy asks for it: see
+[agent-tool-blocking.md](../docs/agent-tool-blocking.md#kernel-enforcement).
 
 Shared types: `kavach_common.h`. Ringbuf lost counters on exec map.
 

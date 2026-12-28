@@ -85,6 +85,19 @@ var credentialFiles = []string{".aws/credentials", ".kube/config", ".netrc", ".g
 	".config/gcloud/credentials.db", ".config/gcloud/access_tokens.db", ".azure/accessTokens.json",
 	".azure/msal_token_cache.json", ".vault-token"}
 
+// HomeCredentialFiles are the known credential files, relative to a home directory.
+func HomeCredentialFiles() []string { return slices.Clone(credentialFiles) }
+
+// SSHPublicFiles are the files of an SSH directory, besides *.pub, that hold no secret.
+func SSHPublicFiles() []string {
+	out := make([]string, 0, len(sshPublic))
+	for n := range sshPublic {
+		out = append(out, n)
+	}
+	slices.Sort(out)
+	return out
+}
+
 var systemCredential = regexp.MustCompile(`^(?:/etc/g?shadow|/etc/ssh/ssh_host_[a-z0-9]+_key|(?:/var)?/run/secrets/kubernetes\.io/serviceaccount/token)$`)
 
 // sshPublic are the files of ~/.ssh that hold no secret.

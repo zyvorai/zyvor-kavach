@@ -1,7 +1,8 @@
 # eBPF observe platform
 
 Kavach ships Falco / Tracee / Tetragon-**observe** class host telemetry.  
-**Never** kill, isolate, LSM-deny, or drop packets. Network datapath enforce belongs to Netra.
+**Never** kill, isolate, or drop packets. Network datapath enforce belongs to Netra. The sensors never refuse anything;
+the one opt-in LSM program, for AI agent sessions, is described in [agent-tool-blocking.md](agent-tool-blocking.md#kernel-enforcement).
 
 ---
 
