@@ -82,7 +82,7 @@ A quiet investigate console, `kavachctl`, and an MCP server for agents. Shared t
 <td width="50%" valign="top">
 
 **Linux agent**<br>
-Opt-in signals including process exits, unusual libraries, connection five-tuples, and AI agents and MCP servers on the host. [Telemetry](docs/telemetry-types.md)
+Opt-in signals including process exits, unusual libraries, connection five-tuples, and AI agents and MCP servers on the host. [Telemetry](docs/telemetry-types.md). macOS and Windows have much less: [platforms](docs/platforms.md)
 
 </td>
 <td width="50%" valign="top">

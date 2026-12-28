@@ -38,6 +38,9 @@ type Event struct {
 	Executable string    `json:"executable"`
 	ParentExe  string    `json:"parent_exe,omitempty"`
 	Command    string    `json:"command"`
+	// OS is "darwin" or "windows" on events from those agents, and empty from a Linux agent. It decides which
+	// content rules are matched.
+	OS string `json:"os,omitempty"`
 }
 type Finding struct {
 	ID          string    `json:"id"`
@@ -89,16 +92,23 @@ func NewScanner(root, host string) *Scanner {
 
 // processEvent builds the event for a newly seen process, with its GUID and executable hash.
 func (s *Scanner) processEvent(pid int, p Process, now time.Time) Event {
+	exe := filepath.Join(s.Root, strconv.Itoa(pid), "exe")
+	if s.Root == NativeProcRoot {
+		exe = "" // the program's own path; a bare short name, or a relative path, is not opened
+		if filepath.IsAbs(p.Exe) {
+			exe = p.Exe
+		}
+	}
 	return Event{
-		Time: now.UTC(), Host: s.Host, PID: pid, PPID: p.PPID, UID: p.UID, Executable: p.Exe, ParentExe: p.PExe,
+		OS: eventOS(s.Root), Time: now.UTC(), Host: s.Host, PID: pid, PPID: p.PPID, UID: p.UID, Executable: p.Exe, ParentExe: p.PExe,
 		Command: p.Cmd, ProcessStart: p.Start, GUID: ProcessGUID(s.Host, pid, p.Start),
-		ExeSHA256: s.exe.hash(filepath.Join(s.Root, strconv.Itoa(pid), "exe"), p.Exe),
+		ExeSHA256: s.exe.hash(exe, p.Exe),
 	}
 }
 
 // Scan reports newly observed processes. Polling is a fallback, not kernel-level EDR.
 func (s *Scanner) Scan(now time.Time) []Event {
-	entries, err := os.ReadDir(s.Root)
+	pids, err := listPIDs(s.Root)
 	if err != nil {
 		return nil
 	}
@@ -108,11 +118,7 @@ func (s *Scanner) Scan(now time.Time) []Event {
 	var procs []Process
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, ent := range entries {
-		pid, err := strconv.Atoi(ent.Name())
-		if err != nil || pid < 1 {
-			continue
-		}
+	for _, pid := range pids {
 		p, err := readProcess(s.Root, pid)
 		if err != nil {
 			continue
@@ -162,6 +168,9 @@ func (s *Scanner) ScanPID(pid int, now time.Time) (Event, bool) {
 	return s.processEvent(pid, p, now), true
 }
 func readProcess(root string, pid int) (Process, error) {
+	if root == NativeProcRoot {
+		return readNativeProcess(pid)
+	}
 	dir := filepath.Join(root, strconv.Itoa(pid))
 	stat, err := os.ReadFile(filepath.Join(dir, "stat"))
 	if err != nil {

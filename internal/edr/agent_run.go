@@ -292,6 +292,7 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 			if files != nil {
 				if events, err := files.Scan(time.Now()); err == nil {
 					for _, e := range events {
+						e.OS = eventOS(scanner.Root)
 						if err := SendFileEvent(ctx, endpoint, token, e, client); err != nil { // file events need durable delivery; never drop silently
 							_ = SpoolFileEvent(q.Dir+"-files", e)
 						}

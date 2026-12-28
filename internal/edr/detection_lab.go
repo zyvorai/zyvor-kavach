@@ -59,6 +59,7 @@ type LabEvent struct {
 	Rule        string    `json:"rule,omitempty"`
 	Severity    string    `json:"severity,omitempty"`
 	Operation   string    `json:"operation,omitempty"`
+	OS          string    `json:"os,omitempty"` // "darwin" or "windows"; empty is Linux or not said
 	// Attrs carries type-specific fields (telemetry: key, query, method, module_path, ...). Content
 	// rules may reference them by name; the lab DSL (labFields) does not.
 	Attrs map[string]string `json:"attrs,omitempty"`

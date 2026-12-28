@@ -21,7 +21,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -142,8 +141,8 @@ func LoadResponsePolicy(path string) (ResponsePolicy, error) {
 		if st.Mode().Perm()&0o022 != 0 {
 			return p, fmt.Errorf("%s can be written by its group or by everyone", check.path)
 		}
-		if sys, ok := st.Sys().(*syscall.Stat_t); ok && sys.Uid != 0 && int(sys.Uid) != os.Geteuid() {
-			return p, fmt.Errorf("%s is owned by user %d, not by root", check.path, sys.Uid)
+		if uid, ok := infoOwner(st); ok && uid != 0 && int(uid) != os.Geteuid() {
+			return p, fmt.Errorf("%s is owned by user %d, not by root", check.path, uid)
 		}
 	}
 	dec := json.NewDecoder(io.LimitReader(f, 64<<10))
@@ -196,16 +195,4 @@ func isolationMinutes(asked, max int) time.Duration {
 		asked = max
 	}
 	return time.Duration(asked) * time.Minute
-}
-
-func fileOwner(path string) (uint32, bool) {
-	st, err := os.Stat(path)
-	if err != nil {
-		return 0, false
-	}
-	sys, ok := st.Sys().(*syscall.Stat_t)
-	if !ok {
-		return 0, false
-	}
-	return sys.Uid, true
 }

@@ -22,6 +22,28 @@ jobs:
     # Recorded events from the Atomic Red Team evaluation, replayed: nothing is executed. See docs/detection-evaluation.md.
     - name: Detection regression replay
       run: go test ./internal/edr -run '^TestAttackReplay$' -count=1 -v
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - run: go test -timeout 20m ./...
+    - run: go vet ./...
+  # Windows: everything builds, and the tests of what docs/platforms.md says works there. Most other tests assume Unix
+  # paths and permissions and have not been ported.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - run: go build ./...
+    - run: go vet ./cmd/kavach ./cmd/kavach-hook ./internal/edr ./internal/agenthook
+    - run: go test -v -timeout 10m ./internal/edr -run '^(TestSleepHelper|TestRealProcessSource|TestRealAgentDeliversAProcess|TestRulesFollowTheEventsOS|TestLaunchdAndPersistenceRisk|TestPostureFindsMacHomes)$'
+    - run: go test ./cmd/kavach
   go-full:
     runs-on: ubuntu-latest
     timeout-minutes: 20

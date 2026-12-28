@@ -165,9 +165,12 @@ func main() {
 		if *responsePolicy != "" {
 			startResponse(ctx, *responsePolicy, *url, token, host, filepath.Join(*queue, "response"), client)
 		}
-		scanner := edr.NewScanner("/proc", host)
-		if msg := procMissing("/proc", runtime.GOOS); msg != "" {
-			log.Print(msg)
+		procRoot := edr.DefaultProcRoot()
+		scanner := edr.NewScanner(procRoot, host)
+		for _, msg := range []string{procMissing(procRoot, runtime.GOOS), platformLimits(procRoot, runtime.GOOS)} {
+			if msg != "" {
+				log.Print(msg)
+			}
 		}
 		if *selfTest {
 			scanner.EnableSelfTest()
@@ -210,7 +213,7 @@ func main() {
 		}
 		if *hooksListen != "" {
 			receiver, err := edr.StartToolReceiver(edr.ToolReceiverConfig{Listen: *hooksListen, TokenFile: *hooksToken,
-				Endpoint: *url, Token: token, Client: client, Host: host, ProcRoot: "/proc"})
+				Endpoint: *url, Token: token, Client: client, Host: host, ProcRoot: procRoot})
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -218,7 +221,7 @@ func main() {
 			log.Printf("agent: receiving AI tool-call reports on %s", receiver.Addr())
 		}
 		if *reportPosture {
-			collector := edr.AIPostureCollector{Host: host, Root: *postureRoot, ProcRoot: "/proc", System: true}
+			collector := edr.AIPostureCollector{Host: host, Root: *postureRoot, ProcRoot: procRoot, System: true}
 			for _, p := range strings.Split(*postureProjects, ",") {
 				if p = strings.TrimSpace(p); p != "" {
 					collector.Projects = append(collector.Projects, p)
@@ -372,12 +375,31 @@ func startAgentEnforcer(ctx context.Context, scanner *edr.Scanner, sessions bool
 	log.Printf("agent: kernel enforcement loaded, mode %s (from %s); %s", e.Mode(), policy, keeps)
 }
 
-// procMissing returns a warning when the process source the agent reads does not exist (macOS, Windows, a
-// container without /proc), and "" when it is there. Without it the agent still enrols and sends heartbeats, but it
+// procMissing returns a warning when the /proc the agent reads does not exist (a container without it, or a system
+// with no process source at all), and "" when it is there. Without it the agent still enrols and sends heartbeats, but it
 // observes no process, signal or finding, and nothing else says so.
 func procMissing(root, goos string) string {
+	if root == edr.NativeProcRoot {
+		return "" // read from the operating system; see platformLimits
+	}
 	if _, err := os.Stat(root); err == nil {
 		return ""
 	}
-	return fmt.Sprintf("agent: %s is not available on this system (%s): this agent enrols and sends heartbeats but observes no processes, so no events, signals or findings will come from it; the -report-* and -ebpf-* options have no effect here. Process observation is Linux-only", root, goos)
+	return fmt.Sprintf("agent: %s is not available on this system (%s): this agent enrols and sends heartbeats but observes no processes, so no events, signals or findings will come from it; the -report-* and -ebpf-* options have no effect here. Process observation needs Linux, macOS or Windows", root, goos)
+}
+
+// platformLimits says, once at start, what the macOS and Windows process sources do not do, so that an option which
+// reports nothing is not mistaken for a quiet host.
+func platformLimits(root, goos string) string {
+	if root != edr.NativeProcRoot {
+		return ""
+	}
+	msg := fmt.Sprintf("agent: on %s processes are read by polling; a process that starts and ends between two polls is not seen. -report-connections, -report-modules, -ebpf-* and -agent-enforce do nothing here (docs/platforms.md)", goos)
+	switch goos {
+	case "darwin":
+		msg += ". Run as root to see the program path and arguments of other users' processes"
+	case "windows":
+		msg += ". Only processes this account may open are seen, and there is no user id"
+	}
+	return msg
 }

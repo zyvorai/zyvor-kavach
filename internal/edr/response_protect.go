@@ -91,6 +91,10 @@ func processFlags(dir string) (uint64, error) {
 
 // rootOwned follows the link: the question is who owns the file that is running.
 var rootOwned = func(path string) bool {
-	uid, ok := fileOwner(path)
+	st, err := os.Stat(path)
+	if err != nil {
+		return true // unknown ownership protects
+	}
+	uid, ok := infoOwner(st)
 	return !ok || uid == 0 // unknown ownership protects
 }

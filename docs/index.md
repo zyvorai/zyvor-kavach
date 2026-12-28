@@ -52,6 +52,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 
 - [deploy-remote.md](deploy-remote.md): remote deploy over SSH and Kubernetes.
 - [run-modes.md](run-modes.md): run Kavach as a systemd service, in Docker, Podman or Kubernetes.
+- [platforms.md](platforms.md): what the agent does on Linux, macOS and Windows, and what is missing.
 - [aws-eks.md](aws-eks.md): run Kavach on AWS EKS (image, secrets, storage, load balancer; not yet run on a live cluster).
 - [setura-gateway.md](setura-gateway.md): Setura Gateway (Gateway API) in front of Kavach.
 - [agent-mtls.md](agent-mtls.md): mutual TLS between agents and the controller.
