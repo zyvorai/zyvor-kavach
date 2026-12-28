@@ -330,7 +330,7 @@ func (t *agentTracker) emit(s *agentSession, e TelemetryEvent, dedup string, win
 	s.windowCount++
 	// A flood of ordinary commands must not push out the one that matters: past the rate, a command a rule would
 	// match is still sent, as are file opens and connections, which are few and already filtered.
-	over := s.windowCount > agentRatePerMinute && e.Kind == "exec" && len(agentHits(e)) == 0
+	over := s.windowCount > agentRatePerMinute && e.Kind == "exec" && len(agentHits(e)) == 0 && len(commandSends(e)) == 0
 	if over || len(t.queue) >= agentQueueMax {
 		t.lost++
 		return

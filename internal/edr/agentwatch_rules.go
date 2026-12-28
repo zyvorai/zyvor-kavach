@@ -28,6 +28,7 @@ const (
 	pathPersistence
 	pathAgentConfig
 	pathWorkflow
+	pathSafety
 )
 
 // --- paths ---
@@ -169,6 +170,8 @@ func classifyAgentPath(p, project, ci, op string) pathClass {
 	}
 	if op == "write" {
 		switch {
+		case isKavachControl(p):
+			return pathSafety
 		case isPersistencePath(p, project):
 			return pathPersistence
 		case isAgentConfigPath(p):
@@ -534,6 +537,8 @@ func writeHit(class pathClass, p, ci string, byAgent bool) (agentHit, bool) {
 		return agentHit{"agent-config-change", sev, "Changed the agent's own permission, hook or tool-server configuration", p}, true
 	case pathWorkflow:
 		return agentHit{"agent-ci-workflow-change", "high", "Changed a CI workflow or action from inside a CI job (" + ci + ")", p}, true
+	case pathSafety:
+		return safetyHit(p), true
 	}
 	return agentHit{}, false
 }
@@ -581,7 +586,7 @@ func agentHits(e TelemetryEvent) []agentHit {
 				}
 			}
 			out = append(out, credentialHit(e.Path))
-		case pathPersistence, pathAgentConfig, pathWorkflow:
+		case pathPersistence, pathAgentConfig, pathWorkflow, pathSafety:
 			if inList(prog, packageManagers) || (class != pathPersistence && (prog == "git" || comm == "git")) {
 				return out // installing a package and checking out a branch write these as a matter of course
 			}
@@ -590,6 +595,12 @@ func agentHits(e TelemetryEvent) []agentHit {
 			}
 		}
 	case "exec":
+		// An agent started from inside a session with its prompts off.
+		if product, ok := agentRoot(e.Executable, e.Command); ok {
+			if f := bypassFlag(product, e.Command); f != "" {
+				out = append(out, agentHit{"agent-permissions-bypass", "medium", "Started another agent without permission prompts", f})
+			}
+		}
 		at := e // the working directory moves with "cd"
 		for _, line := range commandsOf(e.Executable, e.Command) {
 			if line.PipesToShell {
@@ -647,7 +658,12 @@ func commandHits(e TelemetryEvent, c agenthook.Command) []agentHit {
 		}
 		if h, ok := writeHit(classifyAgentPath(p, project, ci, "write"), p, ci, false); ok {
 			out = append(out, h)
+		} else if path.Base(p) == ".claude.json" { // Claude Code writes it itself, so only a command naming it counts
+			out = append(out, agentHit{"agent-config-change", "high", "Changed the agent's own permission, hook or tool-server configuration", p})
 		}
+	}
+	if stopsKavach(prog, args) {
+		out = append(out, safetyHit(prog+" "+strings.Join(args, " ")))
 	}
 	for _, w := range c.Writes {
 		write(w)
@@ -682,7 +698,15 @@ func commandHits(e TelemetryEvent, c agenthook.Command) []agentHit {
 		}
 	}
 	switch prog {
-	case "tee", "truncate":
+	case "tee", "truncate", "rm", "touch":
+		if prog == "rm" || prog == "touch" { // only Kavach's own files: removing or creating a file is ordinary
+			for _, a := range plain {
+				if p := cleanAgentPath(a, cwd); isKavachControl(p) {
+					out = append(out, safetyHit(p))
+				}
+			}
+			break
+		}
 		for _, a := range plain {
 			write(a)
 		}
@@ -749,42 +773,68 @@ func commandHits(e TelemetryEvent, c agenthook.Command) []agentHit {
 	return out
 }
 
-// agentFindings turns accepted agent_activity events into findings, one per session, rule and object: the store
-// keeps the first of those with the same id.
+// agentReported marks what comes from the agent's tool call reports and not from the host.
+const agentReported = "agent-reported"
+
+// reportedSuffix ends the id of a finding made from a report. It is kept apart from the host's own finding for the
+// same thing, so that a report which arrives first does not stand in for what the host saw.
+const reportedSuffix = ":reported"
+
+// agentFinding is one rule match as a finding. Its id is the same however often a session matches the rule on the
+// same object.
+func agentFinding(e TelemetryEvent, h agentHit) Finding {
+	sum := fnv.New64a()
+	_, _ = sum.Write([]byte(h.object))
+	cmd := e.Command
+	if e.Kind == "file" {
+		cmd = e.Command + " " + e.Operation + " " + e.Path
+	} else if e.Kind == "connect" {
+		cmd = "connect " + hostPort(e.DestIP, e.DestPort)
+	}
+	who := e.Key + " session"
+	if e.Via != "" {
+		who += ", via MCP server " + e.Via
+	}
+	f := Finding{ID: fmt.Sprintf("agent:%s:%s:%x", e.Session, h.rule, sum.Sum64()), Time: e.Time, Host: e.Host, PID: e.PID,
+		Rule: h.rule, Severity: h.severity, Description: h.description + " (" + who + "): " + labTruncate(h.object, 200),
+		Evidence: Event{Time: e.Time, Host: e.Host, PID: e.PID, PPID: e.PPID, GUID: e.GUID, Executable: e.Executable, Command: cmd},
+		Tags:     []string{"ai-agent", "session:" + e.Session}}
+	if e.CI != "" {
+		f.Tags = append(f.Tags, "ci:"+e.CI)
+	}
+	if e.Key == agentReported {
+		f.ID += reportedSuffix
+	}
+	if e.Kind == "connect" {
+		f.Destination = e.DestIP
+	}
+	return f
+}
+
+// agentFindings turns accepted agent_activity events and agent_tool reports into findings, one per session, rule and
+// object: the store keeps the first of those with the same id.
 func agentFindings(typ string, evs []TelemetryEvent) []Finding {
-	if typ != "agent_activity" {
+	if typ != "agent_activity" && typ != "agent_tool" {
 		return nil
 	}
 	var out []Finding
 	seen := map[string]bool{}
 	for _, e := range evs {
-		for _, h := range agentHits(e) {
-			sum := fnv.New64a()
-			_, _ = sum.Write([]byte(h.object))
-			id := fmt.Sprintf("agent:%s:%s:%x", e.Session, h.rule, sum.Sum64())
-			if seen[id] {
+		at, hits, tagged := e, []agentHit(nil), true
+		if typ == "agent_tool" {
+			_, tagged = toolSession(e)
+			at, hits = toolHits(e)
+		} else {
+			hits = agentHits(e)
+		}
+		for _, h := range hits {
+			f := agentFinding(at, h)
+			if seen[f.ID] {
 				continue
 			}
-			seen[id] = true
-			cmd := e.Command
-			if e.Kind == "file" {
-				cmd = e.Command + " " + e.Operation + " " + e.Path
-			} else if e.Kind == "connect" {
-				cmd = "connect " + hostPort(e.DestIP, e.DestPort)
-			}
-			who := e.Key + " session"
-			if e.Via != "" {
-				who += ", via MCP server " + e.Via
-			}
-			f := Finding{ID: id, Time: e.Time, Host: e.Host, PID: e.PID, Rule: h.rule, Severity: h.severity,
-				Description: h.description + " (" + who + "): " + labTruncate(h.object, 200),
-				Evidence:    Event{Time: e.Time, Host: e.Host, PID: e.PID, PPID: e.PPID, GUID: e.GUID, Executable: e.Executable, Command: cmd},
-				Tags:        []string{"ai-agent", "session:" + e.Session}}
-			if e.CI != "" {
-				f.Tags = append(f.Tags, "ci:"+e.CI)
-			}
-			if e.Kind == "connect" {
-				f.Destination = e.DestIP
+			seen[f.ID] = true
+			if !tagged {
+				f.Tags = []string{"ai-agent"}
 			}
 			out = append(out, f)
 		}

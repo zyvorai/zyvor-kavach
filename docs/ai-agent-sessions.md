@@ -106,7 +106,7 @@ shown in part; its findings stay in the finding store.
 
 ## Rules
 
-One finding per session, rule and object.
+One finding per session, rule and object, and one more where the agent's own report matched first (below).
 
 | rule | severity | fires on |
 |------|----------|----------|
@@ -120,15 +120,42 @@ One finding per session, rule and object.
 | `agent-ci-data-upload` | medium | on a runner, curl or wget sending a file or variable to a host that is not a usual forge, registry or model API |
 | `agent-git-push-unknown-remote` | medium | `git push` to an address on the command line, or to a remote added or re-pointed in the session |
 | `agent-metadata-access` | high (command), medium (connection) | the cloud instance metadata service |
-| `agent-permissions-bypass` | medium; low on a runner | the agent was started with its permission prompts off |
+| `agent-permissions-bypass` | medium; low on a runner | the agent was started with its permission prompts off, or started another agent that way |
+| `agent-secret-then-send` | critical, high or medium | a secret was read and then something went to another machine (below) |
+| `agent-safety-disabled` | high | a write to `/etc/kavach/` (the blocking policy, its off switch, the report token), or a command that stops or disables a Kavach service or process by name |
+| `agent-tool-call-blocked` | medium; low in audit mode | the agent reported that Kavach's hook refused, or in audit mode would have refused, a call |
 
 A program opening its own credential file is not a finding (ssh and its keys, kubectl and the kubeconfig, git and its
 credentials, and so on). A command line that names the file (`cat ~/.ssh/id_ed25519`) still is. Package managers
 writing system files, and git writing agent config or workflows on checkout, are left out.
 
+### A secret, then something sent
+
+| severity | when |
+|----------|------|
+| critical | one command line names a secret file (`.env`, a key, a credential store) and sends data: `curl -d @.env …`, `cat .env \| curl -d @- …`, `scp .env host:` |
+| critical | earlier in the session a credential or another process's environment was read, and now `curl`, `wget`, `nc`, `socat`, `scp` or `rsync` sends a file, a variable or its input to a host that is not a usual forge, registry or model API |
+| high | the same upload, when what was read earlier is a project's `.env` (which on its own is not a finding) |
+| medium | after a credential read, anything else goes elsewhere: another request, a connection by a process the agent started, or a reported `WebFetch` |
+
+It is an order of events, not a traced flow: Kavach does not see what was sent, so an unrelated `npm install` after a
+credential read is reported too, as medium. The agent's own process is left out, because it talks to its model the
+whole time, so **a secret sent in a prompt, or by code running inside the agent or an MCP server's open connection,
+is not detected**. Neither is a secret carried in a file of another name, or sent with a program not listed. Which
+sessions read a `.env` is kept in memory and forgotten when the server restarts.
+
+### Findings from the agent's own reports
+
+With tool call reports on ([agent-tool-events.md](agent-tool-events.md)), the rules also read calls that ran:
+commands, `Read` of a credential file, and `Write` or `Edit` of agent settings, startup files or `/etc/kavach/`. This
+is what catches Claude Code editing its own settings with its file tools, which the file sensor does not see (above).
+These findings say `agent-reported session`. Reports usually reach the server before the host's events, so the same
+read or command often has two findings: the agent's and the host's. The agent can turn reports off, so their absence
+shows nothing.
+
 ## False positives to expect
 
-These rules have been run against written cases and one lab, not against weeks of real agent work. Expect:
+These rules have been run against written cases and lab sessions, not against weeks of real agent work. Expect:
 
 - a script or SDK the agent runs that reads `~/.aws/credentials` or a kubeconfig because it is meant to;
 - an agent on a cloud host using the instance role: cloud SDKs ask the metadata service (the `aws`, `gcloud`, `az` and
