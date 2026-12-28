@@ -666,22 +666,38 @@ func (s *Store) IngestTelemetry(typ string, evs []TelemetryEvent, budget time.Du
 	}
 	findings, skipped := contentTelemetryBatch(typ, evs, budget)
 	findings = append(findings, authBurstFindings(typ, evs)...)
-	findings = append(findings, agentFindings(typ, maskTelemetrySlice(evs))...)
-	if len(findings) == 0 {
+	masked := maskTelemetrySlice(evs)
+	findings = append(findings, agentFindings(typ, masked)...)
+	// The session types can raise a finding from an earlier one, so they go on with nothing to store yet.
+	if len(findings) == 0 && typ != "agent_activity" && typ != "agent_tool" {
 		return 0, skipped, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	stored := 0
-	for _, f := range findings {
-		// An agent session raises a rule once per object, however often it is seen (agentwatch_rules.go).
-		if strings.HasPrefix(f.ID, "agent:") && slices.ContainsFunc(s.findings, func(x Finding) bool { return x.ID == f.ID && x.Host == f.Host }) {
-			continue
+	add := func(findings []Finding) error {
+		for _, f := range findings {
+			// An agent session raises a rule once per object, however often it is seen (agentwatch_rules.go).
+			// A report adds nothing once the host has seen the same thing.
+			seen := strings.TrimSuffix(f.ID, reportedSuffix)
+			if strings.HasPrefix(f.ID, "agent:") && slices.ContainsFunc(s.findings, func(x Finding) bool { return (x.ID == f.ID || x.ID == seen) && x.Host == f.Host }) {
+				continue
+			}
+			if err := s.appendFindingLocked(f); err != nil {
+				return err
+			}
+			stored++
 		}
-		if err := s.appendFindingLocked(f); err != nil {
+		return nil
+	}
+	if err := add(findings); err != nil {
+		return stored, skipped, err
+	}
+	// After the batch's own findings: a secret read and the send that follows may arrive together.
+	for _, e := range masked {
+		if err := add(s.sendFindingsLocked(typ, []TelemetryEvent{e})); err != nil {
 			return stored, skipped, err
 		}
-		stored++
 	}
 	return stored, skipped, nil
 }
