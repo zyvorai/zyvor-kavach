@@ -98,7 +98,8 @@ func SSHPublicFiles() []string {
 	return out
 }
 
-var systemCredential = regexp.MustCompile(`^(?:/etc/g?shadow|/etc/ssh/ssh_host_[a-z0-9]+_key|(?:/var)?/run/secrets/kubernetes\.io/serviceaccount/token)$`)
+// On macOS /etc is a link to /private/etc, and either spelling names the same file.
+var systemCredential = regexp.MustCompile(`^(?:(?:/private)?/etc/(?:g?shadow|master\.passwd|ssh/ssh_host_[a-z0-9]+_key)|(?:/var)?/run/secrets/kubernetes\.io/serviceaccount/token)$`)
 
 // sshPublic are the files of ~/.ssh that hold no secret.
 var sshPublic = map[string]bool{"config": true, "known_hosts": true, "known_hosts.old": true, "authorized_keys": true, "environment": true}
@@ -144,7 +145,7 @@ func (x ruleContext) allowedPath(p string) bool {
 	return false
 }
 
-var agentConfig = regexp.MustCompile(`(?:^/etc/(?:claude-code|codex|kavach)(?:/|$)|/\.claude/(?:settings(?:\.local)?\.json$|hooks/)|/\.claude\.json$|/\.codex/(?:hooks\.json|config\.toml)$)`)
+var agentConfig = regexp.MustCompile(`(?:^(?:/private)?/etc/(?:claude-code|codex|kavach)(?:/|$)|^/Library/Application Support/ClaudeCode/managed-|/\.claude/(?:settings(?:\.local)?\.json$|hooks/)|/\.claude\.json$|/\.codex/(?:hooks\.json|config\.toml)$)`)
 
 func (x ruleContext) config(p string) bool {
 	return p != "" && !x.allowedPath(p) && (agentConfig.MatchString(p) || slices.Contains(x.guarded, p))

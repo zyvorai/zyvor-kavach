@@ -363,7 +363,7 @@ func (t *agentTracker) scan(procs []Process, started time.Time, now time.Time) {
 	for pid, m := range t.members {
 		// A member the kernel reported after the listing was taken is not in it; only an absent directory ends it.
 		if !alive[pid] && m.gone.IsZero() && m.added.Before(started) {
-			if _, err := os.Stat(filepath.Join(t.root, strconv.Itoa(pid))); os.IsNotExist(err) {
+			if processGone(t.root, pid) {
 				m.gone = now
 			}
 		}

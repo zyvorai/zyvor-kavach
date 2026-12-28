@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +25,8 @@ type FileEvent struct {
 	Size      int64     `json:"size,omitempty"`
 	// Attribution is intentionally optional; the file scanner cannot identify the writer.
 	PID int `json:"pid,omitempty"`
+	// OS is "darwin" or "windows" from those agents, empty from a Linux agent (see Event.OS).
+	OS string `json:"os,omitempty"`
 }
 
 type FileScanner struct {
@@ -47,9 +50,34 @@ func (s *FileScanner) Scan(now time.Time) ([]FileEvent, error) {
 	if limit <= 0 {
 		limit = 10000
 	}
-	err := filepath.WalkDir(s.Root, func(path string, d os.DirEntry, err error) error {
+	// A watched directory that is itself a link (/etc, /tmp and /var are on macOS) is followed; WalkDir would not.
+	// Files are reported under the path that was asked for, which is the one rules and people use.
+	walk := s.Root
+	if real, err := filepath.EvalSymlinks(s.Root); err == nil {
+		walk = real
+	}
+	err := filepath.WalkDir(walk, func(found string, d os.DirEntry, err error) error {
+		path := s.Root
+		if rel, relErr := filepath.Rel(walk, found); relErr == nil && rel != "." {
+			path = filepath.Join(s.Root, rel)
+		}
 		if err != nil {
-			return err
+			// The directory asked for must be readable. Something below it that is not (macOS refuses a few even to
+			// root) or has just gone is left out, and what was known under it is kept rather than reported deleted.
+			if found == walk || !(errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist)) {
+				return err
+			}
+			if errors.Is(err, fs.ErrPermission) {
+				for known, v := range s.baseline {
+					if known == path || strings.HasPrefix(known, path+string(filepath.Separator)) {
+						current[known] = v
+					}
+				}
+			}
+			if d != nil && d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if d.IsDir() {
 			return nil
@@ -61,6 +89,9 @@ func (s *FileScanner) Scan(now time.Time) ([]FileEvent, error) {
 			return errors.New("file scan limit exceeded")
 		}
 		info, err := d.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // removed between the listing and the look
+		}
 		if err != nil {
 			return err
 		}

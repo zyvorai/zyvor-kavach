@@ -10,7 +10,7 @@ Kavach is one binary, `kavach`, with two roles: `-mode server` (API and console,
 | Server flags | `-listen` (default `127.0.0.1:8099`), `-state` (findings file), `-credentials` (agent registry), `-tls-cert`/`-tls-key`, optional `-client-ca` and `-client-auth require\|optional` ([agent-mtls.md](agent-mtls.md)) |
 | TLS | A non-loopback `-listen` without `-tls-cert` is refused at start |
 | Agent flags | `-url` (HTTPS unless loopback), `-queue` (durable outbox dir), `-ca`, `-agent-cert`/`-agent-key`, `-watch-files`, `-interval`, opt-in `-report-*` |
-| Agent platform | Linux only in effect: it reads `/proc`. Elsewhere it enrols and observes nothing (it logs a warning) |
+| Agent platform | Linux (`/proc`). macOS and Windows have a smaller polling source and no service or installer ([platforms.md](platforms.md)) |
 | eBPF | Opt-in: `-ebpf-exits`, `-ebpf-sensors`. Needs a build with `-tags kavachbpf`, `kavach_*.o` objects, BTF, and root (or `CAP_BPF` + `CAP_PERFMON`). See [ebpf.md](ebpf.md). The `Dockerfile` builds with the tag and ships the objects in `/usr/local/share/kavach/bpf`; containers use them only when asked (chart value `agent.ebpf.enabled`) |
 | Persistent state | Server: findings file and `agents.json`. Agent: the `-queue` directory |
 
