@@ -8,21 +8,45 @@ is blocked or killed. No prompt, no file content and no environment variable is 
 ## Turn it on
 
 ```sh
-kavach -mode agent -report-agent-sessions -ebpf-exits -ebpf-sensors exec,file ...
+kavach -mode agent -report-agent-sessions -ebpf-exits -ebpf-sensors exec,file,net ...
 ```
 
 With the Helm chart:
 
 ```sh
 helm upgrade kavach ./helm/kavach --reset-then-reuse-values \
-  --set agent.reportAgentSessions=true --set agent.ebpf.enabled=true --set 'agent.ebpf.sensors=exec\,file'
+  --set agent.reportAgentSessions=true --set agent.ebpf.enabled=true --set 'agent.ebpf.sensors=exec\,file\,net'
 ```
 
 Run the agent as root. Upgrade the server first: an older server refuses the new event type.
 
-The two kernel flags are not optional in practice. In the lab run below, **polling alone reported 3 or 4 of the session's
-17 commands, none of its file opens and none of the 8 findings.** Without them this shows which agents run and
-little of what they do.
+The exits flag and the `exec` and `file` sensors are not optional in practice. In the lab run below, **polling alone
+reported 3 or 4 of the session's 17 commands, none of its file opens and none of the 8 findings.** Without them this
+shows which agents run and little of what they do. The `net` sensor is optional: it adds short connections to
+sessions, and like the other sensors it also sends what it sees for the whole host (`kernel_net`).
+
+## The timeline
+
+`timeline` in a session's reply, and the table on the console page, is one list in time order. Each entry says where
+it comes from:
+
+| source | entries | how far to trust it |
+|--------|---------|---------------------|
+| `host` | `session`, `process` (with parent pid), `file`, `connection` | what the Kavach agent saw on the machine |
+| `agent` | `tool_call`, one per call, with its outcome | the agent's own report ([agent-tool-events.md](agent-tool-events.md)): it can be left out or forged |
+| `rule` | `finding` | a rule below matched |
+
+What it does not show:
+
+- **Which tool call started which process.** The two are placed side by side by time only.
+- **Every file.** Only the opens listed above; the project's own files are not there.
+- **Files written through a directory descriptor.** Claude Code's `Write` and `Edit` tools write a temporary file as
+  `/proc/self/fd/N/name.tmp.…` and rename it into place (seen with Claude Code 2.1.358). The file sensor records that
+  path, so such a write appears in the timeline only as the tool call, and only with tool call reports turned on.
+- **Connections** without the `net` sensor that open and close between polls, IPv6 connections that do, and what was
+  sent over any of them.
+- **The order of things milliseconds apart.** The sensors are read separately; times are when the agent processed a
+  record.
 
 ## How a session is built
 
@@ -53,7 +77,7 @@ Only members are reported, as `agent_activity` events ([telemetry-types.md](tele
 | `session` | the agent process is first seen |
 | `exec` | a program started (the same command line at most once a minute) |
 | `file` | an open that could matter: a credential or another process's environment read; a shell startup, cron, systemd, agent-config or (on a runner) workflow file written. Once per five minutes per program and path. Other opens are not sent. |
-| `connect` | an outbound TCP or connected UDP socket held at a poll, once per destination (not loopback, not port 53) |
+| `connect` | an outbound TCP or connected UDP socket held at a poll, and with the `net` sensor each `connect()` call (IPv4 only, marked `attempt`: it may have failed). Once per five minutes per process and destination; not loopback, not port 53 |
 
 Bounds: 1200 events per session per minute, 5000 waiting to be sent. Past the rate only commands that match no rule are
 left out; file opens, connections and matching commands still go (up to the 5000). What is left out is reported as `sensor_loss`
@@ -63,7 +87,7 @@ agent stopped while the server is unreachable loses them.
 ## Where to look
 
 - Console: Browse, then Agent sessions.
-- `GET /v1/agent-sessions?host=` and `GET /v1/agent-sessions/{id}?host=` (events, findings, `tool_calls`).
+- `GET /v1/agent-sessions?host=` and `GET /v1/agent-sessions/{id}?host=` (events, findings, `tool_calls`, `timeline`).
 - Findings carry the tags `ai-agent` and `session:<id>`, so they reach alerts and SIEM export like any other.
 
 Sessions are built from the retained events: 5000 `agent_activity` events across all hosts. A long or old session is
@@ -136,7 +160,8 @@ past it can:
   Copilot) are not recognised.
 - **Turn the Kavach agent off**, which root can do. An agent with passwordless sudo on a runner is root.
 
-Connections come from `/proc` polling: one that opens and closes between polls (3 s by default) is missed.
+Without the `net` sensor, connections come from `/proc` polling: one that opens and closes between polls (3 s by
+default) is missed. The sensor sees IPv4 only.
 
 ## CI runners
 

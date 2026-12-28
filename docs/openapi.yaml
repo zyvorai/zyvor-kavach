@@ -686,7 +686,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
-        "200": { description: session, events (newest 1000), events_total, findings }
+        "200": { description: "session, events (newest 1000), events_total, findings, tool_calls, timeline (events, tool calls and findings in time order, each with its source)" }
         "404": { description: no such session in the retained events }
   /v1/events/kernel_exec:
     get:

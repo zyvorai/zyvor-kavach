@@ -163,6 +163,7 @@ func registerAgentSessionRoutes(mux *http.ServeMux, token string, ts *TelemetryS
 		if total > 1000 {
 			events = events[total-1000:]
 		}
-		reply(w, map[string]any{"session": agentSessionViews(ts.agentActivity(events[0].Host, id), mine)[0], "events": events, "events_total": total, "findings": mine, "tool_calls": calls})
+		reply(w, map[string]any{"session": agentSessionViews(ts.agentActivity(events[0].Host, id), mine)[0], "events": events, "events_total": total, "findings": mine, "tool_calls": calls,
+			"timeline": agentTimeline(events, calls, mine)})
 	})
 }
