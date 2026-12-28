@@ -7,6 +7,86 @@ job summary and keeps them as artifacts.
 It describes one build on small shared virtual machines. It is not a capacity rating, a coverage figure, a
 false-positive rate or a comparison with any other product.
 
+## Results, 2026-12-28
+
+From runs [52279637944](https://github.com/zyvorai/zyvor-kavach/actions/runs/52279637944) (run 1) and
+[52289423118](https://github.com/zyvorai/zyvor-kavach/actions/runs/52289423118) (run 2), both on 4-CPU, 16 GB x86-64
+Ubuntu 24.04 runners (kernel 7.0). The agent and server code is that of `main` at `3e452e1`. Read the conditions below
+before quoting any of these.
+
+### Event load
+
+Share of the events made that reached the server. Run 1 / run 2.
+
+| Asked per second | Made per second | Process events | `kernel_exec` / `kernel_file` records | Agent CPU, % of one core |
+|---:|---:|---:|---:|---:|
+| idle | 0 | - | - | 2 / 2 |
+| 100 process starts | 100 | 100% / 100% | 100% / 100% | 13 / 11 |
+| 500 process starts | 500 | 100% / 100% | 100% / 100% | 49 / 36 |
+| 1,000 process starts | 1,000 | 100% / 100% | 100% / 100% | 81 / 64 |
+| 2,000 process starts | 2,000 | **68%** / 100% | **84% / 84%** | 88 / 88 |
+| 4,000 process starts | 2,115 / 2,667 | **57% / 57%** | **82% / 66%** | 84 / 85 |
+| 500 file opens | 500 | - | 100% / 100% | 4 / 3 |
+| 2,000 file opens | 2,000 | - | **85% / 85%** | 6 / 5 |
+| 5,000 file opens | 5,000 | - | **38% / 38%** | 8 / 6 |
+| 10,000 file opens | 10,000 | - | **20% / 20%** | 9 / 7 |
+
+- **Events are lost above about 1,000 process starts a second, and above about 1,700 distinct sensitive-file opens a
+  second.** At 2,000 starts a second the two runs disagree about process events, so treat that rate as the edge.
+- The file limit is not CPU. The agent holds at most 5,000 records of one type between sends, and sends every 3 s
+  (`kernelQueueMax`, `-interval`). Raising or draining that queue more often is the obvious thing to try. Not tried.
+- The agent reported the losses as `sensor_loss`, all of kind `agent_queue`: none in the kernel ring buffers. For
+  `kernel_exec` and `kernel_file` the reported count equalled the number missing. For process events it did not match
+  (at 2,000 a second in run 1, 24,277 reported and 19,218 missing), so do not use that count as the exact loss.
+- Agent resident memory was 183 to 225 MiB, the server's 116 to 176 MiB, over at most 80,000 events a step.
+- Every queue drained within seconds of the load ending. No process died.
+
+### Benign workload
+
+10 findings in each run, the same ones. All are counted as false alarms.
+
+| Step | Findings |
+|---|---|
+| Agent start-up | `lx-deleted-executable-running` (high) and `macos-exec-from-temp-dir` (medium), both for the runner's own `provjobd` |
+| `apt-get` install and remove | 4 x `gap-any-vm-sandbox-fingerprint` (low): `systemd-detect-virt` run by package hooks |
+| `docker build` and run | 4 x `knl-shell-startup-write` (medium): `dockerd` unpacking an Alpine image's `/etc/profile` and `profile.d` files, not the host's |
+| Idle, `apt-get update`, C build, Go build, `pip`, `npm`, `git`, ssh administration, daily cron | none |
+
+In run 1 the ssh step's `rsync` was given the wrong source folder and failed (exit 23); it was fixed for run 2, which
+raised the same findings.
+
+### Atomic Red Team, live
+
+78 scored tests (one of the 79 does not run on this distribution). Run 2.
+
+| Configuration | Right alert | of which noisy | Wrong alert only | Missed |
+|---|---:|---:|---:|---:|
+| With kernel sensors | **49 (63%)** | 11 | 4 | **25** |
+| Without (the default) | **41 (53%)** | 11 | 4 | **33** |
+
+- **Missed with the sensors (25):** T1003.008-3, T1016-3, T1018-12, T1027.001-1, T1027.004-3, T1033-2, T1046-1,
+  T1056.001-3, T1057-1, T1059.004-2, T1059.004-9, T1059.004-12, T1070.004-1, T1082-3, T1082-25, T1087.001-1,
+  T1105-27, T1496-1, T1546.005-1, T1546.005-5, T1546.018-3, T1560.001-7, T1571-2, T1574.006-2, T1690-1. These are
+  mostly discovery commands, download-and-run pipelines, shell traps and `LD_PRELOAD`.
+- **Missed only without the sensors (8):** T1003.008-1 and -5, T1053.003-4, T1070.003-7, T1098.004-1, T1546.004-2 and
+  -4, T1552.003-1.
+- **Wrong alert only:** T1027-1, T1040-12, T1059.004-1, T1222.002-1, each a macOS rule firing on Linux.
+- Several tests exited non-zero, among them T1046-1, T1059.004-12, T1082-25 and T1496-1 (counted as missed); the
+  job summary has each exit code.
+- Run 1 had 48 and 26 with the sensors: the test account lacked the ssh key the method requires, so T1098.004-1 had
+  no file to change. Without the sensors both runs gave 41 and 33.
+
+The rules added after the [earlier evaluation](detection-evaluation.md) had not been run live until now. Because they
+were written for these tests, 63% says they fire as intended, not how much other attacks Kavach would catch.
+
+### Scripted bad agent session and replay
+
+All the lab's checks passed in both runs. With the hook only reporting, every bad step was flagged and the data
+arrived at the other address. With the hook blocking, the credential read and upload, both settings writes and the off
+switch were refused, and the project's own `.env` file was still sent, which the hook does not refuse (it is flagged).
+Kernel enforcement was not on: these runners were not checked for BPF LSM. `TestAttackReplay` and
+`TestBadAgentSession` passed.
+
 ## What each job does
 
 | Job | What runs | What is counted |
