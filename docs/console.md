@@ -56,7 +56,7 @@ These apply to every page unless its entry says otherwise.
 - **Auth and errors.** Pages use the session cookie. A `401` from the main data load returns you to the login form. Other load failures show the HTTP error text, either in the page error line or as a "Could not load ..." row in the affected table.
 - **Empty states.** An empty list shows a title and one sentence about why it is empty (no data yet, feature off by default, feed not configured) instead of a blank table.
 - **Admin-only actions.** Some writes need the admin bearer or an active signed-in session (for example Models reset and rebuild). Without it the server answers 401 or 403 and the page shows the message; nothing is changed.
-- **Mutating controls.** Where a page has buttons that change state (enroll, revoke, transition, save, schedule, purge) they change only Kavach's own records. No page contains, kills, blocks or isolates anything.
+- **Mutating controls.** Where a page has buttons that change state (enroll, revoke, transition, save, schedule, purge) they change only Kavach's own records. The one exception is the response orders on **Hosts**, which kill a process or isolate a host that opted in, after approval ([response.md](response.md)).
 - **Refresh.** Alerts polls every 10 s, Intel feeds every 30 s, Regulatory clocks and the Evidence CERT-In countdown tick every second. Polling pauses while the browser tab is hidden or the sign-in form is showing. Every other page loads when opened and again on its own Reload, Refresh or Load button.
 
 ---
@@ -70,7 +70,7 @@ These apply to every page unless its entry says otherwise.
 | Detections | `#/detections` | `g t` | Insight detections with ATT&CK mapping and triage; Save search stores the current filter | `/v1/detections`, `/v1/saved-searches` |
 | Hunt | `#/hunt` | `g h` | FQL-lite queries across findings, processes and network events, for example `host: demo rule: ransomware`. Filters are `host:`, `rule:`, `severity:`, `exe:` and `cmdline:`, all must match, and a value with spaces is quoted; anything else is refused. `rule:` and `severity:` return findings only; connections can be filtered by `host:` only | `POST /v1/hunt/query` |
 | Incidents | `#/incidents` | `g i` | Analyst workflow state per finding; Transition records a state change with an optional note | `/v1/incidents`, `POST /v1/incidents/transition` |
-| Hosts | `#/hosts` | `g s` | Host inventory; Record request writes to a containment ledger that is never enforced | `/v1/hosts`, `/v1/containment` |
+| Hosts | `#/hosts` | `g s` | Host inventory; Response orders (kill, isolate) for hosts that opted in; Record request writes to a containment ledger that is never enforced | `/v1/hosts`, `/v1/response`, `/v1/containment` |
 | Fleet | `#/fleet` | `g f` | Agents; online means a heartbeat within the last 90 seconds; Enroll issues an enrollment, revoke removes an agent | `/v1/fleet`, `/v1/agents/enroll`, `/v1/agents/revoke` |
 | AI Hub | `#/ai` | `g a` | Chat, daily briefing, triage autopilot, multi-agent run, what-if, XDR fusion, guardian, NL hunt. Assistive only | `/v1/ai/*` |
 | World | `#/world` | `g w` | Global vendor capability catalog, KQL runner, storyline loader and a "Domain API" selector (CASB, email, DLP, CNAPP, exposure, compliance, FIM, persistence, YARA, Sigma, network discovery and more) | `/v1/world/modules`, `/v1/hunt/kql`, `/v1/storyline`, the selected domain endpoint |
@@ -307,10 +307,16 @@ network where pid > 0 | distinct dst_ip by host
 and time budget of a plain query apply; at most 1000 groups and 100 rows are returned, and `truncated` says when more
 existed. Sequences, saved searches and scheduled detections do not take aggregations.
 
+## Response orders
+
+The top of **Hosts** asks for a process kill, an isolation or its release, and shows each order with its result.
+An administrator approves by typing the host name. It does nothing unless the server has `KAVACH_RESPONSE=1` and
+the host has turned response on ([response.md](response.md)).
+
 ## Containment request ledger
 
 **Hosts** lists every containment or lift request with who asked, its status and its history, and lets you approve,
-reject or withdraw one that is still waiting (`POST /v1/containment/{id}/decision`). It is a record: Kavach never
+reject or withdraw one that is still waiting (`POST /v1/containment/{id}/decision`). It is a record only: a ledger request never
 isolates or changes a host, approved or not. A signed-in user (or personal token) cannot approve their own request;
 with the shared token Kavach cannot tell people apart, records `shared credential` (with any name the client claimed
 marked as claimed) and cannot enforce a second person. Requests are kept in `<store>.containment.json` (the last

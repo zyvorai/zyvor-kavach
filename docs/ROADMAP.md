@@ -177,7 +177,7 @@ Make the quiet console more useful for analysts: better AI briefs, richer (still
 
 ## Cross-cutting principles (apply to every item above)
 
-- Observation only. Containment, RTR, prevention and any “do something on the host” APIs remain request ledgers.
+- Observation first. Containment, RTR and prevention APIs remain request ledgers. The one way to act on a host is the opt-in [response actions](response.md), off by default and never triggered automatically.
 - Offline-first. Prefer operator-supplied logs, SBOMs, reports and exports over live API calls.
 - Air-gap capable. Every new feature must work with no outbound network.
 - Detection-as-code. New rules ship with positive and negative examples and are covered by `kavachctl content selftest`.

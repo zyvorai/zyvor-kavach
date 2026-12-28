@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// The containment request ledger: who asked, who approved or rejected it, and when. It is a record only. Kavach
-// never isolates, blocks or changes a host, whatever the ledger says; an approval is a note for the people who run
-// the network.
+// The containment request ledger: who asked, who approved or rejected it, and when. It is a record only. Nothing in
+// this ledger isolates, blocks or changes a host, whatever it says; an approval is a note for the people who run the
+// network. Orders that do act on a host are a different thing with their own opt-in (response_server.go).
 
 const containMax = 2000
 

@@ -53,7 +53,21 @@ func main() {
 	enforcePolicy := flag.String("agent-enforce-policy", agenthook.DefaultPolicyFile, "agent: the policy file for -agent-enforce")
 	enforceDetach := flag.Bool("agent-enforce-detach", false, "remove a kernel enforcement left in place by \"kernel_persist\", then exit (needs root)")
 	selfTest := flag.Bool("selftest", false, "agent: opt-in; let the server order harmless, compiled-in self-test probes on this host (a bash process that only waits; needs a server with KAVACH_SELFTEST=1)")
+	responsePolicy := flag.String("response-policy", "", "agent: opt-in; the file on this host that allows the server to order a process kill or network isolation, e.g. "+edr.DefaultResponsePolicy+" (off when unset; needs root, this host's own credential in KAVACH_TOKEN, and nftables to isolate; docs/response.md)")
+	responseRelease := flag.Bool("response-release", false, "remove this host's network isolation now, without the server, then exit (needs root)")
 	flag.Parse()
+	if *responseRelease {
+		found, err := edr.ReleaseIsolation(context.Background())
+		if err != nil {
+			log.Fatal(err)
+		}
+		if found {
+			fmt.Println("removed the network isolation")
+		} else {
+			fmt.Println("this host is not isolated")
+		}
+		return
+	}
 	if *enforceDetach {
 		found, err := edr.DetachAgentEnforcer()
 		if err != nil {
@@ -139,10 +153,17 @@ func main() {
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		fmt.Printf("Kavach observation-only agent on %s\n", host)
+		if *responsePolicy == "" {
+			fmt.Printf("Kavach observation-only agent on %s\n", host)
+		} else {
+			fmt.Printf("Kavach agent on %s, response actions asked for by -response-policy\n", host)
+		}
 		client, err := edr.NewMutualTLSClient(*ca, *agentCert, *agentKey)
 		if err != nil {
 			log.Fatal(err)
+		}
+		if *responsePolicy != "" {
+			startResponse(ctx, *responsePolicy, *url, token, host, filepath.Join(*queue, "response"), client)
 		}
 		scanner := edr.NewScanner("/proc", host)
 		if msg := procMissing("/proc", runtime.GOOS); msg != "" {
@@ -310,6 +331,27 @@ func startKernelSensors(ctx context.Context, scanner *edr.Scanner, sensors []str
 		}
 	}()
 	return true
+}
+
+// startResponse turns on response actions. A failure is said plainly and the agent carries on observing.
+func startResponse(ctx context.Context, policy, endpoint, token, host, dir string, client *http.Client) {
+	off := func(why any) { log.Printf("agent: WARNING: response actions are off: %v", why) }
+	if runtime.GOOS != "linux" || os.Geteuid() != 0 {
+		off("they need Linux and root")
+		return
+	}
+	// Before anything uses the client: its dialer is wrapped.
+	pin, err := edr.PinServerDialer(client, endpoint)
+	if err != nil {
+		off(err)
+		return
+	}
+	if err := edr.StartResponseAgent(ctx, edr.ResponseAgentOptions{Endpoint: endpoint, Credential: token, Host: host,
+		Client: client, PolicyFile: policy, StateDir: dir, Pin: pin}); err != nil {
+		off(err)
+		return
+	}
+	log.Printf("agent: response actions are on, as far as %s allows", policy)
 }
 
 // startAgentEnforcer loads the kernel enforcement. A failure is said plainly and the agent carries on without it.

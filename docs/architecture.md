@@ -1,6 +1,6 @@
 # Architecture
 
-Kavach is Zyvor’s unified endpoint security controller: host process and file observation, optional eBPF telemetry, Netra network-event correlation, cloud audit-log and software-exposure reporting, AI assist, and an investigation API/console. It is **observation-first** — no automatic containment.
+Kavach is Zyvor’s unified endpoint security controller: host process and file observation, optional eBPF telemetry, Netra network-event correlation, cloud audit-log and software-exposure reporting, AI assist, and an investigation API/console. It is **observation-first** — no automatic containment. Response actions are opt-in, per host ([response.md](response.md)).
 
 Sister product: **Netra** (network XDR / eBPF datapath). Kavach owns host EDR; Netra owns network datapath. Together they form Zyvor XDR.
 
@@ -9,12 +9,14 @@ Sister product: **Netra** (network XDR / eBPF datapath). Kavach owns host EDR; N
 ## Hard rule
 
 ```text
-DETECT + REPORT  ✓
-CONTAIN / KILL / ISOLATE / DROP  ✗
+DETECT + REPORT                          ✓
+AUTOMATIC CONTAINMENT                    ✗
+KILL / ISOLATE, approved, opted-in host  ✓  (off by default)
 ```
 
 - Prevention policies and IOA/IOC drive `Detect()` only.  
-- Containment APIs append a **request ledger**.  
+- Containment APIs append a **request ledger**.
+- A process kill or host isolation happens only as an approved order to a host whose operator turned it on ([response.md](response.md)).  
 - eBPF programs never return deny / drop.  
 - AI recommends; it does not act.  
 - Exceptions suppress *reporting* only (with mandatory expiry); nothing is blocked.  

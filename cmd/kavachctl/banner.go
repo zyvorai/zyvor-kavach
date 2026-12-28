@@ -49,7 +49,7 @@ func printBanner(w *os.File) {
 		`|_|\_\__,_|\_/\__,_\__\___/_||_|`,
 	}
 	title := "  Kavach · Zyvor"
-	tag := "  observe · detect · report · never contain"
+	tag := "  observe · detect · report · act only where a host allows"
 	if useColor(w) {
 		fmt.Fprint(w, zyvorOrange)
 	}

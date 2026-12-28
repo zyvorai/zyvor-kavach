@@ -32,7 +32,7 @@ type stateFile struct {
 var stateDomains = map[string][]stateFile{
 	"identity": {{".users.json", false}, {".sessions.json", false}, {".tokens.json", false}, {".audit.jsonl", true}, {".audit.jsonl.1", true}},
 	"analyst": {{".incidents", true}, {".transitions", true}, {".cases.json", false}, {".casetemplates.json", false},
-		{".workspace.json", false}, {".exceptions.json", false}, {".containment.json", false}, {".evidence.json", false},
+		{".workspace.json", false}, {".exceptions.json", false}, {".containment.json", false}, {".response.json", false}, {".evidence.json", false},
 		{".feedback.json", false}, {".actions.json", false}, {".hunts", false}, {".retention.json", false},
 		{".redaction.json", false}, {".governance.audit.jsonl", true}},
 	"events": {{".events", true}, {".events.telemetry", true}},

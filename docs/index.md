@@ -1,6 +1,6 @@
 # Kavach documentation index
 
-Every document in `docs/`, grouped by area. Kavach is observation-only: it records, scores and explains; it never contains or remediates, and blocks nothing unless a host is opted in to [blocking risky AI agent actions](agent-tool-blocking.md) (off by default). See [README.md](README.md) for the short reading order and [openapi.yaml](openapi.yaml) for the HTTP contract (every registered route is listed there; a Go test enforces it).
+Every document in `docs/`, grouped by area. Kavach is observation-first: it records, scores and explains. It acts on a host only where that host's operator has turned on [response actions](response.md) (off by default), never remediates by itself, and blocks nothing unless a host is opted in to [blocking risky AI agent actions](agent-tool-blocking.md) (off by default). See [README.md](README.md) for the short reading order and [openapi.yaml](openapi.yaml) for the HTTP contract (every registered route is listed there; a Go test enforces it).
 
 ## Feature inventory
 
@@ -127,6 +127,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [verification-log.md](verification-log.md): 2026-11-16 verification pass for reporting regimes, framework controls and configuration defaults.
 - [auth.md](auth.md): the shared token, console users with analyst and viewer roles, personal tokens, and how a session is checked.
 - [security-review.md](security-review.md): pre-release security review of Kavach itself: method, findings with severity and status, accepted risks, and what was not reviewed.
+- [response.md](response.md): opt-in response actions, off by default: kill a process or isolate a host on an approved order, the safeguards, and what they do not cover.
 - [agent-tool-blocking.md](agent-tool-blocking.md): opt-in blocking, off by default: the tool-call hook (a guardrail) and kernel enforcement, with what each does not cover.
 - [agent-tool-events.md](agent-tool-events.md): tool calls reported by AI coding agents, their limits and how far to trust them.
 - [secret-masking.md](secret-masking.md): how tokens and passwords in command lines are masked, what is missed and what stays on disk.
