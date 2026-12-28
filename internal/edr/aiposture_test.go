@@ -320,7 +320,7 @@ func TestAIPostureProcesses(t *testing.T) {
 	add(11, 10, exe, "npx", "-y", "git+https://u:hunter2@example.com/mcp-server.git?t=abc123", "--token", aipSecret)
 	add(12, 1, "/usr/bin/bash", "bash")
 
-	p := (&AIPostureCollector{Host: "h", ProcRoot: proc}).Collect(time.Now())
+	p := (&AIPostureCollector{Host: "h", ProcRoot: proc, noHostHomes: true}).Collect(time.Now())
 	b, _ := json.Marshal(p)
 	for _, leak := range []string{"PRIVATE-PROMPT", "hunter2", "abc123", aipSecret} {
 		if strings.Contains(string(b), leak) {

@@ -24,6 +24,7 @@ type AIPostureCollector struct {
 	// Homes and Projects are looked at in addition to what is discovered. With NoDiscovery only they are (CI).
 	Homes, Projects []string
 	NoDiscovery     bool
+	noHostHomes     bool // tests: discover projects from processes without reading the real accounts' homes
 	// System includes the machine-wide (managed) files and program directories.
 	System bool
 
@@ -75,6 +76,8 @@ var aipProjectFiles = []aipCandidate{
 var aipSystemFiles = []aipCandidate{
 	{"claude-code", "etc/claude-code/managed-settings.json", aipJSON},
 	{"claude-code", "etc/claude-code/managed-mcp.json", aipJSON},
+	{"claude-code", "Library/Application Support/ClaudeCode/managed-settings.json", aipJSON}, // macOS
+	{"claude-code", "Library/Application Support/ClaudeCode/managed-mcp.json", aipJSON},
 	{"codex", "etc/codex/config.toml", aipCodexTOML},
 	{"codex", "etc/codex/hooks.json", aipJSON},
 	{"gemini-cli", "etc/gemini-cli/system-defaults.json", aipJSON},
@@ -294,7 +297,7 @@ func (c *AIPostureCollector) homes() []aipDir {
 			add(a)
 		}
 	}
-	if c.NoDiscovery {
+	if c.NoDiscovery || c.noHostHomes {
 		return out
 	}
 	if b, _, _ := c.readConfig(c.under("/etc/passwd"), "", aipMaxFileBytes); b != nil {
@@ -308,9 +311,15 @@ func (c *AIPostureCollector) homes() []aipDir {
 			}
 		}
 	}
-	more, _ := filepath.Glob(aipGlobEscape(c.under("/home")) + "/*")
-	for _, p := range more {
-		add(p)
+	// macOS keeps accounts in its directory service, not /etc/passwd, and homes under /Users.
+	for _, base := range []string{"/home", "/Users"} {
+		more, _ := filepath.Glob(aipGlobEscape(c.under(base)) + "/*")
+		for _, p := range more {
+			if name := filepath.Base(p); base == "/Users" && (name == "Shared" || name == "Guest" || strings.HasPrefix(name, ".")) {
+				continue
+			}
+			add(p)
+		}
 	}
 	return out
 }
@@ -355,18 +364,14 @@ func (c *AIPostureCollector) processes(out *AIPosture, agent func(string) *AIAge
 	if c.ProcRoot == "" {
 		return
 	}
-	ents, err := os.ReadDir(c.ProcRoot)
+	pids, err := listPIDs(c.ProcRoot)
 	if err != nil {
 		return
 	}
 	if c.exes == nil {
 		c.exes = &exeHashes{}
 	}
-	for _, ent := range ents {
-		pid, err := strconv.Atoi(ent.Name())
-		if err != nil || pid <= 0 {
-			continue
-		}
+	for _, pid := range pids {
 		p, err := readProcess(c.ProcRoot, pid)
 		if err != nil {
 			continue
@@ -375,7 +380,7 @@ func (c *AIPostureCollector) processes(out *AIPosture, agent func(string) *AIAge
 		if !ok || kind == AIKindModel {
 			continue
 		}
-		dir := filepath.Join(c.ProcRoot, ent.Name())
+		dir := filepath.Join(c.ProcRoot, strconv.Itoa(pid))
 		wd, _ := os.Readlink(filepath.Join(dir, "cwd"))
 		wd = strings.TrimSuffix(wd, " (deleted)")
 		if kind == AIKindCoding {
@@ -388,15 +393,25 @@ func (c *AIPostureCollector) processes(out *AIPosture, agent func(string) *AIAge
 			out.Truncated = true
 			continue
 		}
-		f, err := os.Open(filepath.Join(dir, "cmdline"))
-		if err != nil {
-			continue
+		exe := filepath.Join(dir, "exe")
+		var argv []string
+		if c.ProcRoot == NativeProcRoot {
+			// Without /proc the arguments come from the masked command line, split at spaces.
+			argv = strings.Fields(p.Cmd)
+			if exe = ""; filepath.IsAbs(p.Exe) {
+				exe = p.Exe
+			}
+		} else {
+			f, err := os.Open(filepath.Join(dir, "cmdline"))
+			if err != nil {
+				continue
+			}
+			raw, _ := io.ReadAll(io.LimitReader(f, 64<<10))
+			f.Close()
+			argv = strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 		}
-		raw, _ := io.ReadAll(io.LimitReader(f, 64<<10))
-		f.Close()
-		argv := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 		x := AIProcess{Agent: key, Kind: kind, PID: pid, PPID: p.PPID, Parent: p.PExe, User: strconv.Itoa(p.UID),
-			Executable: p.Exe, Cwd: wd, Command: aipProcessCommand(kind, argv), SHA256: c.exes.hash(filepath.Join(dir, "exe"), p.Exe),
+			Executable: p.Exe, Cwd: wd, Command: aipProcessCommand(kind, argv), SHA256: c.exes.hash(exe, p.Exe),
 			Origin: aipProcessOrigin(p.Exe, argv)}
 		if kind == AIKindMCP && len(argv) > 0 {
 			pkg, unpinned := aipPackage(argv)

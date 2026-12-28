@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,16 +44,14 @@ func CollectPersistence(host string) []map[string]any {
 			} else if strings.Contains(dir, "periodic") {
 				typ = "periodic"
 			}
-			risk := "low"
-			n := strings.ToLower(e.Name())
-			if strings.Contains(n, "curl") || strings.Contains(n, "nc") || strings.Contains(n, "miner") {
-				risk = "high"
-			}
-			add(typ, e.Name(), risk)
+			add(typ, e.Name(), persistenceRisk(e.Name()))
 			if len(out) > 200 {
 				return out
 			}
 		}
+	}
+	if runtime.GOOS == "darwin" {
+		out = append(out, collectLaunchd(host, "/")...)
 	}
 	// crontabs
 	for _, p := range []string{"/etc/crontab"} {
@@ -75,6 +75,38 @@ func CollectPersistence(host string) []map[string]any {
 			if !e.IsDir() {
 				add("cron.d", e.Name(), "low")
 			}
+		}
+	}
+	return out
+}
+
+// persistenceRisk marks a unit or job whose name says it runs a downloader, netcat or a miner. "nc" counts only as a
+// whole word: it is inside "sync" and "launch".
+func persistenceRisk(name string) string {
+	n := strings.ToLower(name)
+	words := strings.FieldsFunc(n, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+	if strings.Contains(n, "curl") || strings.Contains(n, "miner") || slices.Contains(words, "nc") || slices.Contains(words, "ncat") {
+		return "high"
+	}
+	return "low"
+}
+
+// collectLaunchd lists macOS launchd jobs by the names of their files: those installed for the machine and for each
+// user. Apple's own, under /System, are left out. Nothing is opened or changed.
+func collectLaunchd(host, root string) []map[string]any {
+	out := []map[string]any{}
+	users, _ := filepath.Glob(filepath.Join(root, "Users", "*", "Library", "LaunchAgents"))
+	dirs := append([]string{filepath.Join(root, "Library", "LaunchDaemons"), filepath.Join(root, "Library", "LaunchAgents")}, users...)
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".plist") || len(out) >= 200 {
+				continue
+			}
+			out = append(out, map[string]any{"host": host, "type": "launchd", "name": e.Name(), "risk": persistenceRisk(e.Name()), "source": "agent"})
 		}
 	}
 	return out

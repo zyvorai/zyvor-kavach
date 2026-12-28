@@ -25,7 +25,7 @@ func TestProcMissing(t *testing.T) {
 		t.Errorf("an existing root should give no warning, got %q", msg)
 	}
 	msg := procMissing(t.TempDir()+"/nope", "darwin")
-	for _, want := range []string{"/nope", "darwin", "observes no processes", "Linux-only"} {
+	for _, want := range []string{"/nope", "darwin", "observes no processes"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("warning %q should mention %q", msg, want)
 		}

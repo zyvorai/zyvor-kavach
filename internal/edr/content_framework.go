@@ -451,7 +451,7 @@ func contentEvaluateWith(reg *ContentRegistry, kind string, ev LabEvent, base Fi
 	ctx := newEvalCtx(ev) // fields are looked up and lowercased once for all rules
 	var out []Finding
 	for _, r := range rules {
-		if !r.matchCtx(ctx, true) {
+		if !ruleAppliesToOS(r.OS, ev.OS) || !r.matchCtx(ctx, true) {
 			continue
 		}
 		f := base
@@ -472,7 +472,7 @@ func contentEvaluateWith(reg *ContentRegistry, kind string, ev LabEvent, base Fi
 func contentProcessFindings(e Event) []Finding {
 	uid := e.UID
 	return contentEvaluate("process", LabEvent{Time: e.Time, Host: e.Host, UID: &uid, Executable: e.Executable,
-		ParentExe: e.ParentExe, Command: e.Command},
+		ParentExe: e.ParentExe, Command: e.Command, OS: e.OS},
 		Finding{Time: e.Time, Host: e.Host, PID: e.PID, Evidence: e})
 }
 
@@ -499,7 +499,7 @@ func contentNetworkFindings(n NetworkEvent) []Finding {
 }
 
 func contentFileFindings(e FileEvent) []Finding {
-	return FilterExcluded(contentEvaluate("file", LabEvent{Time: e.Time, Host: e.Host, Path: e.Path, Operation: e.Operation},
+	return FilterExcluded(contentEvaluate("file", LabEvent{Time: e.Time, Host: e.Host, Path: e.Path, Operation: e.Operation, OS: e.OS},
 		Finding{Time: e.Time, Host: e.Host, PID: e.PID, Evidence: Event{Time: e.Time, Host: e.Host, PID: e.PID, Command: e.Operation + " " + e.Path}}))
 }
 
