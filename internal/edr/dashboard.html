@@ -689,6 +689,10 @@ main {
 .cg .edge.cg-draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: cg-draw 600ms ease forwards; }
 @keyframes cg-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .cg .cg-in { animation: none; } .cg .edge.cg-draw { animation: none; stroke-dashoffset: 0; } .cg .node { transition: none; } }
+/* Agent session timeline */
+#ags-event-rows td:first-child { white-space: nowrap; }
+button.ags-long { white-space: normal; height: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; box-shadow: none; }
+button.ags-long[aria-expanded="true"] { display: block; }
 /* Host timeline: a lane per host; activity bars under finding dots. */
 .tl-svg .lane-bg { fill: var(--fill-tertiary); }
 .tl-svg .host-label { fill: var(--text-primary); font-size: 12px; font-family: inherit; font-weight: 600; }
@@ -1724,7 +1728,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 </style>
 </head>
 <body>
-<div class="banner" role="status"><strong>Observation only</strong> — Kavach detects and reports; it does not contain, kill, or isolate.</div>
+<div class="banner" role="status"><strong>Observation first</strong> — Kavach detects and reports; it does not contain, kill, or isolate. A host's operator can turn on blocking for AI agent sessions.</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="kavach-glyph" viewBox="0 0 64 64">
@@ -4067,11 +4071,11 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <header class="page-hero">
         <p class="apple-eyebrow">AI agents</p>
         <h1>What each coding agent session did.</h1>
-        <p class="lede">Commands, sensitive file opens and connections of the processes descended from a coding agent, with the rules they matched. Observation only. Needs the host agent started with -report-agent-sessions.</p>
+        <p class="lede">Commands, sensitive file opens and connections of the processes descended from a coding agent, with the rules they matched. Needs the host agent started with -report-agent-sessions. Nothing is blocked unless the host's operator turns blocking on.</p>
       </header>
       <div class="nx-note bh-caveat" role="note">
         <strong>Limitations</strong>
-        <ul><li>Only retained events are shown, so a long or old session appears in part.</li><li>Without the kernel sensors, short-lived commands and file opens are missed.</li><li>An agent that is renamed, or that runs inside an editor, is not recognised.</li></ul>
+        <ul><li>Only retained events are shown, so a long or old session appears in part.</li><li>Without the kernel sensors, short-lived commands and file opens are missed.</li><li>An agent that is renamed, or that runs inside an editor, is not recognised.</li><li>Blocking by the agent's tool-call hook is a guardrail against mistakes, not a security boundary.</li><li>Kernel enforcement, when the host has it on, refuses a session's reads of known credential files and changes to agent and hook settings. It is not a sandbox: it does not cover other files or secrets, the network, or work done by processes outside the session.</li></ul>
       </div>
       <p class="work-msg" id="ags-msg" role="status"></p>
       <div class="toolbar-pill nx-filters bh-fields">
@@ -8984,6 +8988,18 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     span.title = String(v);
     return span;
   }
+  // An agent's shell setup can be thousands of characters: two lines, and the rest on request.
+  function agsText(v) {
+    const text = String(v || '');
+    if (text.length <= 200) return text;
+    const b = el('button', text);
+    b.type = 'button';
+    b.className = 'ags-long';
+    b.title = 'Show or hide the rest';
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')));
+    return b;
+  }
   function agsDetail(s) {
     pgApi('/v1/agent-sessions/' + encodeURIComponent(s.id) + '?host=' + encodeURIComponent(s.host)).then((r) => {
       $('ags-detail').hidden = false;
@@ -8994,7 +9010,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       if (!fb.children.length) tableRow(fb, ['', 'No rule matched', '']);
       const seen = { host: 'host saw', agent: 'agent reported', rule: 'rule matched' };
       ((r && r.timeline) || []).forEach((t) => tableRow(eb, [agsTime(t.time), seen[t.source] || t.source, t.kind,
-        t.pid ? t.pid + (t.ppid ? ' < ' + t.ppid : '') : '', t.via || '', t.outcome || t.severity || '', t.detail || '']));
+        t.pid ? t.pid + (t.ppid ? ' < ' + t.ppid : '') : '', t.via || '', t.outcome || t.severity || '', agsText(t.detail)]));
     }).catch((e) => setMsg('ags-msg', 'Could not load the session: ' + e.message, true));
   }
   function loadAgentSessions() {

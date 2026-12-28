@@ -195,7 +195,12 @@ func checkPolicy(args []string, stdout, stderr io.Writer) int {
 		rules = []string{RuleCredentialRead, RulePipeToShell, RuleAgentConfig, RuleUnknownRemote}
 	}
 	_, _ = fmt.Fprintf(stdout, "mode: %s\n", p.Mode)
-	if p.Mode != ModeOff {
+	kernel := p.Kernel
+	if kernel == "" {
+		kernel = ModeOff
+	}
+	_, _ = fmt.Fprintf(stdout, "kernel: %s\n", kernel)
+	if p.Mode != ModeOff || kernel != ModeOff {
 		_, _ = fmt.Fprintf(stdout, "rules: %s\nallowed remotes: %s\n", strings.Join(rules, ", "), strings.Join(p.AllowedRemotes, ", "))
 	}
 	return 0

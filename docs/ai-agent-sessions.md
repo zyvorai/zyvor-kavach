@@ -1,8 +1,8 @@
 # AI agent sessions
 
 What an AI coding agent did on a Linux server or CI runner: the commands its processes ran, the sensitive files they
-opened and where they connected, grouped per session, with a few rules for risky actions. Observation only: nothing
-is blocked or killed. No prompt, no file content and no environment variable is collected. Command lines are masked
+opened and where they connected, grouped per session, with a few rules for risky actions. Observation: nothing is
+blocked or killed unless the host's operator turns on [blocking](agent-tool-blocking.md). No prompt, no file content and no environment variable is collected. Command lines are masked
 ([secret-masking.md](secret-masking.md)).
 
 ## Turn it on
@@ -99,8 +99,10 @@ shown in part; its findings stay in the finding store.
   is listed with it (`tool_calls` in the session's API reply, "agent reported" in the console). Both use the same test
   for which process is a coding agent. These are the agent's claims; everything else here is what the host saw.
   Reports without a `guid` (OpenTelemetry) are not joined.
-- **Blocking** ([agent-tool-blocking.md](agent-tool-blocking.md)) is a separate opt-in that judges a call before it
-  runs. The session rules read command lines with the same parser, but keep their own, wider lists of paths and rules:
+- **Blocking** ([agent-tool-blocking.md](agent-tool-blocking.md)) is a separate opt-in, in two forms. Hook blocking
+  judges a call before it runs; it is a guardrail against mistakes, not a security boundary. Kernel enforcement
+  refuses a session's processes access to credential and agent configuration files; its refusals are in the timeline
+  with outcome `blocked` (`would_block` in audit mode). The session rules read command lines with the same parser, but keep their own, wider lists of paths and rules:
   a finding here does not mean the call would have been refused, and the other way round.
 - **Posture** ([ai-agent-posture.md](ai-agent-posture.md)) reads how agents are configured; this shows what they did.
 
@@ -123,6 +125,7 @@ One finding per session, rule and object, and one more where the agent's own rep
 | `agent-permissions-bypass` | medium; low on a runner | the agent was started with its permission prompts off, or started another agent that way |
 | `agent-secret-then-send` | critical, high or medium | a secret was read and then something went to another machine (below) |
 | `agent-safety-disabled` | high | a write to `/etc/kavach/` (the blocking policy, its off switch, the report token), or a command that stops or disables a Kavach service or process by name |
+| `agent-kernel-refused` | high | the kernel enforcement refused a session's read or change of a protected file |
 | `agent-tool-call-blocked` | medium; low in audit mode | the agent reported that Kavach's hook refused, or in audit mode would have refused, a call |
 
 A program opening its own credential file is not a finding (ssh and its keys, kubectl and the kubeconfig, git and its

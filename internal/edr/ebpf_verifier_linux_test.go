@@ -25,8 +25,8 @@ func TestEveryBPFObjectPassesTheVerifier(t *testing.T) {
 		t.Fatal(err)
 	}
 	objs, _ := filepath.Glob(filepath.Join(dir, "kavach_*.o"))
-	if len(objs) != 5 {
-		t.Fatalf("found %d objects in %s, want 5: %v", len(objs), dir, objs)
+	if len(objs) != 6 {
+		t.Fatalf("found %d objects in %s, want 6: %v", len(objs), dir, objs)
 	}
 	for _, path := range objs {
 		name := filepath.Base(path)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build all Kavach observation-only CO-RE eBPF objects (Linux + clang required).
+# Build all Kavach CO-RE eBPF objects (Linux + clang required). They observe only, except kavach_agent_lsm (opt-in).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${KAVACH_BPF_OBJ:-$ROOT/bpf}"
@@ -47,7 +47,7 @@ if [ "${#FAILED[@]}" -gt 0 ]; then
 fi
 
 cat <<EOF
-Pin examples (observe-only — never enforce):
+Pin examples (the sensors, observe-only; kavach_agent_lsm.o is loaded only by kavach -agent-enforce):
   sudo mkdir -p /sys/fs/bpf/kavach
   sudo bpftool prog loadall $OUT_DIR/kavach_exec.o /sys/fs/bpf/kavach/exec
   sudo bpftool map pin name events /sys/fs/bpf/kavach/events

@@ -13,7 +13,7 @@ import (
 )
 
 // Observation-only eBPF platform — Falco/Tracee/Tetragon-observe style signals.
-// Never kill, isolate, drop packets, or LSM-deny.
+// Never kill, isolate or drop packets. Nothing here refuses anything; the opt-in exception is agent_enforce.go.
 
 type EBPFEvent struct {
 	ID        string    `json:"id"`

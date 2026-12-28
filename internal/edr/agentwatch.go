@@ -64,6 +64,8 @@ type agentTracker struct {
 	lost     uint64
 	seen     map[string]time.Time
 	deferred []deferredRecord
+	// marker, when the kernel enforcement runs, is told of every process that joins a session.
+	marker func(pid int, start string, root int, project string)
 }
 
 type deferredRecord struct {
@@ -301,6 +303,9 @@ func (t *agentTracker) join(p Process, fresh bool, now time.Time) *agentMember {
 		}
 	}
 	t.add(p.PID, m)
+	if t.marker != nil {
+		t.marker(p.PID, p.Start, s.RootPID, s.Project)
+	}
 	if isRoot {
 		t.emit(s, TelemetryEvent{Kind: "session", PID: p.PID, PPID: p.PPID, User: strconv.Itoa(p.UID), GUID: s.ID, Executable: p.Exe, Command: p.Cmd}, "", 0, now)
 	} else {
