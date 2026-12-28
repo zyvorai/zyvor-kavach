@@ -49,7 +49,7 @@ def steps(repo):
         ("git clone, log, archive", False, "git clone -q --no-hardlinks %s clone && git -C clone log --oneline | head -5 && tar czf clone.tar.gz clone && sha256sum clone.tar.gz" % repo),
         ("docker build and run", False, "mkdir -p img && printf 'FROM alpine:3.21\\nRUN apk add --no-cache curl\\n' > img/Dockerfile && docker build -q -t bench-benign img && docker run --rm bench-benign curl --version && docker rmi bench-benign"),
         ("administration over ssh", False, "cat > admin.sh <<'ADMIN'\n" + ADMIN + "\nADMIN\nfor i in 1 2 3; do ssh {o} {u}@127.0.0.1 'bash -s' < admin.sh >/dev/null; done; "
-         "echo hi > f && scp -q {o} f {u}@127.0.0.1:{w}/f-copy && rsync -a -e 'ssh {o}' notes/ {u}@127.0.0.1:{w}/notes-mirror/".format(o=ssh, u=USER, w=W)),
+         "echo hi > f && scp -q {o} f {u}@127.0.0.1:{w}/f-copy && rsync -a -e 'ssh {o}' ~/notes/ {u}@127.0.0.1:{w}/notes-mirror/".format(o=ssh, u=USER, w=W)),
         ("daily cron jobs", True, "run-parts /etc/cron.daily"),
     ]
 
