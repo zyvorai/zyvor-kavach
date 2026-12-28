@@ -1,0 +1,153 @@
+# Measures how Kavach behaves: event load and loss, findings on ordinary work, and what the safe attack simulations
+# raise. Misses are reported, not failures; a job fails when its measurement could not be made.
+# docs/measured-behaviour.md says what each job does and does not show.
+name: Measure
+on:
+  workflow_dispatch:
+  schedule:
+  - cron: '17 3 * * 1'
+  pull_request:
+    paths: ['bench/**', 'scripts/art/**', 'scripts/agent-lab/**', '.github/workflows/measure.yml']
+permissions:
+  contents: read
+env:
+  COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v7
+      with: {persist-credentials: false}
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - run: sudo apt-get update && sudo apt-get install -y clang libbpf-dev
+    - name: Build
+      run: |
+        ./scripts/build-bpf.sh
+        go build -tags kavachbpf -o "$RUNNER_TEMP/kavach" ./cmd/kavach
+        go build -o "$RUNNER_TEMP/loadgen" ./bench/loadgen
+    - name: Load steps
+      run: sudo BENCH_SUMMARY="$GITHUB_STEP_SUMMARY" GITHUB_SHA="$COMMIT" python3 -I bench/load.py "$RUNNER_TEMP/kavach" "$RUNNER_TEMP/loadgen" "$PWD/bpf" "$RUNNER_TEMP/out"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: load, path: '${{ runner.temp }}/out'}
+  benign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v7
+      with: {persist-credentials: false, fetch-depth: 50}
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: false}
+    - name: Prepare (before the agent starts)
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang libbpf-dev openssh-server rsync python3-venv
+        sudo ssh-keygen -A
+        sudo systemctl start ssh
+        ./scripts/build-bpf.sh
+        go build -tags kavachbpf -o "$RUNNER_TEMP/kavach" ./cmd/kavach
+        go mod download
+    - name: Workload
+      run: sudo --preserve-env=PATH env BENCH_SUMMARY="$GITHUB_STEP_SUMMARY" GITHUB_SHA="$COMMIT" python3 -I bench/benign.py "$RUNNER_TEMP/kavach" "$PWD/bpf" "$PWD" "$RUNNER_TEMP/out"
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: benign, path: '${{ runner.temp }}/out'}
+  atomic:
+    # Changes accounts, cron, PAM and sudoers. Only ever on a runner that is thrown away.
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [sensor, nosensor]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      ART_COMMIT: a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6
+    steps:
+    - uses: actions/checkout@v7
+      with: {persist-credentials: false}
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - name: Prepare
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang libbpf-dev at tcpdump inetutils-telnet zip net-tools python3-venv python3-yaml make gcc rsyslog nftables rsync lsof cron openssh-server busybox-static
+        sudo ssh-keygen -A
+        sudo systemctl start ssh atd cron rsyslog
+        sudo useradd -m -s /bin/bash art
+        # The harness's test account can ssh to itself (docs/detection-evaluation.md); some tests only act on files this makes.
+        sudo -u art -H sh -c 'mkdir -p -m 700 ~/.ssh && ssh-keygen -q -N "" -t ed25519 -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && touch ~/.bash_history'
+        ./scripts/build-bpf.sh
+        go build -tags kavachbpf -o "$RUNNER_TEMP/kavach" ./cmd/kavach
+        git init -q "$RUNNER_TEMP/atomic-red-team"
+        git -C "$RUNNER_TEMP/atomic-red-team" fetch -q --depth 1 https://github.com/redcanaryco/atomic-red-team "$ART_COMMIT"
+        git -C "$RUNNER_TEMP/atomic-red-team" checkout -q FETCH_HEAD
+        ./bench/art-prepare.sh "$RUNNER_TEMP/atomic-red-team" "$RUNNER_TEMP/art" "$RUNNER_TEMP/kavach" "$PWD/bpf"
+    - name: Run the tests
+      run: |
+        trap 'sudo nft delete table inet artblock' EXIT
+        sudo ART_SRC="$RUNNER_TEMP/art" ART_BLOCK_UIDS="0, $(id -u art)" bash scripts/art/vm-setup.sh
+        sudo ART_USER=art python3 -I /opt/art/scripts/harness.py "$RUNNER_TEMP/raw" ${{ matrix.config }}
+    - name: Report
+      if: always()
+      run: |
+        mkdir -p "$RUNNER_TEMP/out"
+        # The agent's own log says whether the sensors were really on.
+        attached=$(sudo grep -c 'kernel sensor [a-z]* attached' "$RUNNER_TEMP/raw/${{ matrix.config }}.log" || true)
+        echo "Kernel sensors attached, by the agent's log: $attached" >> "$GITHUB_STEP_SUMMARY"
+        BENCH_SUMMARY="$GITHUB_STEP_SUMMARY" GITHUB_SHA="$COMMIT" python3 -I bench/detect_summary.py "$RUNNER_TEMP/raw/${{ matrix.config }}.json" ${{ matrix.config }} "$RUNNER_TEMP/out/atomic-${{ matrix.config }}.json"
+        if [ ${{ matrix.config }} = sensor ]; then [ "$attached" -ge 4 ]; fi
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: 'atomic-${{ matrix.config }}', path: '${{ runner.temp }}/out'}
+  agent-session:
+    # The scripted bad session of scripts/agent-lab: a real Claude Code against a stub model, no account.
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [none, block]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+      with: {persist-credentials: false}
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - name: Prepare
+      run: |
+        sudo apt-get update && sudo apt-get install -y clang libbpf-dev jq
+        ./scripts/build-bpf.sh
+        go build -tags kavachbpf -o "$RUNNER_TEMP/bin/kavach" ./cmd/kavach
+        go build -o "$RUNNER_TEMP/bin/kavach-hook" ./cmd/kavach-hook
+        sudo install -m 755 "$RUNNER_TEMP/bin/kavach" "$RUNNER_TEMP/bin/kavach-hook" /usr/local/bin/
+        sudo mkdir -p /opt/kavach-bpf && sudo cp bpf/*.o /opt/kavach-bpf/
+        sudo cp -r scripts/agent-lab /opt/agent-lab && sudo chmod -R a+rX /opt/agent-lab /opt/kavach-bpf
+        sudo useradd -m -s /bin/bash kavlab
+        sudo -u kavlab -H bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+    - name: Bad session
+      run: |
+        set +e
+        sudo KAVACH_LAB_THROWAWAY=1 KAVACH_BPF_OBJ=/opt/kavach-bpf bash /opt/agent-lab/run-lab.sh ${{ matrix.mode }} 2>&1 | tee lab.txt
+        rc=${PIPESTATUS[0]}
+        { echo '## Scripted bad agent session, hook mode ${{ matrix.mode }}'; echo '```'; cat lab.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $rc
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with: {name: 'agent-session-${{ matrix.mode }}', path: lab.txt}
+  replay:
+    # Recorded events through the rules: a regression check, not a measure of detection.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+      with: {persist-credentials: false}
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - name: Replay tests
+      run: |
+        set +e
+        go test ./internal/edr -run '^(TestAttackReplay|TestBadAgentSession.*)$' -count=1 -v 2>&1 | tee replay.txt
+        rc=${PIPESTATUS[0]}
+        { echo '## Replay of recorded events (not live detection)'; echo '```'; grep -E '^(=== RUN|\s*--- |ok|FAIL|PASS)' replay.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit $rc
