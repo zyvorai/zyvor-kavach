@@ -21,6 +21,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 func init() {
@@ -71,6 +74,14 @@ func enforceHelper() {
 			if out, err = exec.Command(arg(1), f[2:]...).CombinedOutput(); err != nil {
 				err = fmt.Errorf("%w: %s", err, strings.ReplaceAll(string(out), "\n", " "))
 			}
+		case "bpf": // the system call itself: create a one-entry array map
+			attr := struct{ typ, key, value, entries uint32 }{2, 4, 4, 1}
+			fd, _, errno := syscall.Syscall(unix.SYS_BPF, 0, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr))
+			if errno != 0 {
+				err = errno
+			} else {
+				_ = syscall.Close(int(fd))
+			}
 		case "signal":
 			pid, _ := strconv.Atoi(arg(1))
 			err = syscall.Kill(pid, syscall.SIGCONT)
@@ -94,7 +105,12 @@ type helper struct {
 
 func startHelper(t *testing.T) *helper {
 	t.Helper()
-	cmd := exec.Command("/proc/self/exe", "-test.run=^$")
+	return startHelperAt(t, "/proc/self/exe")
+}
+
+func startHelperAt(t *testing.T, program string) *helper {
+	t.Helper()
+	cmd := exec.Command(program, "-test.run=^$")
 	cmd.Env = append(os.Environ(), "KAVACH_ENFORCE_HELPER=1")
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -263,6 +279,8 @@ func TestKernelEnforcementRefuses(t *testing.T) {
 	h.expect(t, "denied", "read", l.home+"/.git-credentials")
 
 	// The enforcement itself.
+	h.expect(t, "denied", "bpf")
+	outside.expect(t, "ok", "bpf")
 	h.expect(t, "denied", "signal", strconv.Itoa(os.Getpid()))
 	outside.expect(t, "ok", "signal", strconv.Itoa(os.Getpid()))
 }
@@ -271,17 +289,14 @@ func TestKernelEnforcementRefuses(t *testing.T) {
 func TestKernelEnforcementMarksByProgramName(t *testing.T) {
 	l := newEnforceLab(t)
 	l.start(t)
-	cat, err := os.ReadFile("/bin/cat")
+	// The helper under an agent's name. Not a copy of a system tool: some are one binary that looks at its name.
+	self, err := os.ReadFile("/proc/self/exe")
 	must(t, err)
 	agent := filepath.Dir(l.aside) + "/bin/codex"
-	must(t, os.WriteFile(agent, cat, 0755))
-	out, err := exec.Command(agent, l.home+"/.aws/credentials").CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "not permitted") {
-		t.Errorf("read by an agent: %v %s", err, out)
-	}
-	if out, err := exec.Command("/bin/cat", l.home+"/.aws/credentials").CombinedOutput(); err != nil {
-		t.Errorf("read by another program: %v %s", err, out)
-	}
+	must(t, os.WriteFile(agent, self, 0755))
+	cred := l.home + "/.aws/credentials"
+	startHelperAt(t, agent).expect(t, "denied", "read", cred)
+	startHelper(t).expect(t, "ok", "read", cred)
 }
 
 func TestKernelEnforcementModesAndOffSwitch(t *testing.T) {
@@ -363,6 +378,29 @@ func TestKernelEnforcementWhenTheAgentExits(t *testing.T) {
 		s, _ := h.out.ReadString('\n')
 		return strings.TrimSpace(s) == "ok"
 	})
+}
+
+// With two instances attached, as during a restart, a refusal by either one stands, whichever came first.
+func TestKernelEnforcementTwoInstances(t *testing.T) {
+	for _, order := range [][2]string{{"block", "audit"}, {"audit", "block"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			l := newEnforceLab(t)
+			l.set(t, `{"mode":"off","kernel":"`+order[0]+`"}`)
+			l.start(t)
+			first := l.e
+			h := l.session(t)
+			second := &enforceLab{home: l.home, project: l.project, policy: l.policy + ".second", log: l.log, scanner: l.scanner}
+			second.set(t, `{"mode":"off","kernel":"`+order[1]+`"}`)
+			second.start(t)
+			t.Cleanup(second.e.Close)
+			second.e.member(h.cmd.Process.Pid, "", h.cmd.Process.Pid, l.project)
+			if first.Mode() != order[0] || second.e.Mode() != order[1] {
+				t.Fatal(first.Mode(), second.e.Mode())
+			}
+			h.expect(t, "denied", "read", l.home+"/.aws/credentials")
+			h.expect(t, "denied", "bpf")
+		})
+	}
 }
 
 // The system's login programs still read the password database for a session; the session itself does not.

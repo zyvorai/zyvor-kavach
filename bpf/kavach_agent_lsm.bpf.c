@@ -689,14 +689,15 @@ int BPF_PROG(kavach_ptrace, struct task_struct *child, unsigned int how, int ret
 	return record(m, OP_GUARD, 0, md);
 }
 
+/* No previous return value here, unlike the programs above: the hook has a fourth argument since Linux 6.15, so
+   where that value sits depends on the kernel. Nothing is lost by not reading it: the kernel does not run this
+   program when a BPF program before it on the hook has refused, and returning 0 cannot undo another refusal. */
 SEC("lsm/bpf")
-int BPF_PROG(kavach_bpf, int cmd, void *attr, unsigned int size, int ret)
+int BPF_PROG(kavach_bpf)
 {
 	struct mark *m;
 	__u32 md = mode();
 
-	if (ret)
-		return ret;
 	if (md == MODE_OFF)
 		return 0;
 	m = current_mark();

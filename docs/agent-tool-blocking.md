@@ -173,7 +173,7 @@ processes of AI agent sessions and to no others. Off by default.
 ### Requirements
 
 - Linux with `bpf` in `/sys/kernel/security/lsm`. Several distributions build BPF LSM but do not activate it (Ubuntu
-  24.04 does not): add `bpf` to the existing `lsm=` list on the kernel command line and reboot. When it is missing the
+  24.04 does not; the 26.04 cloud image does): add `bpf` to the existing `lsm=` list on the kernel command line and reboot. When it is missing the
   agent says so at start, loads nothing and carries on observing.
 - The host agent built with `-tags kavachbpf`, run as root (or with `CAP_BPF` and `CAP_PERFMON`), with
   `-report-agent-sessions`, and `kavach_agent_lsm.o` from `scripts/build-bpf.sh`.
@@ -287,10 +287,10 @@ for what a session is meant to use.
 
 ### What was run
 
-On one throwaway VM (Ubuntu 24.04, kernel 6.8, arm64, ext4): the verifier load of the programs; tests that attach
+On throwaway VMs (Ubuntu 24.04, kernel 6.8, and Ubuntu 26.04, kernel 7.0; both arm64, ext4): the verifier load of the programs; tests that attach
 them and check, with direct file operations from a marked process, what is refused and what is not, audit mode, the
 off switch, `allow_paths`, inheritance, persistence and detach; and `scripts/agent-lab` with `KAVACH_LAB_KERNEL` set
-to `off`, `audit` and `block`, with Claude Code 2.1.358 and a stub in place of the model API. In block mode Claude
-Code ran the session and was refused the credential file and the writes to the project's settings. Not run: x86_64,
-other kernels and distributions, Codex and other agents, containers and Kubernetes, weeks of real work, and any
+to `off`, `audit` and `block` (on both), with Claude Code 2.1.358 and a stub in place of the model API. In block mode Claude
+Code ran the session and was refused the credential file and the writes to the project's settings. CI loads the programs and
+runs the kernel tests on its own x86_64 and arm64 runners. Not run: other kernels and distributions, Codex and other agents, containers and Kubernetes, weeks of real work, and any
 measure of the cost per file open.
