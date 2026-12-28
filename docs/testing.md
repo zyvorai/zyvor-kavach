@@ -15,6 +15,17 @@ statistical and size-bound coverage. Run them both before releasing.
 `go-full` runs `go test ./...` without `-race`. `scripts/smoke.sh` is a much smaller local check (tests, vet, build
 of the binaries and a narrow race subset); it is not a substitute for the two full runs.
 
+## The agent lab
+
+`scripts/agent-lab/run-lab.sh` runs a scripted bad session with a real Claude Code, a stub in place of the model API,
+and a Kavach server and agent with the kernel sensors, then checks what was recorded, flagged and refused. It needs no
+model access and no credential. Run it as root **in a throwaway Linux VM only**; the script header says what it needs
+and changes. It is not run in CI. The same calls without a kernel or an agent are `TestBadAgentSession`.
+
+```bash
+KAVACH_LAB_THROWAWAY=1 KAVACH_BPF_OBJ=/path/to/objects scripts/agent-lab/run-lab.sh block
+```
+
 ## Fast loops while editing docs or CLI surface
 
 ```bash

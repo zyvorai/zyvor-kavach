@@ -209,7 +209,7 @@ func writes(c shellCommand) []string {
 	name, args := c.program()
 	ops := operands(args)
 	switch name {
-	case "tee", "rm", "mv", "truncate", "shred", "unlink":
+	case "tee", "rm", "mv", "truncate", "shred", "unlink", "touch":
 		paths = append(paths, ops...)
 	case "chmod", "chown":
 		if len(ops) > 0 {
