@@ -2,6 +2,8 @@
 package edr
 
 import (
+	"encoding/binary"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -25,6 +27,7 @@ const (
 	agentRatePerMinute = 1200 // events one session may report in a minute
 	agentExecDedup     = time.Minute
 	agentFileDedup     = 5 * time.Minute
+	agentConnDedup     = 5 * time.Minute
 	agentGoneKeep      = 10 * time.Minute // an ended member still explains its process group and late records
 	agentAncestorDepth = 30
 )
@@ -499,13 +502,63 @@ func (t *agentTracker) file(ev KernelEvent, now time.Time) bool {
 	if live, err := os.Readlink(filepath.Join(t.root, strconv.Itoa(pid), "exe")); err == nil {
 		exe = live
 	}
+	// Keyed by program, not thread name: one read by a threaded agent opens the file from several threads.
 	t.emit(s, TelemetryEvent{Kind: "file", PID: pid, GUID: ProcessGUID(t.host, pid, m.start), User: strconv.Itoa(int(ev.UID)),
-		Executable: exe, Command: ev.Comm, Path: p, Operation: op, Via: m.mcp}, "f\x00"+ev.Comm+"\x00"+p+"\x00"+op, agentFileDedup, now)
+		Executable: exe, Command: ev.Comm, Path: p, Operation: op, Via: m.mcp}, "f\x00"+exe+"\x00"+p+"\x00"+op, agentFileDedup, now)
 	return true
 }
 
-// connections reports the outbound connections members hold now. A connection that opened and closed between two
-// calls is not seen.
+// reportedConnection says whether a destination is worth an event: not this machine, not a name lookup.
+func reportedConnection(ip string, port int) bool {
+	return port != 0 && port != 53 && !isLoopbackIP(ip)
+}
+
+func (t *agentTracker) emitConnect(m *agentMember, pid int, exe, ip string, port int, op string, now time.Time) {
+	t.emit(m.session, TelemetryEvent{Kind: "connect", PID: pid, GUID: ProcessGUID(t.host, pid, m.start), Executable: exe,
+		DestIP: ip, DestPort: port, Operation: op, Via: m.mcp}, "c\x00"+strconv.Itoa(pid)+"\x00"+hostPort(ip, port), agentConnDedup, now)
+}
+
+// kernelConnect takes a connect() call from the net sensor (IPv4 only), which also sees connections too short for a
+// poll. It is a call, not a connection: it may have failed.
+func (t *agentTracker) kernelConnect(ev KernelEvent, now time.Time) {
+	if ev.DAddr == 0 {
+		return
+	}
+	var ip [4]byte
+	binary.LittleEndian.PutUint32(ip[:], ev.DAddr) // the address bytes in network order
+	if !reportedConnection(net.IP(ip[:]).String(), int(ev.DPort)) {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.members) == 0 {
+		return
+	}
+	if !t.connect(ev, now) {
+		t.hold(deferredRecord{ev: ev, at: now})
+	}
+}
+
+// connect reports a connect() call if its process is in a session; false means the process is not known to be.
+func (t *agentTracker) connect(ev KernelEvent, now time.Time) bool {
+	pid := int(ev.PID)
+	m := t.members[pid]
+	if m == nil {
+		if p, err := readProcess(t.root, pid); err == nil {
+			m = t.join(p, false, now)
+		}
+	}
+	if m == nil {
+		return false
+	}
+	var ip [4]byte
+	binary.LittleEndian.PutUint32(ip[:], ev.DAddr)
+	t.emitConnect(m, pid, m.exe, net.IP(ip[:]).String(), int(ev.DPort), "attempt", now)
+	return true
+}
+
+// connections reports the outbound connections members hold now. Without the net sensor, a connection that opened
+// and closed between two calls is not seen.
 func (t *agentTracker) connections(now time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -542,11 +595,10 @@ func (t *agentTracker) connections(now time.Time) {
 		m := t.members[pid]
 		for _, inode := range inodes {
 			k, ok := table[inode]
-			if !ok || isLoopbackIP(k.remoteIP) || k.remotePort == 53 {
+			if !ok || !reportedConnection(k.remoteIP, k.remotePort) {
 				continue
 			}
-			t.emit(m.session, TelemetryEvent{Kind: "connect", PID: pid, GUID: ProcessGUID(t.host, pid, m.start), Executable: m.exe,
-				DestIP: k.remoteIP, DestPort: k.remotePort, Via: m.mcp}, "c\x00"+hostPort(k.remoteIP, k.remotePort), 24*time.Hour, now)
+			t.emitConnect(m, pid, m.exe, k.remoteIP, k.remotePort, "", now)
 		}
 	}
 }
@@ -571,7 +623,11 @@ func (t *agentTracker) drain(now time.Time) (out []TelemetryEvent, lost uint64) 
 		held = rest
 	}
 	for _, d := range held {
-		if d.proc.PID == 0 {
+		switch {
+		case d.proc.PID != 0:
+		case d.ev.Type == kernelEvtNet:
+			t.connect(d.ev, d.at)
+		default:
 			t.file(d.ev, d.at)
 		}
 	}

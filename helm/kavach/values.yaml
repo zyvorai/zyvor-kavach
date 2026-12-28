@@ -303,7 +303,7 @@ agent:
   selfTest: false
   # Report what AI coding agents do, per session (docs/ai-agent-sessions.md). Off by default. Observation only.
   # Complete only with ebpf.enabled, ebpf.exits and ebpf.sensors: "exec,file"; without them, short-lived
-  # commands and file opens are missed.
+  # commands and file opens are missed. Add "net" to the sensors for short connections.
   reportAgentSessions: false
   watchFiles: ""
   interval: 3s

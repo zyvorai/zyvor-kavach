@@ -4086,7 +4086,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
           <table><thead><tr><th>Severity</th><th>Rule</th><th>What happened</th></tr></thead><tbody id="ags-finding-rows"></tbody></table>
         </div>
         <div class="table-wrap">
-          <table><thead><tr><th>Time</th><th>Kind</th><th>Process id</th><th>MCP server</th><th>Detail</th></tr></thead><tbody id="ags-event-rows"></tbody></table>
+          <table><thead><tr><th>Time</th><th>Source</th><th>Kind</th><th>Process id</th><th>MCP server</th><th>Outcome</th><th>Detail</th></tr></thead><tbody id="ags-event-rows"></tbody></table>
         </div>
       </div>
     </section>
@@ -8992,13 +8992,9 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       fb.replaceChildren(); eb.replaceChildren();
       ((r && r.findings) || []).forEach((f) => tableRow(fb, [f.severity, f.rule, f.description]));
       if (!fb.children.length) tableRow(fb, ['', 'No rule matched', '']);
-      ((r && r.tool_calls) || []).forEach((c) => tableRow(eb, [agsTime(c.time), 'agent reported', c.pid || '', '', (c.key || '') + ' ' + (c.operation || '') + ' ' + (c.command || c.path || c.target || '')]));
-      ((r && r.events) || []).forEach((e) => {
-        let detail = e.command || '';
-        if (e.kind === 'file') detail = (e.command || '') + ' ' + (e.operation || '') + ' ' + (e.path || '');
-        if (e.kind === 'connect') detail = (e.dest_ip || '') + ' port ' + (e.dest_port || '');
-        tableRow(eb, [agsTime(e.time), e.kind, e.pid, e.via || '', detail]);
-      });
+      const seen = { host: 'host saw', agent: 'agent reported', rule: 'rule matched' };
+      ((r && r.timeline) || []).forEach((t) => tableRow(eb, [agsTime(t.time), seen[t.source] || t.source, t.kind,
+        t.pid ? t.pid + (t.ppid ? ' < ' + t.ppid : '') : '', t.via || '', t.outcome || t.severity || '', t.detail || '']));
     }).catch((e) => setMsg('ags-msg', 'Could not load the session: ' + e.message, true));
   }
   function loadAgentSessions() {
