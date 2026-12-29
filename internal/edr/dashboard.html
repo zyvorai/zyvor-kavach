@@ -1728,7 +1728,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
 </style>
 </head>
 <body>
-<div class="banner" role="status"><strong>Observation first</strong> — Kavach detects and reports; it does not contain, kill, or isolate. A host's operator can turn on blocking for AI agent sessions.</div>
+<div class="banner" role="status"><strong>Observation first</strong> — Kavach detects and reports. It kills a process or isolates a host only where that host's operator has turned it on, and only on an approved order. A host's operator can also turn on blocking for AI agent sessions.</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="kavach-glyph" viewBox="0 0 64 64">
@@ -1743,7 +1743,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     <svg class="login-logo" width="64" height="64" role="img" aria-label="Kavach"><use href="#kavach-glyph"/></svg>
     <p class="eyebrow">Kavach</p>
     <h1>Security without compromise.</h1>
-    <p class="login-lede">Detect and report. Never contain.</p>
+    <p class="login-lede">Detect and report. You decide what may act.</p>
   </div>
   <form class="login-card" id="loginform" novalidate>
     <div class="login-group">
@@ -2161,11 +2161,38 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <header class="page-hero">
         <p class="apple-eyebrow">Host management</p>
         <h1>Endpoints</h1>
-        <p class="lede">Host inventory and containment requests (ledger only — never enforced).</p>
+        <p class="lede">Host inventory, response orders, and containment requests (a ledger only — a request is never enforced).</p>
       </header>
+      <div class="work-panel" style="margin-bottom:16px">
+        <h3>Kill a process or isolate a host</h3>
+        <p class="hint">These act on the host. They work only where the host's own operator has turned them on there, and an administrator has to approve each order. Isolation ends by itself when its time is up or the host loses this server.</p>
+        <p class="hint" id="response-hosts" role="status"></p>
+        <div class="work-grid">
+          <div class="field"><label for="response-host">Host</label>
+            <input class="input-field" id="response-host" type="text" placeholder="hostname" autocomplete="off"></div>
+          <div class="field"><label for="response-action">Action</label>
+            <select class="select-field" id="response-action"><option value="kill">Kill a process</option><option value="isolate">Isolate from the network</option><option value="release">End isolation</option></select></div>
+          <div class="field"><label for="response-pid">Process ID (kill)</label>
+            <input class="input-field" id="response-pid" type="number" min="2" autocomplete="off"></div>
+          <div class="field"><label for="response-start">Process start (kill)</label>
+            <input class="input-field" id="response-start" type="text" placeholder="process_start from the event" autocomplete="off"></div>
+          <div class="field"><label for="response-minutes">Minutes (isolate)</label>
+            <input class="input-field" id="response-minutes" type="number" min="1" max="240" value="15" autocomplete="off"></div>
+          <div class="field field--wide"><label for="response-note">Reason</label>
+            <input class="input-field" id="response-note" type="text" placeholder="Why" autocomplete="off"></div>
+        </div>
+        <div class="work-actions"><button type="button" class="primary" id="response-btn">Request order</button></div>
+        <p class="work-msg" id="response-msg" role="status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Requested</th><th>Host</th><th>Order</th><th>By</th><th>Status</th><th>Result</th><th></th></tr></thead>
+            <tbody id="response-rows"></tbody>
+          </table>
+        </div>
+      </div>
       <div class="work-panel">
         <h3>Containment request</h3>
-        <p class="hint">Records an analyst request. Kavach never isolates the host.</p>
+        <p class="hint">Records an analyst request for the people who run the network. Recording or approving it does nothing to the host.</p>
         <div class="work-grid">
           <div class="field">
             <label for="contain-host">Host</label>
@@ -2196,7 +2223,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       </div>
       <div class="work-panel" style="margin-top:16px">
         <h3>Request ledger</h3>
-        <p class="hint">Approvals and history. Approving records a decision; Kavach does not act on any host.</p>
+        <p class="hint">Approvals and history. Approving here records a decision; it does not act on any host.</p>
         <div class="work-grid">
           <div class="field"><label for="contain-filter">Show</label>
             <select class="select-field" id="contain-filter"><option value="">All</option><option value="recorded">Awaiting decision</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option></select></div>
@@ -2608,7 +2635,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <header class="page-hero">
         <p class="apple-eyebrow">Posture</p>
         <h1>Observe. Live.</h1>
-        <p class="lede">MITRE ATT&amp;CK coverage, compliance grade, and a live detection feed. Read-only — Kavach never contains.</p>
+        <p class="lede">MITRE ATT&amp;CK coverage, compliance grade, and a live detection feed. This page is read-only.</p>
       </header>
       <div class="apple-metric-band" aria-label="Observe summary">
         <div><span>ATT&amp;CK coverage</span><b id="obs-cov">—</b></div>
@@ -2798,7 +2825,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       <header class="page-hero">
         <p class="apple-eyebrow">Access</p>
         <h1>API tokens. One per person.</h1>
-        <p class="lede">The shared console token names nobody. A personal token belongs to one person, has a role and an expiry, and can be revoked on its own. Tokens only read and report; nothing here contains or changes a host.</p>
+        <p class="lede">The shared console token names nobody. A personal token belongs to one person, has a role and an expiry, and can be revoked on its own. A read-only token only reads. A token with write permission can ask for a response order, and an administrator token can approve one, on hosts that turned response on.</p>
       </header>
       <div class="work-panel" id="tok-work">
         <h3>New token</h3>
@@ -5468,7 +5495,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     if (typeof enhancePage === 'function') setTimeout(enhancePage, 0);
     if (current === 'xdr' && typeof loadXdr === 'function') loadXdr();
     if (current === 'fleet' && typeof loadK8sAssets === 'function') loadK8sAssets();
-    if (current === 'hosts' && typeof loadContainLedger === 'function') loadContainLedger();
+    if (current === 'hosts' && typeof loadContainLedger === 'function') { loadContainLedger(); loadResponse(); }
     if (current === 'hosts' && typeof loadOfflineVMs === 'function') loadOfflineVMs();
     if (current === 'alerts' && typeof loadAlerts === 'function') loadAlerts();
     if (current !== 'tokens' && typeof tokHide === 'function') tokHide();
@@ -6633,6 +6660,71 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     }
   }
 
+  async function loadResponse() {
+    const tb = $('response-rows');
+    let data;
+    try { data = await request('/v1/response'); }
+    catch (e) { listEmpty(tb, 7, 'Response orders unavailable', e.message || 'Request failed', '', null); return; }
+    const able = (data.hosts || []).filter((h) => h.online && (h.kill || h.isolate));
+    $('response-hosts').textContent = !data.enabled ? 'Off on this server (KAVACH_RESPONSE is not set).'
+      : !able.length ? 'No host has response turned on and is online.'
+      : 'Turned on: ' + able.map((h) => h.host + ' (' + [h.kill ? 'kill' : '', h.isolate ? 'isolate' : ''].filter(Boolean).join(', ') + (h.isolated ? '; isolated now' : '') + ')').join(' · ');
+    $('response-btn').disabled = !data.enabled;
+    if (!(data.commands || []).length) { listEmpty(tb, 7, 'No orders', 'Nothing has been ordered.', '', null); return; }
+    tb.replaceChildren();
+    data.commands.forEach((c) => {
+      const acts = el('div', '', 'work-actions');
+      if (c.status === 'requested') {
+        [['approve', 'Approve'], ['reject', 'Reject']].forEach((d) => {
+          const b = el('button', d[1], 'apple-text-link');
+          b.type = 'button';
+          b.addEventListener('click', () => decideResponse(c, d[0]));
+          acts.appendChild(b);
+        });
+      }
+      const what = c.action === 'kill' ? 'kill pid ' + c.pid : c.action === 'isolate' ? 'isolate ' + c.minutes + ' min' : 'end isolation';
+      tableRow(tb, [fmtLocal(c.requested), c.host, what + (c.note ? ' · ' + c.note : ''), c.requested_by, c.status, c.result || '', acts]);
+    });
+  }
+
+  async function decideResponse(c, decision) {
+    const msg = $('response-msg');
+    const body = { decision: decision };
+    if (decision === 'approve') {
+      const typed = window.prompt('This acts on the host. Type the host name (' + c.host + ') to approve:');
+      if (typed === null) return;
+      body.confirm = typed.trim();
+    }
+    try {
+      await wsFetch('/v1/response/commands/' + encodeURIComponent(c.id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      msg.className = 'work-msg is-ok';
+      msg.textContent = decision === 'approve' ? 'Approved. The host collects it within a few seconds.' : 'Rejected';
+    } catch (e) {
+      msg.className = 'work-msg is-error';
+      msg.textContent = e.message || 'Decision failed';
+    }
+    loadResponse();
+  }
+
+  async function requestResponse() {
+    const msg = $('response-msg');
+    const action = $('response-action').value;
+    const body = { host: ($('response-host').value || '').trim(), action: action, note: ($('response-note').value || '').trim() };
+    if (action === 'kill') { body.pid = Number($('response-pid').value); body.process_start = ($('response-start').value || '').trim(); }
+    if (action === 'isolate') body.minutes = Number($('response-minutes').value);
+    try {
+      await wsFetch('/v1/response/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      msg.className = 'work-msg is-ok';
+      msg.textContent = 'Requested. Nothing happens until it is approved.';
+    } catch (e) {
+      msg.className = 'work-msg is-error';
+      msg.textContent = e.message || 'Failed';
+    }
+    loadResponse();
+  }
+
   async function loadContainLedger() {
     const tb = $('contain-rows');
     let list;
@@ -7193,6 +7285,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
   $('k8s-kind').addEventListener('change', renderK8sAssets);
   $('hunt-run').addEventListener('click', runHunt);
   $('contain-btn').addEventListener('click', requestContainment);
+  $('response-btn').addEventListener('click', requestResponse);
   $('contain-filter').addEventListener('change', loadContainLedger);
   $('rtr-run').addEventListener('click', runRTR);
   $('ai-chat-send').addEventListener('click', sendAIChat);

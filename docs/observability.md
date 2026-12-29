@@ -1,6 +1,6 @@
 # Observability & posture
 
-Unless a section says otherwise the endpoints here are read-only. Kavach observes; it never contains.
+Unless a section says otherwise the endpoints here are read-only. These endpoints never act on a host.
 Writes described below (alert rules, feeds, notes, tuning, retention, SLO targets) change Kavach's own
 configuration or ledgers only, never a host.
 

@@ -424,6 +424,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	RegisterTelemetryRoutes(mux, token, store, registry)
 	registerAIPostureRoutes(mux, token, store, registry)
 	registerSelfTestRoutes(mux, token, store, registry)
+	registerResponseRoutes(mux, token, store, registry)
 	registerHuntSeq(mux, token, store)
 	incidents, incidentErr := NewIncidentStore(store)
 	if incidentErr != nil {

@@ -4,7 +4,7 @@ Last researched: 2026-11-13. Research-only; no engine behaviour changed. Data is
 
 > Competitor cells come from public vendor documentation and may be out of date or incomplete. Pages were read on the access date; SentinelOne and the Cortex XDR admin guide were blocked or unavailable. **Not doc.** means not found on the pages read, not that the capability is absent. Cells marked `(U)` are UNVERIFIED. Kavach cells come from this repository, with evidence below.
 
-Products: CrowdStrike Falcon, SentinelOne Singularity, Microsoft Defender XDR, Elastic Security, Wazuh, Velociraptor, osquery + Fleet, Sysmon, Cortex XDR, Trend Vision One. Response and containment are out of scope for Kavach by design: it observes and reports and never contains, kills, or blocks.
+Products: CrowdStrike Falcon, SentinelOne Singularity, Microsoft Defender XDR, Elastic Security, Wazuh, Velociraptor, osquery + Fleet, Sysmon, Cortex XDR, Trend Vision One. Response and containment were out of scope, when this was written, for Kavach by design: it observes and reports and never contains, kills, or blocks.
 
 ## Capability matrix
 

@@ -52,11 +52,11 @@ function Chapter({eyebrow, title, body, shot, tone = 'light'}: ChapterProps): Re
 const STATS: {n: string; label: string}[] = [
   {n: '1,567', label: 'detection rules in 20 packs'},
   {n: '437', label: 'read-only tools for AI agents over MCP'},
-  {n: '0', label: 'processes killed, hosts isolated or connections blocked'},
+  {n: '0', label: 'actions on a host until its operator turns them on'},
 ];
 
 const PRINCIPLES: {title: string; body: string}[] = [
-  {title: 'Observation only', body: 'Findings, ledgers and exports. Containment stays a request ledger; nothing is killed or isolated, and nothing is blocked unless you opt a host in to refusing risky AI agent tool calls.'},
+  {title: 'Observation first', body: 'Findings, ledgers and exports. Killing a process, isolating a host or refusing a risky AI agent tool call happens only where the host\'s operator has turned it on.'},
   {title: 'Offline by design', body: 'You send audit logs, SBOMs and messages. Kavach reads them offline. It never calls a cloud API, scans a host or fetches a link.'},
   {title: 'Their own sign-in', body: 'Give each person a login and a role. Viewers are read-only on every endpoint, and every change names who made it.'},
   {title: 'Evidence or silence', body: 'The investigation step keeps a claim only if it cites a finding or event. A model can phrase it. It cannot invent it.'},
@@ -90,7 +90,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={`${siteConfig.title}. See every threat. Touch nothing.`}
-      description="Kavach. Observation-first endpoint, cloud and AI security. Detect and report. Never contain.">
+      description="Kavach. Observation-first endpoint, cloud and AI security. Detect and report. You decide what may act.">
       <main className="kv">
         <section className="kv-hero" aria-label="Kavach">
           <p className="kv-hero__brand">Kavach</p>
@@ -99,8 +99,8 @@ export default function Home(): ReactNode {
           </h1>
           <p className="kv-hero__lede">
             Observation-first security for endpoints, cloud and AI agents.
-            Kavach detects and reports. It never contains. Refusing a risky AI agent tool call is
-            opt-in and off by default.
+            Kavach detects and reports. Acting on a host (kill, isolate, refusing a risky AI agent
+            tool call) is opt-in and off by default.
           </p>
           <div className="kv-cta">
             <Link className="kv-btn kv-btn--primary" to="/docs/intro">Get started</Link>

@@ -240,7 +240,7 @@ Kavach will **not**:
 - Quarantine files  
 - Drop packets (Netra may, under its own lease model — Kavach only mirrors observe APIs)
 
-Containment and RTR execute paths are ledgers / allowlists for investigation, not enforcement.
+Containment and RTR execute paths are ledgers / allowlists for investigation, not enforcement. Killing a process or isolating a host is a separate opt-in (docs/response.md in the repository), off by default.
 
 ---
 

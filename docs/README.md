@@ -1,7 +1,8 @@
 # Kavach documentation
 
-Start here if you cloned the repo and want the full story. Kavach is observation-only: it detects, scores and
-explains, and never contains, kills or isolates. It blocks nothing unless you opt a host in to
+Start here if you cloned the repo and want the full story. Kavach is observation-first: it detects, scores and
+explains, and kills a process or isolates a host only on an approved order to a host that turned
+[response actions](response.md) on. It blocks nothing unless you opt a host in to
 [blocking risky AI agent actions](agent-tool-blocking.md), which is off by default. Measured detection rates and scores in these docs come
 from synthetic corpora and heuristics; treat them as evidence about this software, not a guarantee about your
 environment.
@@ -106,6 +107,7 @@ Published site (synced from these files): https://zyvorai.github.io/zyvor-kavach
 | [security-review.md](security-review.md) | Security review of Kavach itself, accepted risks and what was not reviewed |
 | [secret-masking.md](secret-masking.md) | Masking of tokens and passwords in command lines, and its limits |
 | [self-test.md](self-test.md) | Opt-in self-test probes: what runs on a host, how findings are matched and kept apart |
+| [response.md](response.md) | Opt-in response actions, off by default: kill a process, isolate a host |
 | [agent-tool-blocking.md](agent-tool-blocking.md) | Opt-in blocking, off by default: tool-call hook (guardrail) and kernel enforcement |
 | [agent-tool-events.md](agent-tool-events.md) | What AI coding agents report about their tool calls (opt-in) |
 | [verification-log.md](verification-log.md) | Which research claims were verified against sources, and which are still unverified |

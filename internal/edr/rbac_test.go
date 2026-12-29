@@ -39,6 +39,8 @@ var rbacAnalystDenied = []string{
 	"/v1/case-templates", "/v1/case-templates/", "/v1/fleet/slo", "/v1/posture/trend/config",
 	// Ordering a probe on a host is for administrators; the agent routes are for agents.
 	"/v1/selftest/",
+	// Approving a response order is for administrators; its agent routes are for agents.
+	"/v1/response/commands/", "/v1/response/agent/",
 }
 
 func listed(path string, list []string) bool {

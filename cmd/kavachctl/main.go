@@ -3,7 +3,7 @@
 
 // Command kavachctl is the Zyvor Kavach operator CLI — sister to netractl.
 // Observation-only: it reads the controller HTTP API and never instructs
-// contain/kill/isolate.
+// contain/kill/isolate (response orders are placed in the console or by API).
 package main
 
 import (

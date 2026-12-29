@@ -85,7 +85,7 @@ var routeRules = []struct{ pattern, perm string }{
 	{"/v1/cloudflare/policy", permWrite},
 	{"/v1/zscaler/policy", permWrite},
 	{"/v1/connectors", permWrite},
-	{"/v1/containment", permWrite}, // a request ledger: Kavach never enforces containment
+	{"/v1/containment", permWrite}, // a request ledger: nothing in it is enforced
 	{"/v1/containment/", permWrite},
 	{"/v1/content/", permWrite},
 	{"/v1/deception/", permWrite},
@@ -116,6 +116,8 @@ var routeRules = []struct{ pattern, perm string }{
 	{"/v1/regression/", permWrite},
 	{"/v1/regulatory/", permWrite},
 	{"/v1/reports/", permWrite},
+	{"/v1/response/commands", permWrite}, // asking; approving is below
+	{"/v1/response/commands/", permAdmin},
 	{"/v1/rtr/", permWrite}, // read-only command ledger
 	{"/v1/rules", permWrite},
 	{"/v1/rules/", permWrite},
@@ -207,7 +209,7 @@ func agentRoute(method, path string) bool {
 		return false
 	}
 	switch path {
-	case "/v1/selftest/agent/claim", "/v1/selftest/agent/report", "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events", "/v1/ai-posture":
+	case "/v1/selftest/agent/claim", "/v1/selftest/agent/report", "/v1/events", "/v1/file-events", "/v1/network-events", "/v1/inventory", "/v1/agents/heartbeat", "/v1/ebpf/events", "/v1/ai-posture", "/v1/response/agent/poll", "/v1/response/agent/result":
 		return true
 	}
 	return strings.HasPrefix(path, "/v1/events/")

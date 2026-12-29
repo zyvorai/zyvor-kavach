@@ -38,7 +38,7 @@ const config: Config = {
         applicationCategory: 'SecurityApplication',
         operatingSystem: 'Linux, Kubernetes',
         description:
-          'Kavach. Observation-first security. Detect and report. Never contain.',
+          'Kavach. Observation-first security. Detect and report. You decide what may act.',
         url: 'https://zyvorai.github.io/zyvor-kavach/',
         codeRepository: 'https://github.com/zyvorai/zyvor-kavach',
       }),

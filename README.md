@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/hero.svg" width="100%" alt="Kavach: detect and report, never contain. Endpoint, cloud and AI security.">
+<img src="docs/assets/hero.svg" width="100%" alt="Kavach: detect and report first. Endpoint, cloud and AI security.">
 
 <p align="center"><b>Security you can deploy without fearing it: it observes and reports, and never kills, isolates or contains.</b></p>
 
@@ -19,7 +19,7 @@
 
 *The console, on synthetic data. [More screenshots](docs/screenshots.md).*
 
-Observation-first endpoint, cloud and AI security, sister to [Netra](https://github.com/zyvorai/zyvor-netra). Containment stays a request ledger: nothing is blocked, killed or isolated, with one exception the host's operator has to turn on: [blocking risky AI agent actions](docs/agent-tool-blocking.md), by a tool-call hook (a guardrail against mistakes, not a security boundary) or by kernel rules that keep agent sessions away from credential and agent settings files.
+Observation-first endpoint, cloud and AI security, sister to [Netra](https://github.com/zyvorai/zyvor-netra). Out of the box nothing is blocked, killed or isolated. A host's operator can turn on two things there: [response actions](docs/response.md), which kill a process or isolate the host on an approved order, and [blocking risky AI agent actions](docs/agent-tool-blocking.md), by a tool-call hook (a guardrail against mistakes, not a security boundary) or by kernel rules that keep agent sessions away from credential and agent settings files.
 
 ## Quickstart
 
@@ -116,13 +116,14 @@ flowchart TB
   A["kavach agent<br/>/proc, eBPF pins"] -- "bearer / session / optional mTLS" --> K
   N["Netra poller /<br/>netra-bridge"] --> K
   K --> R["reports, exports,<br/>containment request ledger"]
+  K -. "approved orders,<br/>hosts that opted in" .-> A
 ```
 
 The controller serves HTTPS on `:30899` (Setura `:30943`). [architecture.md](docs/architecture.md)
 
 ## Honest limits
 
-- Observation only: findings, ledgers and exports. Containment, RTR and similar APIs append request ledgers; nothing is enforced. The only things that can refuse an action are the two opt-in forms of [AI agent blocking](docs/agent-tool-blocking.md): the tool-call hook, a guardrail against mistakes and not a security boundary, and kernel (BPF LSM) rules on agent sessions' access to credential and agent settings files, which is not a sandbox.
+- Observation first: findings, ledgers and exports. The containment, RTR and similar APIs append request ledgers that nothing enforces. [Response actions](docs/response.md) (kill a process, isolate a host) are off by default, ordered by a person, and do not defend against someone who already has root on the host. Other than them, what can refuse an action are the two opt-in forms of [AI agent blocking](docs/agent-tool-blocking.md): the tool-call hook, a guardrail against mistakes and not a security boundary, and kernel (BPF LSM) rules on agent sessions' access to credential and agent settings files, which is not a sandbox.
 - Detection and similarity numbers come from **synthetic corpora** and heuristics; they are not a guarantee against real attacks.
 - Reporting-regime clocks, compliance scores and framework catalogs are informational evidence, not legal advice or a certification; some items remain unverified ([verification-log.md](docs/verification-log.md)).
 - The embedded advisory set used for exposure is a small SAMPLE. SIEM mappings and syslog parsers were tested with fixtures, not live vendor systems. The eBPF programs all compile and pass the kernel verifier, and the exit sensor was run on one Linux 7.0 x86-64 kernel; the exec, file, privilege and network programs were each attached once on that kernel by the opt-in `-ebpf-sensors` loaders, and the chart's agent loaded all of them on one Linux 6.8 arm64 kernel in a throwaway VM; other kernels can differ ([ebpf.md](docs/ebpf.md)).

@@ -88,3 +88,15 @@ jobs:
         go test -c -tags kavachbpf -o /tmp/edr.test ./internal/edr
         cd internal/edr
         sudo env KAVACH_BPF_TEST_OBJ="$GITHUB_WORKSPACE/bpf" /tmp/edr.test -test.v -test.timeout 10m -test.run 'BPF|Kernel'
+  # Response actions on a real kernel, as root: kill safeguards, nftables isolation and its expiry, all inside
+  # throwaway network namespaces so the runner cannot be cut off.
+  response:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-go@v7
+      with: {go-version: '1.27', cache: true}
+    - run: sudo apt-get update && sudo apt-get install -y nftables jq
+    - run: go build -o /tmp/kavach ./cmd/kavach
+    - run: sudo ./scripts/test-response.sh /tmp/kavach
