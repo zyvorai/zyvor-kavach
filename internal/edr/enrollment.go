@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -71,7 +72,7 @@ func (r *CredentialRegistry) save() error {
 	if p, name, ok := inDatabase(r.path); ok {
 		return p.write(name, r.path, b)
 	}
-	f, err := os.CreateTemp(filepathDir(r.path), ".credentials-*")
+	f, err := os.CreateTemp(filepath.Dir(r.path), ".credentials-*")
 	if err != nil {
 		return err
 	}
@@ -92,16 +93,6 @@ func (r *CredentialRegistry) save() error {
 		return err
 	}
 	return os.Rename(f.Name(), r.path)
-}
-func filepathDir(path string) string {
-	i := strings.LastIndex(path, "/")
-	if i < 0 {
-		return "."
-	}
-	if i == 0 {
-		return "/"
-	}
-	return path[:i]
 }
 func (r *CredentialRegistry) Issue(host string) (string, error) {
 	return r.issue(host, false)

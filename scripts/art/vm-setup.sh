@@ -14,7 +14,10 @@ cp $H/scripts/*.py /opt/art/scripts/
 cp $H/bpfobj/*.o /opt/art/bpfobj/
 cp $H/kavach /opt/art/kavach && chmod 755 /opt/art/kavach
 chmod -R a+rX /opt/art
-nft -f - <<'NFT'
+# ART_BLOCK_UIDS (for example "0, 1001"): block only these accounts, on a machine that must stay reachable for others,
+# such as a CI runner. Unset, every account is blocked.
+ONLY=${ART_BLOCK_UIDS:+meta skuid != \{ $ART_BLOCK_UIDS \} accept}
+nft -f - <<NFT
 table inet artblock
 delete table inet artblock
 table inet artblock {
@@ -22,6 +25,7 @@ table inet artblock {
     type filter hook output priority 0; policy accept;
     oifname "lo" accept
     ct state established,related accept
+    $ONLY
     counter reject
   }
 }

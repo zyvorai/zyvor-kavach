@@ -43,7 +43,8 @@ jobs:
     - run: go build ./...
     - run: go vet ./cmd/kavach ./cmd/kavach-hook ./internal/edr ./internal/agenthook
     - run: go test -v -timeout 10m ./internal/edr -run '^(TestSleepHelper|TestRealProcessSource|TestRealAgentDeliversAProcess|TestRulesFollowTheEventsOS|TestLaunchdAndPersistenceRisk|TestPostureFindsMacHomes)$'
-    - run: go test ./cmd/kavach
+    # The chart tests check the Helm chart for a Linux cluster and do not run on a Windows runner.
+    - run: go test ./cmd/kavach -skip "^TestChart"
   go-full:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -71,6 +71,7 @@ Refresh with `ruby docs/tools/inventory.rb --write`. Counts are read from the fi
 - [telemetry-types.md](telemetry-types.md): registry, dns, auth and module event types and ingest.
 - [ebpf.md](ebpf.md): the Linux eBPF observe sensors.
 - [detection-evaluation.md](detection-evaluation.md): detection measured against Linux Atomic Red Team tests, with misses and false alarms.
+- [measured-behaviour.md](measured-behaviour.md): what CI measures (event loss under load, findings on ordinary work, attack simulations) and the limits of it.
 
 ## Detection content and engineering
 
