@@ -154,16 +154,20 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{"findings": len(findings), "hosts": len(hosts), "severities": severities})
 	})
-	writeTimeline := func(w http.ResponseWriter) {
+	writeTimeline := func(w http.ResponseWriter, r *http.Request) {
+		limit, offset, ok := newestParams(w, r)
+		if !ok {
+			return
+		}
 		store.mu.Lock()
 		events := append([]Event{}, store.recentEvents...)
 		net := append([]NetworkEvent{}, store.networkEvents...)
 		store.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
-			"process":  events,
-			"network":  net,
-			"findings": store.List(),
+			"process":  newestPage(events, limit, offset),
+			"network":  newestPage(net, limit, offset),
+			"findings": newestPage(store.List(), limit, offset),
 			"product":  "kavach",
 			"note":     "Insight timeline — observation only",
 		})
@@ -172,14 +176,14 @@ func registerDashboard(mux *http.ServeMux, token string, store *Store) {
 		if !isAuthorized(w, r) {
 			return
 		}
-		writeTimeline(w)
+		writeTimeline(w, r)
 	})
 	// Insight advertises /v1/timeline — alias of recent-events + findings.
 	mux.HandleFunc("GET /v1/timeline", func(w http.ResponseWriter, r *http.Request) {
 		if !isAuthorized(w, r) {
 			return
 		}
-		writeTimeline(w)
+		writeTimeline(w, r)
 	})
 }
 

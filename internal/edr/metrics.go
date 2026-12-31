@@ -118,16 +118,19 @@ func (m *Metrics) Write(w http.ResponseWriter, store *Store, registry *Credentia
 	b.WriteString(riskGauges(store, time.Now()))
 	b.WriteString(fleetHGauges(store, registry, time.Now()))
 
-	online, all := 0, 0
+	online, revoked, all := 0, 0, 0
 	if registry != nil {
 		for _, st := range registry.Status(time.Now(), 90*time.Second) {
 			all++
-			if st.State == "online" {
+			switch st.State {
+			case "online":
 				online++
+			case "revoked":
+				revoked++
 			}
 		}
 	}
-	fmt.Fprintf(&b, "# HELP kavach_agents Enrolled agents.\n# TYPE kavach_agents gauge\nkavach_agents{state=\"online\"} %d\nkavach_agents{state=\"offline\"} %d\n", online, all-online)
+	fmt.Fprintf(&b, "# HELP kavach_agents Enrolled agents.\n# TYPE kavach_agents gauge\nkavach_agents{state=\"online\"} %d\nkavach_agents{state=\"offline\"} %d\nkavach_agents{state=\"revoked\"} %d\n", online, all-online-revoked, revoked)
 
 	m.mu.Lock()
 	rk := make([]string, 0, len(m.requests))

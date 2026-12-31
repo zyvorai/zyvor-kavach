@@ -530,6 +530,11 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 			}
 			out = filtered
 		}
+		limit, offset, ok := newestParams(w, r)
+		if !ok {
+			return
+		}
+		out = newestPage(out, limit, offset)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(out)
 	})

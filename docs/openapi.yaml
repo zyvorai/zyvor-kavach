@@ -399,12 +399,17 @@ paths:
         - name: host
           in: query
           schema: { type: string }
+        - { name: limit, in: query, description: return only the newest this many (order unchanged), schema: { type: integer, minimum: 1 } }
+        - { name: offset, in: query, description: skip this many of the newest, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
           description: Finding array
   /v1/recent-events:
     get:
       summary: Recent process and network events
+      parameters:
+        - { name: limit, in: query, description: newest this many of each list, schema: { type: integer, minimum: 1 } }
+        - { name: offset, in: query, description: skip this many of the newest, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
           description: process / network buckets

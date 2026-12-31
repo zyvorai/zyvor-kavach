@@ -2,6 +2,8 @@
 package edr
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -705,9 +707,12 @@ func destPort(dest string) string {
 	return port
 }
 
+// shortID is a compact name for an id. A finding id starts with the host name, so cutting it short gave every
+// finding of a host the same one; a longer id is hashed instead.
 func shortID(s string) string {
-	if len(s) > 12 {
-		return s[:12]
+	if len(s) <= 12 {
+		return s
 	}
-	return s
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:8])
 }
