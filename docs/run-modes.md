@@ -63,7 +63,7 @@ docker compose -f deploy/docker/compose.yaml --profile agent up -d agent   # opt
 
 Run these from the top of the checkout. The `./` paths inside the compose file are relative to the file itself (`deploy/docker/`), wherever you run the command from. With rootless Docker, user ids are remapped, so `chown 100:101` does not give the container access; this is not covered here. After rebuilding the image, `docker compose -f deploy/docker/compose.yaml up -d --force-recreate server` (and `agent`).
 
-The image runs as a non-root user, and the compose file adds a read-only root filesystem, `cap_drop: ALL` and `no-new-privileges`. The agent service uses `pid: host` so `/proc` shows the host.
+The image runs as a non-root user, and the compose file adds a read-only root filesystem, `cap_drop: ALL` and `no-new-privileges`. The agent service uses `pid: host` so `/proc` shows the host, and `uts: host` so it reports under the host's name. It enrolls that host itself (`KAVACH_SELF_ENROLL=1`, as the Helm chart does), so it shows as online; revoking the host stops that for good until an administrator enrolls it again.
 
 ## Podman
 

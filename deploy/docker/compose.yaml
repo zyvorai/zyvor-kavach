@@ -24,7 +24,13 @@ services:
     entrypoint: ["/usr/local/bin/kavach"]
     command: ["-mode", "agent", "-url", "https://server:8099", "-queue", "/var/lib/kavach-agent/outbox", "-ca", "/run/tls/tls.crt"]
     env_file: ./kavach.env
+    # Heartbeats need a per-host credential: the agent enrolls its own host once with the token above, as the Helm
+    # chart's agent does, and keeps the credential in its queue volume. A revoked host stays revoked.
+    environment:
+      KAVACH_SELF_ENROLL: "1"
     pid: host
+    # The host's name, not the container id, which would list a new host after every recreate.
+    uts: host
     # Root plus exactly the two capabilities the /proc poll needs. With the image user (uid 100) and no
     # capabilities the agent can read only its own processes (measured: 1 of 364 exe links on a real host).
     user: "0:0"

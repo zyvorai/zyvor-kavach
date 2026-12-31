@@ -62,4 +62,4 @@ With `mtls.mode` on and your own server Secret (or `agent.server`), the agent ke
 
 The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-identity.md). This needs an agent image that includes that change; one built from an older checkout reports the pod name.
 
-The DaemonSet authenticates with the admin token. Events, findings and inventory are accepted with it, but heartbeats need an enrolled per-host credential, so these agents do not show as `online`.
+The DaemonSet authenticates with the admin token. Heartbeats need a per-host credential: with `agent.selfEnroll` (the default) each agent enrolls its own node with that token, so it shows as `online`. A revoked node stays revoked.
