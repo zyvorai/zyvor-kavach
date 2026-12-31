@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -138,10 +139,8 @@ func (d *DomainInventory) withdrawAgentRows(domain, host string) {
 // RegisterInventoryIngest accepts agent/connector observations for any domain.
 func RegisterInventoryIngest(mux *http.ServeMux, token string) {
 	mux.HandleFunc("POST /v1/inventory", func(w http.ResponseWriter, r *http.Request) {
-		if !requireAuth(w, r, token) {
-			return
-		}
-		if !requireRole(w, r, token, "write", "ingest", "admin", "*") {
+		ingest := isIngestRequest(r)
+		if !ingest && (!requireAuth(w, r, token) || !requireRole(w, r, token, "write", "ingest", "admin", "*")) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
@@ -155,6 +154,10 @@ func RegisterInventoryIngest(mux *http.ServeMux, token string) {
 		}
 		if json.NewDecoder(r.Body).Decode(&body) != nil || body.Domain == "" {
 			http.Error(w, "invalid inventory payload", 400)
+			return
+		}
+		if ingest && (body.Host == "" || !slices.Contains(hostInventoryDomains, body.Domain)) {
+			http.Error(w, "forbidden: the ingest token only sends a host's own inventory", http.StatusForbidden)
 			return
 		}
 		items := body.Items

@@ -401,10 +401,10 @@ func registerSelfTestRoutes(mux *http.ServeMux, token string, store *Store, regi
 		}
 		return true
 	}
-	// An agent speaks for its own host, with its credential or the shared token, as it does when it sends events.
+	// An agent speaks for its own host, with its credential, the ingest token or the shared token, as it does when it sends events.
 	agent := func(w http.ResponseWriter, r *http.Request, host string) bool {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if hostPattern.MatchString(host) && (isAdminRequest(r, token) || (registry != nil && registry.Verify(host, got))) {
+		if hostPattern.MatchString(host) && (isAdminRequest(r, token) || isIngestRequest(r) || (registry != nil && registry.Verify(host, got))) {
 			return true
 		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)

@@ -55,3 +55,7 @@ kavach-server-tls
 {{- end -}}
 {{- $m -}}
 {{- end -}}
+
+{{- define "kavach.ingestSecretName" -}}
+{{- (.Values.ingest | default dict).existingSecret | default "kavach-ingest" -}}
+{{- end -}}

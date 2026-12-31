@@ -539,7 +539,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		json.NewEncoder(w).Encode(out)
 	})
 	mux.HandleFunc("POST /v1/events", func(w http.ResponseWriter, r *http.Request) {
-		if registry == nil && !authorized(w, r) {
+		if registry == nil && !isIngestRequest(r) && !authorized(w, r) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
@@ -551,7 +551,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		}
 		if registry != nil {
 			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			admin := isAdminRequest(r, token)
+			admin := isAdminRequest(r, token) || isIngestRequest(r)
 			if !admin && !registry.Verify(e.Host, got) {
 				http.Error(w, "unauthorized for host", 401)
 				return
@@ -572,7 +572,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 	// Up to eventBatchMax events in one request and one disk sync. An agent talking to a server without this route
 	// sends them one at a time to POST /v1/events.
 	mux.HandleFunc("POST /v1/events/batch", func(w http.ResponseWriter, r *http.Request) {
-		if registry == nil && !authorized(w, r) {
+		if registry == nil && !isIngestRequest(r) && !authorized(w, r) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, eventBatchBodyMax)
@@ -583,7 +583,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 			return
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		admin := registry == nil || isAdminRequest(r, token)
+		admin := registry == nil || isAdminRequest(r, token) || isIngestRequest(r)
 		valid, rejected := make([]Event, 0, len(in)), []int{}
 		for i, e := range in {
 			if !admin && !registry.Verify(e.Host, got) {
@@ -607,7 +607,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		json.NewEncoder(w).Encode(eventBatchReply{Accepted: len(valid), Findings: findings, Rejected: rejected})
 	})
 	mux.HandleFunc("POST /v1/network-events", func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(w, r) {
+		if !isIngestRequest(r) && !authorized(w, r) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
@@ -715,7 +715,7 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 		}
 		metrics.Write(w, store, registry)
 	})
-	return Harden(identifySession(token, auditActions(viewerReadOnly(rbacGuard(metrics.Middleware(mux))))))
+	return Harden(ingestGuard(token, identifySession(token, auditActions(viewerReadOnly(rbacGuard(metrics.Middleware(mux)))))))
 }
 func Poll(ctx context.Context, scanner *Scanner, endpoint, token string, interval time.Duration, client *http.Client) error {
 	if interval < time.Second {

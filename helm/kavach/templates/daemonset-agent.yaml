@@ -108,8 +108,8 @@ spec:
         - name: KAVACH_TOKEN
           valueFrom:
             secretKeyRef:
-              name: {{ include "kavach.authSecretName" . }}
-              key: {{ .Values.auth.secretKey | default "token" | quote }}
+              name: {{ include "kavach.ingestSecretName" . }}
+              key: {{ (.Values.ingest | default dict).secretKey | default "token" | quote }}
         - name: NODE_NAME
           valueFrom:
             fieldRef:

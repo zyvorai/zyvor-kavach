@@ -29,6 +29,10 @@ spec:
         - name: ZYVOR_EDR_TOKEN
           valueFrom:
             secretKeyRef: {name: zyvor-edr-admin, key: token}
+        # The agents' token (see agent-daemonset.yaml). Optional: without the Secret only the admin token exists.
+        - name: KAVACH_INGEST_TOKEN
+          valueFrom:
+            secretKeyRef: {name: zyvor-edr-ingest, key: token, optional: true}
         volumeMounts:
         - {name: tls, mountPath: /run/tls, readOnly: true}
         - {name: state, mountPath: /app/data}

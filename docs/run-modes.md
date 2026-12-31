@@ -38,7 +38,7 @@ sudo systemctl enable --now kavach-server
 sudo deploy/systemd/install.sh uninstall server [--purge]  # --purge also deletes state and the env file
 ```
 
-On a host to be watched, build the same way, then `sudo deploy/systemd/install.sh install agent ./kavach`, set the server's token in `/etc/kavach/agent.env`, put the server's CA (or self-signed `tls.crt`) in `/etc/kavach/ca.pem`, edit `-url` in the unit's `ExecStart`, and `sudo systemctl enable --now kavach-agent`. After replacing the binary, restart the unit.
+On a host to be watched, build the same way, then `sudo deploy/systemd/install.sh install agent ./kavach`, set the server's [ingest token](auth.md#the-ingest-token) (`KAVACH_INGEST_TOKEN` in `server.env`) as `KAVACH_TOKEN` in `/etc/kavach/agent.env`, put the server's CA (or self-signed `tls.crt`) in `/etc/kavach/ca.pem`, edit `-url` in the unit's `ExecStart`, and `sudo systemctl enable --now kavach-agent`. After replacing the binary, restart the unit.
 
 The server runs as an unprivileged `kavach` user with no capabilities, `ProtectSystem=strict` and a syscall filter; state lives in `/var/lib/kavach` (the agent unit uses its own `/var/lib/kavach-agent`: with a shared state directory systemd re-owns it to whichever unit started last and the other one failed with `permission denied` when both ran on one host) (`StateDirectory`). The agent unit runs as root so the poll sees every user's processes; it drops its capability set to `CAP_DAC_READ_SEARCH` and `CAP_SYS_PTRACE` (an unreviewed guess, see below) and keeps `/proc` visible. Edit `ExecStart` for your server URL and CA path. For eBPF add `-ebpf-*` flags, a `kavachbpf` build, and `CAP_BPF CAP_PERFMON` to the bounding set; running as an unprivileged user (`User=kavach`) reduces visibility to what `/proc` exposes to that user.
 
@@ -63,7 +63,7 @@ docker compose -f deploy/docker/compose.yaml --profile agent up -d agent   # opt
 
 Run these from the top of the checkout. The `./` paths inside the compose file are relative to the file itself (`deploy/docker/`), wherever you run the command from. With rootless Docker, user ids are remapped, so `chown 100:101` does not give the container access; this is not covered here. After rebuilding the image, `docker compose -f deploy/docker/compose.yaml up -d --force-recreate server` (and `agent`).
 
-The image runs as a non-root user, and the compose file adds a read-only root filesystem, `cap_drop: ALL` and `no-new-privileges`. The agent service uses `pid: host` so `/proc` shows the host, and `uts: host` so it reports under the host's name. It enrolls that host itself (`KAVACH_SELF_ENROLL=1`, as the Helm chart does), so it shows as online; revoking the host stops that for good until an administrator enrolls it again.
+The image runs as a non-root user, and the compose file adds a read-only root filesystem, `cap_drop: ALL` and `no-new-privileges`. The agent service uses `pid: host` so `/proc` shows the host, and `uts: host` so it reports under the host's name. Both services read `kavach.env`, so as shipped the agent holds the admin token. To give it only the [ingest token](auth.md#the-ingest-token), add `KAVACH_INGEST_TOKEN` to `kavach.env`, put `KAVACH_TOKEN=<that value>` in a second file, and point the agent's `env_file` at it. It enrolls that host itself (`KAVACH_SELF_ENROLL=1`, as the Helm chart does), so it shows as online; revoking the host stops that for good until an administrator enrolls it again.
 
 ## Podman
 

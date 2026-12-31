@@ -90,6 +90,11 @@ spec:
             secretKeyRef:
               name: {{ include "kavach.authSecretName" . }}
               key: {{ .Values.auth.secretKey | default "token" | quote }}
+        - name: KAVACH_INGEST_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "kavach.ingestSecretName" . }}
+              key: {{ (.Values.ingest | default dict).secretKey | default "token" | quote }}
         {{- if eq (.Values.store.backend | default "file") "postgres" }}
         - name: KAVACH_STORE
           value: postgres

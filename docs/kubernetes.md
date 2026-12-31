@@ -64,4 +64,11 @@ The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-ident
 
 **No host inventory from the DaemonSet.** An agent in a container sees its image's files, so it reports no packages, certificates, persistence entries, firewall rules, browser extensions or file baseline for the node, and does not watch its own `/etc` for file changes (`agent.watchFiles` still watches the path you name). Rows an earlier agent recorded that way are withdrawn when the new one starts. A node with nothing uploaded is not listed in `/v1/vulns/exposure`; that means not assessed, not clean. See [exposure.md](exposure.md) for uploading an SBOM.
 
-The DaemonSet authenticates with the admin token. Heartbeats need a per-host credential: with `agent.selfEnroll` (the default) each agent enrolls its own node with that token, so it shows as `online`. A revoked node stays revoked.
+The DaemonSet authenticates with the [ingest token](auth.md#the-ingest-token) (Secret `kavach-ingest`), which can send agent data and nothing else. It does not get the admin token. Heartbeats need a per-host credential: with `agent.selfEnroll` (the default) each agent enrolls its own node with the ingest token, so it shows as `online`. A revoked node stays revoked.
+
+**Upgrading from a chart without the ingest token:**
+
+- The server and agent images must both include it. Build or pull the new image before `helm upgrade`: an older server ignores `KAVACH_INGEST_TOKEN` and refuses the agents.
+- The Secret is generated on the upgrade and kept from then on; `--reuse-values` works. While the pods roll, agents may be refused for a moment; they keep their queued events and retry.
+- With `helm template` or Argo CD, set `ingest.token` or `ingest.existingSecret`, as for `auth.*`. Otherwise every render makes a new token.
+- To change the token, update the Secret (or `ingest.token`), then restart both the Deployment and the DaemonSet.

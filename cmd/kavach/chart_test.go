@@ -218,3 +218,29 @@ func TestAgentHostPrefersNodeName(t *testing.T) {
 		t.Fatalf("got %q, want hostname %q", got, h)
 	}
 }
+
+func TestChartGivesAgentsOnlyTheIngestToken(t *testing.T) {
+	for _, c := range []struct {
+		sets           []string
+		server, agents string
+	}{
+		{nil, "kavach-auth", "kavach-ingest"},
+		{[]string{"auth.existingSecret=mine"}, "mine", "kavach-ingest"},
+		{[]string{"ingest.existingSecret=theirs"}, "kavach-auth", "theirs"},
+		{[]string{"ingest=null"}, "kavach-auth", "kavach-ingest"},
+	} {
+		docs := helmTemplate(t, c.sets...)
+		ds := docs["DaemonSet/kavach-agent"]
+		if !strings.Contains(ds, "name: "+c.agents+"\n") || strings.Contains(ds, c.server) {
+			t.Errorf("%v: the DaemonSet must reference %s and never %s", c.sets, c.agents, c.server)
+		}
+		dep := docs["Deployment/kavach"]
+		if !regexp.MustCompile(`KAVACH_INGEST_TOKEN\s+valueFrom:\s+secretKeyRef:\s+name: ` + c.agents + `\n`).MatchString(dep) {
+			t.Errorf("%v: the server does not get the ingest token from %s", c.sets, c.agents)
+		}
+		generated := docs["Secret/kavach-ingest"] != ""
+		if generated != (c.agents == "kavach-ingest") {
+			t.Errorf("%v: kavach-ingest rendered = %v", c.sets, generated)
+		}
+	}
+}
