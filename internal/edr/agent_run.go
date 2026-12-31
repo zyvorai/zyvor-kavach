@@ -267,7 +267,7 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 	// Host inventories (persistence/firewall/browser/sbom) — observation only.
 	go RunHostCollectors(ctx, endpoint, token, scanner.Host, client)
 	// Default FIM roots when -watch-files unset: observe /etc metadata.
-	if fileRoot == "" {
+	if fileRoot == "" && !inContainer() { // in a container /etc is the image's, not the node's
 		if _, err := os.Stat("/etc"); err == nil {
 			files = NewFileScanner("/etc", scanner.Host)
 			_, _ = files.Scan(time.Now())

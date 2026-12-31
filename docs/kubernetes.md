@@ -62,4 +62,6 @@ With `mtls.mode` on and your own server Secret (or `agent.server`), the agent ke
 
 The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-identity.md). This needs an agent image that includes that change; one built from an older checkout reports the pod name.
 
+**No host inventory from the DaemonSet.** An agent in a container sees its image's files, so it reports no packages, certificates, persistence entries, firewall rules, browser extensions or file baseline for the node, and does not watch its own `/etc` for file changes (`agent.watchFiles` still watches the path you name). Rows an earlier agent recorded that way are withdrawn when the new one starts. A node with nothing uploaded is not listed in `/v1/vulns/exposure`; that means not assessed, not clean. See [exposure.md](exposure.md) for uploading an SBOM.
+
 The DaemonSet authenticates with the admin token. Heartbeats need a per-host credential: with `agent.selfEnroll` (the default) each agent enrolls its own node with that token, so it shows as `online`. A revoked node stays revoked.
