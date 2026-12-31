@@ -49,7 +49,7 @@ curl -sS --cacert ca.crt -X POST -H "Authorization: Bearer $KAVACH_TOKEN" https:
 
 The last call queries OSV now; otherwise the next 6 h refresh does. An SBOM upload is limited to 8 MiB and 20,000 components. `--select-catalogers os` keeps it to OS packages (drop it to include language packages, and note the privacy point above); `SYFT_FILE_METADATA_SELECTION=none` leaves out the file list, which Kavach does not use.
 
-An agent running directly on a Linux host (not in a container) also reports its release and source packages, up to 3000. **The Kubernetes DaemonSet agent reads its own image's packages, not the node's**, so its rows are not sent to OSV; upload an SBOM of the node instead.
+An agent running directly on a Linux host (not in a container) also reports its release and source packages, up to 3000. **An agent in a container, including the Kubernetes DaemonSet, reports no packages**: they would be its own image's, not the node's. The node is left out of the vulnerability views until you upload an SBOM of it.
 
 ## Matching
 

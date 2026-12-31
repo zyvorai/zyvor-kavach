@@ -62,10 +62,6 @@ var (
 	financeEvents []map[string]any
 )
 
-func init() {
-	seedFinanceDemo()
-}
-
 func seedFinanceDemo() {
 	host, _ := os.Hostname()
 	if host == "" {
@@ -137,7 +133,7 @@ func financeWorkstations(store *Store, registry *CredentialRegistry) []map[strin
 			out = append(out, map[string]any{"host": a.Host, "state": a.State, "role": role, "place": "Fort", "sensor": a.Sensor})
 		}
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && demoDataEnabled() {
 		out = append(out,
 			map[string]any{"host": "dealer-bkc-01", "state": "online", "role": "trading_workstation", "place": "Bandra Kurla", "sensor": "derived"},
 			map[string]any{"host": "oms-fort-02", "state": "online", "role": "oms", "place": "Fort", "sensor": "derived"},
@@ -201,10 +197,12 @@ func financeCore(store *Store, registry *CredentialRegistry) []map[string]any {
 			out = append(out, map[string]any{"host": h["host"], "tier": "mid-office", "place": "Fort", "state": h["state"]})
 		}
 	}
-	out = append(out,
-		map[string]any{"host": "cbs-primary", "tier": "core", "place": "Fort", "state": "online"},
-		map[string]any{"host": "cbs-dr", "tier": "core-dr", "place": "Chennai", "state": "online"},
-	)
+	if demoDataEnabled() {
+		out = append(out,
+			map[string]any{"host": "cbs-primary", "tier": "core", "place": "Fort", "state": "online"},
+			map[string]any{"host": "cbs-dr", "tier": "core-dr", "place": "Chennai", "state": "online"},
+		)
+	}
 	return out
 }
 
@@ -386,7 +384,7 @@ func financeMarketData() []map[string]any {
 }
 
 func financeSummary(store *Store, registry *CredentialRegistry) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"product":         "kavach-finance",
 		"mode":            "observe-only",
 		"enforce":         false,
@@ -402,6 +400,13 @@ func financeSummary(store *Store, registry *CredentialRegistry) map[string]any {
 		"places":          []string{"Dalal Street", "GIFT City", "Mint Street", "Bandra Kurla", "Nariman Point", "Hyderabad"},
 		"note":            "Banking, markets & insurance observe — never freezes accounts, cancels policies, or drops payment messages",
 	}
+	if !demoDataEnabled() {
+		for _, k := range []string{"institutions", "exchanges", "payment_rails", "open_fraud", "insurance", "insurance_lines"} {
+			out[k] = 0
+		}
+		out["places"] = []string{}
+	}
+	return out
 }
 
 func listFinanceEvents(typ string) []map[string]any {
@@ -453,39 +458,53 @@ func RegisterFinancePlatform(mux *http.ServeMux, token string, store *Store, reg
 			writeJSON(w, fn())
 		})
 	}
+	// sample serves invented reference rows, so it answers with nothing unless demo data is on.
+	sample := func(path string, fn func() any) {
+		get(path, func() any {
+			if !demoDataEnabled() {
+				return []map[string]any{}
+			}
+			return fn()
+		})
+	}
 
 	get("/v1/finance/modules", func() any { return FinanceModules() })
 	get("/v1/finance/summary", func() any { return financeSummary(store, registry) })
-	get("/v1/finance/institutions", func() any { return financeInstitutions() })
-	get("/v1/finance/exchanges", func() any { return financeExchanges() })
-	get("/v1/finance/markets", func() any { return financeMarkets() })
-	get("/v1/finance/trading-desks", func() any { return financeDesks() })
+	sample("/v1/finance/institutions", func() any { return financeInstitutions() })
+	sample("/v1/finance/exchanges", func() any { return financeExchanges() })
+	sample("/v1/finance/markets", func() any { return financeMarkets() })
+	sample("/v1/finance/trading-desks", func() any { return financeDesks() })
 	get("/v1/finance/workstations", func() any { return financeWorkstations(store, registry) })
-	get("/v1/finance/algo", func() any { return financeAlgo() })
-	get("/v1/finance/market-data", func() any { return financeMarketData() })
-	get("/v1/finance/payment-rails", func() any { return financePaymentRails() })
-	get("/v1/finance/upi", func() any { return financeUPI() })
-	get("/v1/finance/cards", func() any { return financeCards() })
-	get("/v1/finance/swift", func() any { return financeSWIFT() })
-	get("/v1/finance/treasury", func() any { return financeTreasury() })
+	sample("/v1/finance/algo", func() any { return financeAlgo() })
+	sample("/v1/finance/market-data", func() any { return financeMarketData() })
+	sample("/v1/finance/payment-rails", func() any { return financePaymentRails() })
+	sample("/v1/finance/upi", func() any { return financeUPI() })
+	sample("/v1/finance/cards", func() any { return financeCards() })
+	sample("/v1/finance/swift", func() any { return financeSWIFT() })
+	sample("/v1/finance/treasury", func() any { return financeTreasury() })
 	get("/v1/finance/core-banking", func() any { return financeCore(store, registry) })
-	get("/v1/finance/branches", func() any { return financeBranches() })
-	get("/v1/finance/atms", func() any { return financeATMs() })
-	get("/v1/finance/fraud", func() any { return financeFraud() })
-	get("/v1/finance/insider", func() any { return financeInsider() })
-	get("/v1/finance/sanctions", func() any { return financeSanctions() })
-	get("/v1/finance/kyc", func() any { return financeKYC() })
-	get("/v1/finance/pci", func() any { return financePCI() })
-	get("/v1/finance/rbi", func() any { return financeRBI() })
-	get("/v1/finance/sebi", func() any { return financeSEBI() })
-	get("/v1/finance/nbfc", func() any { return financeNBFC() })
-	get("/v1/finance/insurance", func() any { return financeInsurance() })
-	get("/v1/finance/insurance-lines", func() any { return financeInsuranceLines() })
-	get("/v1/finance/insurance-tpa", func() any { return financeInsuranceTPA() })
-	get("/v1/finance/reinsurance", func() any { return financeReinsurance() })
-	get("/v1/finance/irdai", func() any { return financeIRDAI() })
-	get("/v1/finance/motor-insurance", func() any { return financeMotorInsurance() })
-	get("/v1/finance/mutual-funds", func() any { return financeMutualFunds() })
+	sample("/v1/finance/branches", func() any { return financeBranches() })
+	sample("/v1/finance/atms", func() any { return financeATMs() })
+	sample("/v1/finance/fraud", func() any { return financeFraud() })
+	sample("/v1/finance/insider", func() any { return financeInsider() })
+	sample("/v1/finance/sanctions", func() any { return financeSanctions() })
+	sample("/v1/finance/kyc", func() any { return financeKYC() })
+	get("/v1/finance/pci", func() any {
+		if !demoDataEnabled() {
+			return map[string]any{"controls": []map[string]any{}, "note": demoDataOffNote}
+		}
+		return financePCI()
+	})
+	sample("/v1/finance/rbi", func() any { return financeRBI() })
+	sample("/v1/finance/sebi", func() any { return financeSEBI() })
+	sample("/v1/finance/nbfc", func() any { return financeNBFC() })
+	sample("/v1/finance/insurance", func() any { return financeInsurance() })
+	sample("/v1/finance/insurance-lines", func() any { return financeInsuranceLines() })
+	sample("/v1/finance/insurance-tpa", func() any { return financeInsuranceTPA() })
+	sample("/v1/finance/reinsurance", func() any { return financeReinsurance() })
+	sample("/v1/finance/irdai", func() any { return financeIRDAI() })
+	sample("/v1/finance/motor-insurance", func() any { return financeMotorInsurance() })
+	sample("/v1/finance/mutual-funds", func() any { return financeMutualFunds() })
 
 	mux.HandleFunc("GET /v1/finance/events", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r, token) {

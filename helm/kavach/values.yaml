@@ -84,6 +84,11 @@ store:
 session:
   rememberDays: 30
 
+# Show invented sample rows (indicators, actors, a custom rule, finance, sector, deception, exposure and ITSM
+# examples) for a demonstration. Off: those pages hold only what was observed, ingested or added.
+demoData:
+  enabled: false
+
 # Accept orders for self-test probes and record their results (docs/self-test.md). Off by default; agents need
 # agent.selfTest too.
 selfTest:

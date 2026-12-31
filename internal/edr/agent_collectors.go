@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -294,15 +295,23 @@ const collectMaxPackages = 3000
 // container: the packages there are the image's, not the node's, so they must not
 // be matched as the host's (post an SBOM of the host instead).
 func hostDistro(osRelease string) string {
-	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+	if inContainer() {
 		return ""
+	}
+	return parseOSRelease(osRelease)
+}
+
+// inContainer says whether the files and packages this process sees are a container image's and not the machine's.
+func inContainer() bool {
+	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+		return true
 	}
 	for _, p := range []string{"/.dockerenv", "/run/.containerenv"} {
 		if _, err := os.Stat(p); err == nil {
-			return ""
+			return true
 		}
 	}
-	return parseOSRelease(osRelease)
+	return false
 }
 
 func parseOSRelease(s string) string {
@@ -435,11 +444,15 @@ func formatInt(n int) string {
 }
 
 func postInventory(ctx context.Context, endpoint, token, domain, host string, items []map[string]any, replace bool, client *http.Client) error {
-	if len(items) == 0 {
+	// An empty replace is sent: it withdraws what was recorded before.
+	if len(items) == 0 && !replace {
 		return nil
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 8 * time.Second}
+	}
+	if items == nil {
+		items = []map[string]any{}
 	}
 	body, _ := json.Marshal(map[string]any{
 		"domain": domain, "host": host, "replace": replace, "items": items,
@@ -462,25 +475,58 @@ func postInventory(ctx context.Context, endpoint, token, domain, host string, it
 	return nil
 }
 
-// RunHostCollectors pushes persistence/firewall/browser/sbom inventories periodically.
+// hostInventoryDomains are what RunHostCollectors reports.
+var hostInventoryDomains = []string{"persistence", "firewall", "browser", "sbom", "tls", "fim"}
+
+// RunHostCollectors pushes persistence/firewall/browser/sbom inventories periodically. In a container it reports
+// none of them: they would describe the agent's image under the node's name. It withdraws what an earlier agent
+// recorded that way, so the node reads as not inventoried instead of as free of vulnerabilities.
 func RunHostCollectors(ctx context.Context, endpoint, token, host string, client *http.Client) {
-	run := func() {
-		_ = postInventory(ctx, endpoint, token, "persistence", host, CollectPersistence(host), true, client)
-		_ = postInventory(ctx, endpoint, token, "firewall", host, CollectFirewall(host), true, client)
-		_ = postInventory(ctx, endpoint, token, "browser", host, CollectBrowserExtensions(host), true, client)
-		_ = postInventory(ctx, endpoint, token, "sbom", host, CollectPackages(host), true, client)
-		_ = postInventory(ctx, endpoint, token, "tls", host, CollectTLSCerts(host), true, client)
-		_ = postInventory(ctx, endpoint, token, "fim", host, CollectFIMSnapshot(host), true, client)
+	contained := inContainer()
+	if contained {
+		log.Printf("agent: running in a container, so no host inventory (packages, certificates, persistence, firewall, browser extensions, file baseline) is reported for %s; upload an SBOM of the host to assess it", host)
 	}
-	run()
+	run := func() error {
+		var failed error
+		for _, domain := range hostInventoryDomains {
+			var items []map[string]any
+			if !contained {
+				switch domain {
+				case "persistence":
+					items = CollectPersistence(host)
+				case "firewall":
+					items = CollectFirewall(host)
+				case "browser":
+					items = CollectBrowserExtensions(host)
+				case "sbom":
+					items = CollectPackages(host)
+				case "tls":
+					items = CollectTLSCerts(host)
+				case "fim":
+					items = CollectFIMSnapshot(host)
+				}
+				if len(items) == 0 {
+					continue // a collector that found nothing keeps the last report
+				}
+			}
+			if err := postInventory(ctx, endpoint, token, domain, host, items, true, client); err != nil {
+				failed = err
+			}
+		}
+		return failed
+	}
+	err := run()
 	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
 	for {
+		if contained && err == nil {
+			return // withdrawn once; nothing more to report
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			run()
+			err = run()
 		}
 	}
 }

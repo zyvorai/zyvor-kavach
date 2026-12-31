@@ -38,8 +38,8 @@ type Event struct {
 	Executable string    `json:"executable"`
 	ParentExe  string    `json:"parent_exe,omitempty"`
 	Command    string    `json:"command"`
-	// OS is "darwin" or "windows" on events from those agents, and empty from a Linux agent. It decides which
-	// content rules are matched.
+	// OS is "linux", "darwin" or "windows" as the agent reports it, and empty from a reporter that does not say
+	// (every rule is then matched). It decides which content rules are matched.
 	OS string `json:"os,omitempty"`
 }
 type Finding struct {
@@ -246,7 +246,7 @@ func systemctlOnlyReads(command string) bool {
 
 func Detect(e Event) []Finding {
 	cmd := strings.ToLower(e.Command)
-	base := strings.ToLower(filepath.Base(e.Executable))
+	base := strings.ToLower(filepath.Base(appletExecutable(e.Executable, e.Command)))
 	result := []Finding{}
 	add := func(rule, severity, description string, tags ...string) {
 		result = append(result, Finding{
@@ -530,6 +530,11 @@ func APIWithCredentials(token string, store *Store, registry *CredentialRegistry
 			}
 			out = filtered
 		}
+		limit, offset, ok := newestParams(w, r)
+		if !ok {
+			return
+		}
+		out = newestPage(out, limit, offset)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(out)
 	})

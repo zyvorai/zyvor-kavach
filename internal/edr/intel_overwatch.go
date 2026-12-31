@@ -46,8 +46,8 @@ type OverWatchAlert struct {
 var (
 	owMu     sync.Mutex
 	owAlerts = defaultOverWatch()
-	actors   = defaultActors()
-	intelIOC = defaultIntelIndicators()
+	actors   = []ThreatActor{}
+	intelIOC = []IntelIndicator{}
 )
 
 func defaultActors() []ThreatActor {

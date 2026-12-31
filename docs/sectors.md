@@ -39,6 +39,8 @@ Observation-only security for public infrastructure and citizen services. Kavach
 
 ## APIs
 
+The inventory rows behind these routes are sample data. They are returned only with `KAVACH_DEMO_DATA=1` (Helm: `demoData.enabled=true`); otherwise the routes answer empty, apart from fleet hosts and events you post. The same applies to `/v1/finance/*`.
+
 All under `/v1/sectors/*` (bearer / session auth). Key routes:
 
 | Path | Purpose |

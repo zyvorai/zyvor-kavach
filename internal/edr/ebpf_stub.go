@@ -34,7 +34,7 @@ func ProbeSensor() SensorBackend {
 	if ebpfAvailable() {
 		return SensorEBPF
 	}
-	return SensorProcConnector
+	return SensorProcPoll // the proc connector is claimed only by an agent that has received from it
 }
 
 // ebpfAvailable is overridden on linux with build tag; default false.

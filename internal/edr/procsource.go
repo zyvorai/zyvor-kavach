@@ -51,13 +51,12 @@ func processGone(root string, pid int) bool {
 	return os.IsNotExist(err)
 }
 
-// eventOS is the operating system an event is marked with. Linux events, and events read from a /proc tree, carry
-// none: that is what every rule was written against before events named their system.
+// eventOS is the operating system an event is marked with. A /proc tree is Linux's.
 func eventOS(root string) string {
 	if root == NativeProcRoot {
 		return runtime.GOOS
 	}
-	return ""
+	return "linux"
 }
 
 // ruleAppliesToOS says whether a content rule written for ruleOS is matched against an event from eventOS.
@@ -65,9 +64,9 @@ func ruleAppliesToOS(ruleOS, eventOS string) bool {
 	switch eventOS {
 	case "darwin", "macos":
 		eventOS = "macos"
-	case "windows":
+	case "linux", "windows":
 	default:
-		return true // Linux, or a reporter that does not say: as before
+		return true // a reporter that does not say: as before
 	}
 	return ruleOS == eventOS || ruleOS == "any" || ruleOS == ""
 }

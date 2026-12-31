@@ -2,6 +2,8 @@
 package edr
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -117,6 +119,22 @@ func fingerprint(r map[string]any) string {
 	return strings.ToLower(strings.Join(parts, "|"))
 }
 
+// withdrawAgentRows removes what an agent's collectors reported for a host. Uploaded and connector rows stay.
+func (d *DomainInventory) withdrawAgentRows(domain, host string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	kept := d.rows[domain][:0]
+	for _, r := range d.rows[domain] {
+		source := fmt.Sprint(r["source"])
+		if fmt.Sprint(r["host"]) == host && (source == "agent" || source == "proc-net") {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	d.rows[domain] = kept
+	d.persistAsync()
+}
+
 // RegisterInventoryIngest accepts agent/connector observations for any domain.
 func RegisterInventoryIngest(mux *http.ServeMux, token string) {
 	mux.HandleFunc("POST /v1/inventory", func(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +164,9 @@ func RegisterInventoryIngest(mux *http.ServeMux, token string) {
 		for _, it := range items {
 			maskValues(it)
 		}
-		if body.Replace && body.Host != "" {
+		if body.Replace && body.Host != "" && len(items) == 0 {
+			Live.withdrawAgentRows(body.Domain, body.Host)
+		} else if body.Replace && body.Host != "" {
 			Live.ReplaceHost(body.Domain, body.Host, items)
 		} else {
 			for _, it := range items {
@@ -687,9 +707,12 @@ func destPort(dest string) string {
 	return port
 }
 
+// shortID is a compact name for an id. A finding id starts with the host name, so cutting it short gave every
+// finding of a host the same one; a longer id is hashed instead.
 func shortID(s string) string {
-	if len(s) > 12 {
-		return s[:12]
+	if len(s) <= 12 {
+		return s
 	}
-	return s
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:8])
 }
