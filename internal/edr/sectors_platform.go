@@ -107,10 +107,6 @@ var (
 	sectorEvents []map[string]any
 )
 
-func init() {
-	seedSectorDemo()
-}
-
 func seedSectorDemo() {
 	host, _ := os.Hostname()
 	if host == "" {
@@ -312,7 +308,7 @@ func sectorSCADA(store *Store, registry *CredentialRegistry) []map[string]any {
 			}
 		}
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && demoDataEnabled() {
 		out = []map[string]any{
 			{"host": "ot-bridge-01", "state": "stale", "role": "ot_bridge", "sensor": "derived"},
 			{"host": "sldc-it-02", "state": "online", "role": "grid_it", "sensor": "derived"},
@@ -664,7 +660,7 @@ func sectorManufacturing(store *Store, registry *CredentialRegistry) []map[strin
 			}
 		}
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && demoDataEnabled() {
 		out = []map[string]any{
 			{"host": "plant-mes-01", "state": "online", "role": "plant_bridge", "sensor": "derived"},
 			{"host": "plant-mes-02", "state": "stale", "role": "plant_bridge", "sensor": "derived"},
@@ -921,7 +917,7 @@ func sectorCitizenServices() []map[string]any {
 }
 
 func sectorSummary(store *Store, registry *CredentialRegistry) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"product":         "kavach-sectors",
 		"mode":            "observe-only",
 		"enforce":         false,
@@ -944,6 +940,13 @@ func sectorSummary(store *Store, registry *CredentialRegistry) map[string]any {
 		"sectors":         []string{"railways", "government", "energy", "telecom", "aviation", "defence", "industry", "science", "ports", "health", "education", "civic", "public-vehicles"},
 		"note":            "Critical infrastructure observe — never stops trains, immobilizes vehicles, commands spacecraft, or writes plant OT",
 	}
+	if !demoDataEnabled() {
+		for _, k := range []string{"rail_systems", "gov_portals", "airports", "flights", "airlines", "defence_orgs",
+			"gov_vehicles", "public_vehicles", "city_buses", "oem_plants", "isro_centers", "critical_sites"} {
+			out[k] = 0
+		}
+	}
+	return out
 }
 
 func listSectorEvents(typ string) []map[string]any {
@@ -996,84 +999,93 @@ func RegisterSectorsPlatform(mux *http.ServeMux, token string, store *Store, reg
 			writeJSON(w, fn())
 		})
 	}
+	// sample serves invented inventory rows, so it answers with nothing unless demo data is on.
+	sample := func(path string, fn func() any) {
+		get(path, func() any {
+			if !demoDataEnabled() {
+				return []map[string]any{}
+			}
+			return fn()
+		})
+	}
 
 	get("/v1/sectors/modules", func() any { return SectorModules() })
 	get("/v1/sectors/summary", func() any { return sectorSummary(store, registry) })
-	get("/v1/sectors/railways", func() any { return sectorRailways() })
-	get("/v1/sectors/rail-signaling", func() any { return sectorRailSignaling() })
-	get("/v1/sectors/stations", func() any { return sectorStations() })
-	get("/v1/sectors/passenger-apps", func() any { return sectorPassengerApps() })
-	get("/v1/sectors/freight", func() any { return sectorFreight() })
-	get("/v1/sectors/metro", func() any { return sectorMetro() })
-	get("/v1/sectors/gov-portals", func() any { return sectorGovPortals() })
-	get("/v1/sectors/ministries", func() any { return sectorMinistries() })
-	get("/v1/sectors/e-office", func() any { return sectorEOffice() })
-	get("/v1/sectors/digital-id", func() any { return sectorDigitalID() })
-	get("/v1/sectors/tax", func() any { return sectorTax() })
-	get("/v1/sectors/customs", func() any { return sectorCustoms() })
-	get("/v1/sectors/elections", func() any { return sectorElections() })
-	get("/v1/sectors/courts", func() any { return sectorCourts() })
-	get("/v1/sectors/postal", func() any { return sectorPostal() })
-	get("/v1/sectors/cert-in", func() any { return sectorCertIn() })
-	get("/v1/sectors/power", func() any { return sectorPower() })
+	sample("/v1/sectors/railways", func() any { return sectorRailways() })
+	sample("/v1/sectors/rail-signaling", func() any { return sectorRailSignaling() })
+	sample("/v1/sectors/stations", func() any { return sectorStations() })
+	sample("/v1/sectors/passenger-apps", func() any { return sectorPassengerApps() })
+	sample("/v1/sectors/freight", func() any { return sectorFreight() })
+	sample("/v1/sectors/metro", func() any { return sectorMetro() })
+	sample("/v1/sectors/gov-portals", func() any { return sectorGovPortals() })
+	sample("/v1/sectors/ministries", func() any { return sectorMinistries() })
+	sample("/v1/sectors/e-office", func() any { return sectorEOffice() })
+	sample("/v1/sectors/digital-id", func() any { return sectorDigitalID() })
+	sample("/v1/sectors/tax", func() any { return sectorTax() })
+	sample("/v1/sectors/customs", func() any { return sectorCustoms() })
+	sample("/v1/sectors/elections", func() any { return sectorElections() })
+	sample("/v1/sectors/courts", func() any { return sectorCourts() })
+	sample("/v1/sectors/postal", func() any { return sectorPostal() })
+	sample("/v1/sectors/cert-in", func() any { return sectorCertIn() })
+	sample("/v1/sectors/power", func() any { return sectorPower() })
 	get("/v1/sectors/scada", func() any { return sectorSCADA(store, registry) })
-	get("/v1/sectors/oil-gas", func() any { return sectorOilGas() })
-	get("/v1/sectors/telecom", func() any { return sectorTelecom() })
-	get("/v1/sectors/spectrum", func() any { return sectorSpectrum() })
-	get("/v1/sectors/aviation", func() any { return sectorAviation() })
-	get("/v1/sectors/airports", func() any { return sectorAirports() })
-	get("/v1/sectors/flights", func() any { return sectorFlights() })
-	get("/v1/sectors/airlines", func() any { return sectorAirlines() })
-	get("/v1/sectors/atc-it", func() any { return sectorATCIT() })
-	get("/v1/sectors/baggage", func() any { return sectorBaggage() })
-	get("/v1/sectors/air-cargo", func() any { return sectorAirCargo() })
-	get("/v1/sectors/airport-security", func() any { return sectorAirportSecurity() })
-	get("/v1/sectors/fids", func() any { return sectorFIDS() })
-	get("/v1/sectors/ground-handling", func() any { return sectorGroundHandling() })
-	get("/v1/sectors/dgca", func() any { return sectorDGCA() })
-	get("/v1/sectors/ports", func() any { return sectorPorts() })
-	get("/v1/sectors/highways", func() any { return sectorHighways() })
-	get("/v1/sectors/transport-reg", func() any { return sectorTransportReg() })
-	get("/v1/sectors/gov-vehicles", func() any { return sectorGovVehicles() })
-	get("/v1/sectors/public-vehicles", func() any { return sectorPublicVehicles() })
-	get("/v1/sectors/city-buses", func() any { return sectorCityBuses() })
-	get("/v1/sectors/brts", func() any { return sectorBRTS() })
-	get("/v1/sectors/taxis-cabs", func() any { return sectorTaxisCabs() })
-	get("/v1/sectors/autos-rickshaw", func() any { return sectorAutosRickshaw() })
-	get("/v1/sectors/school-buses", func() any { return sectorSchoolBuses() })
-	get("/v1/sectors/municipal-fleet", func() any { return sectorMunicipalFleet() })
-	get("/v1/sectors/intercity-coaches", func() any { return sectorIntercityCoaches() })
-	get("/v1/sectors/ferries", func() any { return sectorFerries() })
-	get("/v1/sectors/automotive", func() any { return sectorAutomotive() })
-	get("/v1/sectors/ev-charging", func() any { return sectorEVCharging() })
-	get("/v1/sectors/vehicle-oem", func() any { return sectorVehicleOEM() })
-	get("/v1/sectors/dealers", func() any { return sectorDealers() })
+	sample("/v1/sectors/oil-gas", func() any { return sectorOilGas() })
+	sample("/v1/sectors/telecom", func() any { return sectorTelecom() })
+	sample("/v1/sectors/spectrum", func() any { return sectorSpectrum() })
+	sample("/v1/sectors/aviation", func() any { return sectorAviation() })
+	sample("/v1/sectors/airports", func() any { return sectorAirports() })
+	sample("/v1/sectors/flights", func() any { return sectorFlights() })
+	sample("/v1/sectors/airlines", func() any { return sectorAirlines() })
+	sample("/v1/sectors/atc-it", func() any { return sectorATCIT() })
+	sample("/v1/sectors/baggage", func() any { return sectorBaggage() })
+	sample("/v1/sectors/air-cargo", func() any { return sectorAirCargo() })
+	sample("/v1/sectors/airport-security", func() any { return sectorAirportSecurity() })
+	sample("/v1/sectors/fids", func() any { return sectorFIDS() })
+	sample("/v1/sectors/ground-handling", func() any { return sectorGroundHandling() })
+	sample("/v1/sectors/dgca", func() any { return sectorDGCA() })
+	sample("/v1/sectors/ports", func() any { return sectorPorts() })
+	sample("/v1/sectors/highways", func() any { return sectorHighways() })
+	sample("/v1/sectors/transport-reg", func() any { return sectorTransportReg() })
+	sample("/v1/sectors/gov-vehicles", func() any { return sectorGovVehicles() })
+	sample("/v1/sectors/public-vehicles", func() any { return sectorPublicVehicles() })
+	sample("/v1/sectors/city-buses", func() any { return sectorCityBuses() })
+	sample("/v1/sectors/brts", func() any { return sectorBRTS() })
+	sample("/v1/sectors/taxis-cabs", func() any { return sectorTaxisCabs() })
+	sample("/v1/sectors/autos-rickshaw", func() any { return sectorAutosRickshaw() })
+	sample("/v1/sectors/school-buses", func() any { return sectorSchoolBuses() })
+	sample("/v1/sectors/municipal-fleet", func() any { return sectorMunicipalFleet() })
+	sample("/v1/sectors/intercity-coaches", func() any { return sectorIntercityCoaches() })
+	sample("/v1/sectors/ferries", func() any { return sectorFerries() })
+	sample("/v1/sectors/automotive", func() any { return sectorAutomotive() })
+	sample("/v1/sectors/ev-charging", func() any { return sectorEVCharging() })
+	sample("/v1/sectors/vehicle-oem", func() any { return sectorVehicleOEM() })
+	sample("/v1/sectors/dealers", func() any { return sectorDealers() })
 	get("/v1/sectors/manufacturing", func() any { return sectorManufacturing(store, registry) })
-	get("/v1/sectors/industrial-parks", func() any { return sectorIndustrialParks() })
-	get("/v1/sectors/steel-cement", func() any { return sectorSteelCement() })
-	get("/v1/sectors/electronics-mfg", func() any { return sectorElectronicsMfg() })
-	get("/v1/sectors/textiles", func() any { return sectorTextiles() })
-	get("/v1/sectors/health", func() any { return sectorHealth() })
-	get("/v1/sectors/pharma", func() any { return sectorPharma() })
-	get("/v1/sectors/education", func() any { return sectorEducation() })
-	get("/v1/sectors/smart-city", func() any { return sectorSmartCity() })
-	get("/v1/sectors/water", func() any { return sectorWater() })
-	get("/v1/sectors/space", func() any { return sectorSpace() })
-	get("/v1/sectors/isro-centers", func() any { return sectorISROCenters() })
-	get("/v1/sectors/launch-range", func() any { return sectorLaunchRange() })
-	get("/v1/sectors/ground-stations", func() any { return sectorGroundStations() })
-	get("/v1/sectors/space-research", func() any { return sectorSpaceResearch() })
-	get("/v1/sectors/nsil-antrix", func() any { return sectorNSILAntrix() })
-	get("/v1/sectors/defence-civil", func() any { return sectorDefenceCivil() })
-	get("/v1/sectors/defence", func() any { return sectorDefence() })
-	get("/v1/sectors/defence-portals", func() any { return sectorDefencePortals() })
-	get("/v1/sectors/border", func() any { return sectorBorder() })
-	get("/v1/sectors/coast-guard", func() any { return sectorCoastGuard() })
-	get("/v1/sectors/paramilitary", func() any { return sectorParamilitary() })
-	get("/v1/sectors/drdo-labs", func() any { return sectorDRDOLabs() })
-	get("/v1/sectors/cantonment", func() any { return sectorCantonment() })
-	get("/v1/sectors/critical-sites", func() any { return sectorCriticalSites() })
-	get("/v1/sectors/citizen-services", func() any { return sectorCitizenServices() })
+	sample("/v1/sectors/industrial-parks", func() any { return sectorIndustrialParks() })
+	sample("/v1/sectors/steel-cement", func() any { return sectorSteelCement() })
+	sample("/v1/sectors/electronics-mfg", func() any { return sectorElectronicsMfg() })
+	sample("/v1/sectors/textiles", func() any { return sectorTextiles() })
+	sample("/v1/sectors/health", func() any { return sectorHealth() })
+	sample("/v1/sectors/pharma", func() any { return sectorPharma() })
+	sample("/v1/sectors/education", func() any { return sectorEducation() })
+	sample("/v1/sectors/smart-city", func() any { return sectorSmartCity() })
+	sample("/v1/sectors/water", func() any { return sectorWater() })
+	sample("/v1/sectors/space", func() any { return sectorSpace() })
+	sample("/v1/sectors/isro-centers", func() any { return sectorISROCenters() })
+	sample("/v1/sectors/launch-range", func() any { return sectorLaunchRange() })
+	sample("/v1/sectors/ground-stations", func() any { return sectorGroundStations() })
+	sample("/v1/sectors/space-research", func() any { return sectorSpaceResearch() })
+	sample("/v1/sectors/nsil-antrix", func() any { return sectorNSILAntrix() })
+	sample("/v1/sectors/defence-civil", func() any { return sectorDefenceCivil() })
+	sample("/v1/sectors/defence", func() any { return sectorDefence() })
+	sample("/v1/sectors/defence-portals", func() any { return sectorDefencePortals() })
+	sample("/v1/sectors/border", func() any { return sectorBorder() })
+	sample("/v1/sectors/coast-guard", func() any { return sectorCoastGuard() })
+	sample("/v1/sectors/paramilitary", func() any { return sectorParamilitary() })
+	sample("/v1/sectors/drdo-labs", func() any { return sectorDRDOLabs() })
+	sample("/v1/sectors/cantonment", func() any { return sectorCantonment() })
+	sample("/v1/sectors/critical-sites", func() any { return sectorCriticalSites() })
+	sample("/v1/sectors/citizen-services", func() any { return sectorCitizenServices() })
 
 	mux.HandleFunc("GET /v1/sectors/events", func(w http.ResponseWriter, r *http.Request) {
 		if !requireAuth(w, r, token) {

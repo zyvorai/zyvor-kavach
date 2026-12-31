@@ -71,7 +71,7 @@ var (
 	sigmaRules      = defaultSigma()
 	watchlists      = []map[string]any{{"id": "wl-vip", "name": "VIP users", "entities": []string{"admin", "ceo"}, "type": "user"}}
 	exclusions      = []map[string]any{}
-	customRules     = defaultCustomRules()
+	customRules     = []map[string]any{}
 	deceptionDecoys = defaultDeception()
 	forensicReqs    []map[string]any
 	basRuns         []map[string]any
@@ -284,7 +284,7 @@ func RegisterWorldPlatform(mux *http.ServeMux, token string, store *Store, regis
 		worldMu.Lock()
 		out := append([]map[string]any{}, deceptionDecoys...)
 		worldMu.Unlock()
-		if len(out) == 0 {
+		if len(out) == 0 && demoDataEnabled() {
 			hosts := map[string]struct{}{}
 			for _, f := range store.List() {
 				hosts[f.Host] = struct{}{}
@@ -372,14 +372,22 @@ func RegisterWorldPlatform(mux *http.ServeMux, token string, store *Store, regis
 		if !requireAuth(w, r, token) {
 			return
 		}
+		w.Header().Set("Content-Type", "application/json")
+		if !demoDataEnabled() {
+			// No score is computed here. The measured ones are /v1/exposure/report and /v1/vulns/exposure.
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"exposure_score": nil, "level": "not_assessed", "top_exposures": []map[string]any{},
+				"note": "not assessed here: see /v1/exposure/report and /v1/vulns/exposure",
+			})
+			return
+		}
 		findings := store.List()
 		score := 20 + len(findings)*4
 		if score > 95 {
 			score = 95
 		}
-		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"exposure_score": score, "level": riskLevel(score),
+			"exposure_score": score, "level": riskLevel(score), "sample": true,
 			"top_exposures": []map[string]any{
 				{"id": "exp-1", "title": "Internet-facing SSH", "score": 82},
 				{"id": "exp-2", "title": "Unpatched openssl (Spotlight)", "score": 78},
@@ -545,13 +553,13 @@ func RegisterWorldPlatform(mux *http.ServeMux, token string, store *Store, regis
 		worldMu.Lock()
 		out := append([]map[string]any{}, itsmTickets...)
 		worldMu.Unlock()
-		if len(out) == 0 {
+		if len(out) == 0 && demoDataEnabled() {
 			for _, f := range store.List() {
 				if f.Severity != "critical" && f.Severity != "high" {
 					continue
 				}
 				out = append(out, map[string]any{
-					"id": "INC-der-" + shortID(f.ID), "system": "jira", "title": f.Rule + " on " + f.Host,
+					"id": "INC-der-" + shortID(f.ID), "system": "sample", "title": f.Rule + " on " + f.Host,
 					"status": "open", "severity": f.Severity, "source": "derived-findings",
 				})
 			}
@@ -638,7 +646,7 @@ func RegisterWorldPlatform(mux *http.ServeMux, token string, store *Store, regis
 		worldMu.Lock()
 		out := append([]map[string]any{}, basRuns...)
 		worldMu.Unlock()
-		if len(out) == 0 {
+		if len(out) == 0 && demoDataEnabled() {
 			out = []map[string]any{{"id": "bas-1", "scenario": "ransomware_sim", "result": "detected", "coverage": "partial"}}
 		}
 		w.Header().Set("Content-Type", "application/json")

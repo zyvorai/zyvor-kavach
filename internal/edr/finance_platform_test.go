@@ -67,6 +67,7 @@ func TestFinancePlatformRoutes(t *testing.T) {
 }
 
 func TestFinanceInsuranceSurface(t *testing.T) {
+	t.Setenv(demoDataEnv, "1")
 	if len(financeInsurance()) < 5 {
 		t.Fatalf("insurance=%d", len(financeInsurance()))
 	}

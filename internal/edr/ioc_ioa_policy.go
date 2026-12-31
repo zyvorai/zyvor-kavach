@@ -54,7 +54,7 @@ type PreventionPolicy struct {
 
 var (
 	iocMu    sync.Mutex
-	iocs     = defaultIOCs()
+	iocs     = []IOC{} // sample rows only with KAVACH_DEMO_DATA (demo_data.go)
 	ioaMu    sync.Mutex
 	ioas     = defaultIOAs()
 	policyMu sync.Mutex

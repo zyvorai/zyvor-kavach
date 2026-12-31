@@ -71,7 +71,6 @@ var (
 
 func init() {
 	ebpfFeatures = defaultEBPFFeatureModes()
-	seedEBPFDemoEvents()
 }
 
 func defaultEBPFFeatureModes() map[string]string {

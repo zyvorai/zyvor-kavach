@@ -6159,6 +6159,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     (items || []).forEach((a) => {
       tableRow(tbody, [a.name || '—', a.motivation || '—', (a.ttps || []).join(', '), a.description || '—']);
     });
+    emptyTables([['actors-rows', 4]]);
   }
 
   function renderIOCs(items) {
@@ -6167,6 +6168,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     (items || []).forEach((i) => {
       tableRow(tbody, [i.type || '—', i.value || '—', severityTag(i.severity), i.action || 'detect_only', i.source || '—']);
     });
+    emptyTables([['ioc-rows', 5]]);
   }
 
   function renderIdentity(events, entities, ueba) {
@@ -6246,6 +6248,14 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
     });
   }
 
+  // emptyTables says why a table has no rows, so a surface with nothing behind it does not look broken.
+  function emptyTables(tables) {
+    tables.forEach(([id, cols]) => {
+      const tb = $(id);
+      if (tb && !tb.children.length) listEmpty(tb, cols, 'Nothing here yet', 'No data has been collected or ingested for this table.', '', null);
+    });
+  }
+
   function renderSectors(summary, railways, portals, airports, flights, defence, govFleet, buses, taxis, oems, isro, mfg, events) {
     if ($('sec-modules')) $('sec-modules').textContent = summary && summary.modules != null ? String(summary.modules) : '—';
     if ($('sec-public-vehicles')) $('sec-public-vehicles').textContent = summary && summary.public_vehicles != null ? String(summary.public_vehicles) : '—';
@@ -6312,6 +6322,8 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       ev.innerHTML = '';
       (events || []).slice(0, 40).forEach((e) => tableRow(ev, [e.type || '—', severityTag(e.severity), e.sector || '—', e.detail || '—']));
     }
+    emptyTables([['sec-govfleet-rows', 4], ['sec-bus-rows', 4], ['sec-taxi-rows', 4], ['sec-oem-rows', 4], ['sec-isro-rows', 4], ['sec-mfg-rows', 3],
+      ['sec-airport-rows', 4], ['sec-flight-rows', 4], ['sec-defence-rows', 4], ['sec-rail-rows', 4], ['sec-gov-rows', 3], ['sec-event-rows', 4]]);
   }
 
   function renderFinance(summary, exchanges, payments, institutions, insurance, irdai, events) {
@@ -6350,6 +6362,7 @@ code.ad-env { color: var(--text-primary); font-family: var(--font-mono); font-si
       ev.innerHTML = '';
       (events || []).slice(0, 40).forEach((e) => tableRow(ev, [e.type || '—', severityTag(e.severity), e.place || '—', e.detail || '—']));
     }
+    emptyTables([['fin-exchange-rows', 4], ['fin-payment-rows', 4], ['fin-institution-rows', 4], ['fin-insurance-rows', 4], ['fin-irdai-rows', 3], ['fin-event-rows', 4]]);
   }
 
   async function finView(india) {
