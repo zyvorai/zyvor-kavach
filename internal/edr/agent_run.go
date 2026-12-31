@@ -135,11 +135,13 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 		client = &http.Client{Timeout: 5 * time.Second}
 	}
 	kernel, err := WatchEBPF(ctx)
+	connector := false
 	if err != nil || kernel == nil {
 		kernel, err = WatchExec(ctx)
 		if err != nil {
 			kernel = nil
 		}
+		connector = kernel != nil
 	} // eBPF pin → proc connector → polling
 	var files *FileScanner
 	if fileRoot != "" {
@@ -179,6 +181,16 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 		}()
 	}
 
+	// A connector that subscribed may still deliver nothing (it is silent outside the host network namespace), so it
+	// is reported only once it has delivered. Kernel sensors started by the caller keep their own report.
+	ebpfSensors := ProbeSensor() == SensorEBPF && agentSensor.Load() != nil
+	if !ebpfSensors {
+		if connector || kernel == nil {
+			SetAgentSensor(SensorProcPoll)
+		} else {
+			SetAgentSensor(SensorEBPF)
+		}
+	}
 	if kernel != nil {
 		run(func() {
 			for {
@@ -187,7 +199,13 @@ func RunAgentWithOptions(ctx context.Context, scanner *Scanner, endpoint, token 
 					return
 				case pid, ok := <-kernel:
 					if !ok {
+						if connector && !ebpfSensors {
+							SetAgentSensor(SensorProcPoll)
+						}
 						return
+					}
+					if connector && !ebpfSensors {
+						SetAgentSensor(SensorProcConnector)
 					}
 					if e, found := scanner.ScanPID(pid, time.Now()); found {
 						in.add(e)

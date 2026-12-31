@@ -471,7 +471,7 @@ func contentEvaluateWith(reg *ContentRegistry, kind string, ev LabEvent, base Fi
 
 func contentProcessFindings(e Event) []Finding {
 	uid := e.UID
-	return contentEvaluate("process", LabEvent{Time: e.Time, Host: e.Host, UID: &uid, Executable: e.Executable,
+	return contentEvaluate("process", LabEvent{Time: e.Time, Host: e.Host, UID: &uid, Executable: appletExecutable(e.Executable, e.Command),
 		ParentExe: e.ParentExe, Command: e.Command, OS: e.OS},
 		Finding{Time: e.Time, Host: e.Host, PID: e.PID, Evidence: e})
 }
