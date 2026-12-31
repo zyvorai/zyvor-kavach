@@ -253,7 +253,8 @@ func registerResponseRoutes(mux *http.ServeMux, token string, store *Store, regi
 	// An agent speaks only with its own host's credential here. The admin token is not accepted: the reply is signed
 	// for one host.
 	agent := func(w http.ResponseWriter, r *http.Request, host string) bool {
-		if hostPattern.MatchString(host) && registry != nil && registry.Verify(host, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")) {
+		// A self-enrolled credential can be had with the ingest token, so it does not collect orders.
+		if hostPattern.MatchString(host) && registry != nil && registry.Verify(host, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")) && !registry.selfEnrolled(host) {
 			return true
 		}
 		http.Error(w, "unauthorized: response orders need this host's own credential", http.StatusUnauthorized)

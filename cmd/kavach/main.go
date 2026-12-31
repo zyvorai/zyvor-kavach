@@ -33,6 +33,21 @@ func checkToken(token string) error {
 	return nil
 }
 
+// checkIngestToken refuses an ingest token that would be weak or would not be a separate credential. Empty is fine.
+func checkIngestToken(ingest, admin string) error {
+	switch {
+	case ingest == "":
+		return nil
+	case len(ingest) < 16:
+		return errors.New("KAVACH_INGEST_TOKEN must be a secret of at least 16 characters")
+	case strings.Contains(ingest, "REPLACE_WITH_"):
+		return errors.New("KAVACH_INGEST_TOKEN is still a placeholder: set a random secret (openssl rand -hex 32)")
+	case ingest == admin:
+		return errors.New("KAVACH_INGEST_TOKEN must differ from KAVACH_TOKEN")
+	}
+	return nil
+}
+
 func main() {
 	mode := flag.String("mode", "server", "server or agent")
 	listen := flag.String("listen", "127.0.0.1:8099", "API listen address")
@@ -105,6 +120,9 @@ func main() {
 	}
 	switch *mode {
 	case "server":
+		if err := checkIngestToken(os.Getenv(edr.IngestTokenEnv), token); err != nil {
+			log.Fatal(err)
+		}
 		store, err := edr.OpenStore(*state, 1000)
 		if err != nil {
 			log.Fatal(err)

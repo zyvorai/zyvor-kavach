@@ -34,3 +34,17 @@ func TestExampleEnvTokensAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckIngestToken(t *testing.T) {
+	const admin = "0123456789abcdef0123456789abcdef"
+	for _, bad := range []string{"short", admin, "REPLACE_WITH_ANOTHER_RANDOM_32_PLUS_CHARS"} {
+		if checkIngestToken(bad, admin) == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	for _, good := range []string{"", "fedcba9876543210fedcba9876543210"} {
+		if err := checkIngestToken(good, admin); err != nil {
+			t.Error(err)
+		}
+	}
+}

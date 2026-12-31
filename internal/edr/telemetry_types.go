@@ -594,7 +594,7 @@ func RegisterTelemetryRoutes(mux *http.ServeMux, token string, store *Store, reg
 				return
 			}
 			got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			admin := isAdminRequest(r, token)
+			admin := isAdminRequest(r, token) || isIngestRequest(r)
 			for i := range evs {
 				if evs[i].Validate(typ) != nil {
 					http.Error(w, "invalid telemetry event", 400)

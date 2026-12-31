@@ -1,4 +1,6 @@
-# LAB ONLY. Node agent for deploy/kubernetes/controller.yaml (same namespace and token Secret).
+# LAB ONLY. Node agent for deploy/kubernetes/controller.yaml (same namespace).
+# The agent gets the ingest token, never the admin token. Create it once, then restart the controller:
+#   kubectl -n zyvor-edr create secret generic zyvor-edr-ingest --from-literal=token="$(openssl rand -hex 32)"
 # Helm (helm/kavach, agent.enabled) is the maintained path; this is the raw equivalent.
 # Needs the image to carry the same binary; /proc poll only; for eBPF use the chart (agent.ebpf.enabled).
 # The controller uses a self-signed certificate: mount its CA and pass -ca (see docs/run-modes.md).
@@ -29,7 +31,7 @@ spec:
         env:
         - name: KAVACH_TOKEN
           valueFrom:
-            secretKeyRef: {name: zyvor-edr-admin, key: token}
+            secretKeyRef: {name: zyvor-edr-ingest, key: token}
         - name: NODE_NAME
           valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
         volumeMounts:

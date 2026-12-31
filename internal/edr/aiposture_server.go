@@ -199,7 +199,7 @@ func registerAIPostureRoutes(mux *http.ServeMux, token string, store *Store, reg
 			return
 		}
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !isAdminRequest(r, token) && (registry == nil || !registry.Verify(p.Host, got)) {
+		if !isAdminRequest(r, token) && !isIngestRequest(r) && (registry == nil || !registry.Verify(p.Host, got)) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}

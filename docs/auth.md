@@ -8,11 +8,25 @@ Kavach has three kinds of credential, plus optional single sign-on. Only the fir
 | A console user (name and password) | A person with their own password and a role | Analyst: what a shared-token console session can do. Viewer: read and query only |
 | A personal API token (`kvt_...`) | A token for one person, for scripts and tools, with a role and an expiry (see [console.md](console.md), API tokens) | As the role says |
 
-Agents use their own enrolment credentials and are not covered here.
+Agents use the [ingest token](#the-ingest-token) and their own enrolment credentials.
 
 ## The shared token
 
-The same token authenticates bearer requests (`Authorization: Bearer <token>`), the console (username `admin`, the token as the password), and agent enrolment and ingest. A console sign-in sets an HttpOnly `zyvor_session` cookie (one hour, SameSite=Strict), signed with the token so it cannot be forged. Nothing about this changes if you never create a console user.
+The same token authenticates bearer requests (`Authorization: Bearer <token>`), the console (username `admin`, the token as the password), and agent enrolment and ingest (agents should be given the [ingest token](#the-ingest-token) instead). A console sign-in sets an HttpOnly `zyvor_session` cookie (one hour, SameSite=Strict), signed with the token so it cannot be forged. Nothing about this changes if you never create a console user.
+
+## The ingest token
+
+`KAVACH_INGEST_TOKEN` on the server is a second secret for agents: at least 16 characters and different from the shared token. An agent is given it as its `KAVACH_TOKEN`. The Helm chart does this by default (`ingest.*`, Secret `kavach-ingest`, generated on the first install and kept across upgrades).
+
+| Allowed | Route |
+|---|---|
+| Enrol a host for itself (`self: true`), never over a credential an administrator issued | `POST /v1/agents/enroll` |
+| Events and telemetry | `POST /v1/events`, `/v1/events/batch`, `/v1/events/{type}` |
+| File and network events, AI posture | `POST /v1/file-events`, `/v1/network-events`, `/v1/ai-posture` |
+| The host's own inventory (`persistence`, `firewall`, `browser`, `sbom`, `tls`, `fim`) | `POST /v1/inventory` |
+| Self-test orders | `GET /v1/selftest/agent`, `POST /v1/selftest/agent/claim` and `/report` |
+
+Everything else answers `403`, including every read, sign-in and every administrative route. Heartbeats take the host's own credential, which the agent gets by enrolling. Response orders take a credential an administrator issued for that host ([response.md](response.md)). Whoever holds the ingest token can send data under any host name, so keep it secret, and enable [mTLS](agent-mtls.md) where that matters.
 
 ## Keep me signed in
 

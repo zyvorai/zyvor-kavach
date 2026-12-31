@@ -144,10 +144,10 @@ All corpora and scores are **synthetic or heuristic**; detection rates measured 
 | Setura Gateway | Optional HTTPS NodePort **30943** (`kavach.<ip>.sslip.io`) |
 | Auth | `KAVACH_TOKEN` bearer; console session cookie via `POST /v1/session` (body `{"token": ...}`; the console form sends username `admin` plus the token as password); cookie HttpOnly, SameSite=Strict, 1 hour |
 | Public routes | `/healthz`, `/livez`, `/readyz`, `/`, two static SVGs, `POST /v1/session`, `POST /v1/logout`, canary beacon `/c/{id}` |
-| Agent auth | Per-host credential (hashed at rest, host-scoped, revocable, ingest routes only) or the admin token; optional mTLS (`docs/agent-mtls.md`) |
+| Agent auth | Per-host credential (hashed at rest, host-scoped, revocable, ingest routes only), the ingest token (agent routes only, [auth.md](auth.md#the-ingest-token)) or the admin token; optional mTLS (`docs/agent-mtls.md`) |
 | Roles | Shared admin token, console users, personal tokens, optional OIDC. `KAVACH_RBAC=1` enforces `admin`/`analyst`/`mssp`/`viewer` on every route; mutating requests are recorded with their actor ([auth.md](auth.md)) |
 | TLS verify | Lab often uses self-signed → `KAVACH_TLS_INSECURE=true` for `kavachctl` and `kavach-mcp` (auto on loopback) |
-| Limits | Request bodies capped per route; write rate limit `KAVACH_RATE_LIMIT` (default 100 per second per IP); login and failed-auth throttles always on |
+| Limits | Request bodies capped per route; write rate limit `KAVACH_RATE_LIMIT` (default 100 per second per IP); login and failed-auth throttles always on. While an address is throttled for failed authentication, health probes and credentials that already authenticated from it still work |
 
 Details and accepted risks: [security-review.md](security-review.md), [observability.md](observability.md).
 

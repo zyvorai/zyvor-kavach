@@ -294,7 +294,7 @@ func rbacGuard(next http.Handler) http.Handler {
 		case p.Kind == "":
 			// Nobody we know. Reads are authenticated by their handlers; writes are only passed on where the
 			// handler verifies an agent's own credential.
-			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !agentRoute(r.Method, r.URL.Path) {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !agentRoute(r.Method, r.URL.Path) && !isIngestRequest(r) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}

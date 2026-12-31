@@ -95,17 +95,30 @@ func (r *CredentialRegistry) save() error {
 	return os.Rename(f.Name(), r.path)
 }
 func (r *CredentialRegistry) Issue(host string) (string, error) {
-	return r.issue(host, false)
+	return r.issue(host, false, false)
 }
 
 // IssueSelf is enrollment asked for by the host's own agent, which does it again whenever it has lost its
 // credential (a new pod). Unlike Issue it never lifts a revocation, and it does not replace a credential an
 // administrator enrolled once an agent has used it.
 func (r *CredentialRegistry) IssueSelf(host string) (string, error) {
-	return r.issue(host, true)
+	return r.issue(host, true, false)
 }
 
-func (r *CredentialRegistry) issue(host string, self bool) (string, error) {
+// issueForIngest is IssueSelf asked with the ingest token, which every agent holds: it also leaves alone a credential
+// an administrator issued that no agent has used yet.
+func (r *CredentialRegistry) issueForIngest(host string) (string, error) {
+	return r.issue(host, true, true)
+}
+
+// selfEnrolled reports whether the host's credential is one its agent asked for.
+func (r *CredentialRegistry) selfEnrolled(host string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.agents[host].Self
+}
+
+func (r *CredentialRegistry) issue(host string, self, unattended bool) (string, error) {
 	if !hostPattern.MatchString(host) {
 		return "", fmt.Errorf("invalid host name")
 	}
@@ -122,7 +135,7 @@ func (r *CredentialRegistry) issue(host string, self bool) (string, error) {
 		if old.Revoked {
 			return "", errCredentialRevoked
 		}
-		if !old.Self && !old.LastSeen.IsZero() {
+		if !old.Self && (unattended || !old.LastSeen.IsZero()) {
 			return "", errCredentialInUse
 		}
 	}
@@ -251,6 +264,7 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 			http.Error(w, "unauthorized or invalid heartbeat", 401)
 			return
 		}
+		markAuthenticated(req)
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /v1/agents", func(w http.ResponseWriter, req *http.Request) {
@@ -261,7 +275,8 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 		json.NewEncoder(w).Encode(r.Status(time.Now(), 90*time.Second))
 	})
 	mux.HandleFunc("POST /v1/agents/enroll", func(w http.ResponseWriter, req *http.Request) {
-		if !isAdmin(w, req) {
+		ingest := isIngestRequest(req)
+		if !ingest && !isAdmin(w, req) {
 			return
 		}
 		req.Body = http.MaxBytesReader(w, req.Body, 4096)
@@ -278,6 +293,14 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 		if payload.Self {
 			issue = r.IssueSelf
 		}
+		if ingest {
+			// Only an agent enrolling itself, and never over a credential an administrator issued.
+			if !payload.Self {
+				http.Error(w, "forbidden: the ingest token only enrolls a host for itself", http.StatusForbidden)
+				return
+			}
+			issue = r.issueForIngest
+		}
 		token, err := issue(payload.Host)
 		if errors.Is(err, errCredentialRevoked) || errors.Is(err, errCredentialInUse) {
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -286,6 +309,9 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 		if err != nil {
 			http.Error(w, "invalid host or persistence failure", 400)
 			return
+		}
+		if ingest {
+			recordAction("ingest-token", "ingest", req.Method, req.URL.Path+" "+payload.Host, http.StatusOK)
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")

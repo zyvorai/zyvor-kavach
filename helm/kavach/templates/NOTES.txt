@@ -23,6 +23,8 @@ Kavach {{ .Chart.AppVersion | default .Chart.Version }}
 
 {{- if .Values.agent.enabled }}
   Agent DaemonSet: kavach-agent (enabled)
+  Agents hold the ingest token (Secret {{ include "kavach.ingestSecretName" . }}), not the admin token. The server and
+  agent images must both support it.
 {{- if (.Values.agent.ebpf | default dict).enabled }}
   eBPF sensors: enabled. Check they loaded (a WARNING line means the agent is polling):
     kubectl -n {{ .Release.Namespace }} logs ds/kavach-agent

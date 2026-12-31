@@ -32,6 +32,15 @@ auth:
   secretKey: token
   token: ""
 
+# Token the node agents hold. It enrolls a node and sends agent data; it cannot read
+# anything, sign in or administer. Empty: generated on the first install and kept in the
+# kavach-ingest Secret across upgrades. helm template and Argo CD cannot read that
+# Secret, so set token or existingSecret there. At least 16 characters, and not the admin token.
+ingest:
+  existingSecret: ""
+  secretKey: token
+  token: ""
+
 service:
   type: NodePort
   # Annotations on the Service, e.g. for an AWS Load Balancer Controller NLB when type is LoadBalancer.
@@ -273,7 +282,7 @@ resources:
 agent:
   # Privileged-ish node DaemonSet — one pod per node when enabled.
   enabled: true
-  # Heartbeats need a per-host credential. With this on, each agent enrolls its own node with the admin token it
+  # Heartbeats need a per-host credential. With this on, each agent enrolls its own node with the ingest token it
   # already holds and heartbeats with what it gets back, so the node shows in Fleet with a "last seen". A revoked
   # node stays revoked. Needs a server and agent image that include self-enrollment.
   selfEnroll: true
