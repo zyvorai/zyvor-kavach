@@ -10,10 +10,11 @@ This is separate from the optional export redaction under data governance (`kava
 
 - Flags whose name ends in `token`, `password`, `passwd`, `pass`, `passphrase`, `secret`, `api-key` and the like, followed by `=` or a space: `--token=…`, `--client-secret …`.
 - `Authorization`, `X-Api-Key`, `X-Auth-Token`, `Private-Token` and `X-Vault-Token` header values, and `Bearer …`.
+- The value of a session or token cookie in a `Cookie:` header or `curl --cookie`, and a password echoed into `sudo -S` or `--password-stdin`.
 - The password in `scheme://user:password@host`, and `access_token=` and similar in a query string.
-- Short flags, only for these programs: `-p<password>` for mysql and mariadb tools; `-p` for mongo tools and `sshpass`; `redis-cli -a`; `docker`, `podman`, `nerdctl`, `helm`, `az`, `oc` `login -p`; `curl -u user:password`.
+- Short flags, only for these programs: `-p<password>` for mysql and mariadb tools; `-p` for mongo tools and `sshpass`; `redis-cli -a`; `docker`, `podman`, `nerdctl`, `helm`, `az`, `oc` `login -p`; `curl -u user:password`; `openssl -k`.
 - Assignments such as `GITHUB_TOKEN=…`, `PGPASSWORD=…`, `DB_PASS=…`, `password=…`, and `"password": "…"` in a JSON argument.
-- On their own: JSON Web Tokens, AWS access key ids, and keys with a known prefix (GitHub, GitLab, Slack, Stripe, Google, npm, PyPI, Vault, DigitalOcean, SendGrid, `sk-`).
+- On their own: JSON Web Tokens, AWS access key ids, and keys with a known prefix (GitHub, GitLab, Slack, Stripe, Google, npm, PyPI, Vault, DigitalOcean, SendGrid, `sk-`, and Kavach's own personal tokens, `kvt_`).
 
 Only the secret is replaced. Flag names stay, and a token keeps its shape (`eyJ__REDACTED__.__REDACTED__.__REDACTED__`, `AKIAREDACTEDREDACTED`, `ghp_REDACTED`), so rules such as "kubectl with an inline token" still match.
 

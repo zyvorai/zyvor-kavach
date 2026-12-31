@@ -24,7 +24,7 @@ const (
 // maskPrefixes are the token prefixes that stay in front of the replacement. Longest first where one starts another.
 var maskPrefixes = []string{"github_pat_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "glpat-", "xoxa-", "xoxb-", "xoxp-",
 	"xoxr-", "xoxs-", "sk-ant-", "sk-", "sk_live_", "rk_live_", "AIza", "npm_", "hvs.", "hvb.", "dop_v1_", "SG.",
-	"pypi-", "ya29."}
+	"pypi-", "ya29.", "kvt_"}
 
 // maskFor is what replaces the secret v.
 func maskFor(v string) string {
@@ -48,7 +48,7 @@ func maskFor(v string) string {
 var maskHints = []string{"token", "pass", "pwd", "secret", "key", "auth", "bearer", "://", "eyj", "akia", "asia",
 	"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "xox", "sk-", "sk_live", "rk_live", "aiza",
 	"npm_", "hvs.", "hvb.", "dop_v1_", "sg.", "pypi-", "ya29.", "mysql", "maria", "mycli", "curl", "redis-cli",
-	"mongo", "login"}
+	"mongo", "login", "kvt_", "cookie", "openssl", "sudo", "password-stdin", "--stdin"}
 
 // jwtMask keeps a token's dots, and whether each part was ten characters or more: rules ask for that, and a short
 // stub must not turn into something that matches more than it did.
@@ -88,6 +88,8 @@ func Mask(s string) string {
 	s = maskAssignments(s)
 	s = maskJSONFields(s)
 	s = maskBearer(s)
+	s = maskCookies(s)
+	s = maskPiped(s)
 	return maskShapes(s)
 }
 
@@ -269,6 +271,7 @@ var maskTools = func() map[string]maskTool {
 	for _, n := range []string{"docker", "podman", "nerdctl", "helm", "az", "oc"} {
 		m[n] = maskTool{flag: "-p", spaced: true, needs: "login"}
 	}
+	m["openssl"] = maskTool{flag: "-k", spaced: true}
 	m["curl"] = maskTool{flag: "-u", attached: true, spaced: true, userPass: true}
 	return m
 }()
@@ -394,8 +397,44 @@ func maskBearer(s string) string {
 	return replaceSpans(s, spans)
 }
 
+// maskCookieRe: the cookies given to a command, as a header or with curl's --cookie, up to the closing quote or the
+// next word that is not another name=value pair.
+var maskCookieRe = regexp.MustCompile(`(?i)(?:\bcookie[ \t]*:|--cookie(?:[ \t]+|=)["']?)[ \t]*((?:[^=;,\s"']+=[^;\s"']*(?:;[ \t]*)?)+)`)
+
+// Only a cookie that names a session or a token is a credential; a theme or a language stays readable.
+var maskCookiePairRe = regexp.MustCompile(`(?i)(?:^|;[ \t]*)[^=;\s]*(?:sess|sid|token|auth|jwt|secret|key)[^=;\s]*=([^;\s"']+)`)
+
+func maskCookies(s string) string {
+	var spans []maskSpan
+	for _, m := range maskCookieRe.FindAllStringSubmatchIndex(s, -1) {
+		for _, p := range maskCookiePairRe.FindAllStringSubmatchIndex(s[m[2]:m[3]], -1) {
+			if from, to := m[2]+p[2], m[2]+p[3]; !harmlessValue(s[from:to]) {
+				spans = append(spans, maskSpan{from, to})
+			}
+		}
+	}
+	return replaceSpans(s, spans)
+}
+
+// maskPipedRe: a password echoed into a program that reads it from standard input.
+var maskPipedRe = regexp.MustCompile(`\b(?:echo|printf)[ \t]+(?:-[neE]+[ \t]+|["']?%s(?:\\n)?["']?[ \t]+)?("[^"|]*"|'[^'|]*'|[^ \t"'|;&]+)[ \t]*\|[ \t]*(?:(?:[^ \t|;&]*/)?sudo[ \t]+(?:-[A-Za-z]+[ \t]+)*(?:-[A-Za-z]*S[A-Za-z]*|--stdin)\b|[^|;&]*--(?:password-stdin|stdin)\b)`)
+
+func maskPiped(s string) string {
+	var spans []maskSpan
+	for _, m := range maskPipedRe.FindAllStringSubmatchIndex(s, -1) {
+		from, to := m[2], m[3]
+		if s[from] == '"' || s[from] == '\'' {
+			from, to = from+1, to-1
+		}
+		if v := s[from:to]; !harmlessValue(v) && !strings.HasPrefix(v, "-") {
+			spans = append(spans, maskSpan{from, to})
+		}
+	}
+	return replaceSpans(s, spans)
+}
+
 // maskShapeRe: secrets recognisable on their own, wherever they are.
-var maskShapeRe = regexp.MustCompile(`\b(?:eyJ[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]*){1,4}|(?:AKIA|ASIA)[A-Z0-9]{16}\b|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{16,}|xox[abprs]-[A-Za-z0-9\-]{10,}|sk-(?:ant-)?[A-Za-z0-9_\-]{20,}|[sr]k_live_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_\-]{30,}|npm_[A-Za-z0-9]{30,}|hv[sb]\.[A-Za-z0-9_\-]{20,}|dop_v1_[a-f0-9]{40,}|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|pypi-AgE[A-Za-z0-9_\-]{20,}|ya29\.[A-Za-z0-9_\-]{20,})`)
+var maskShapeRe = regexp.MustCompile(`\b(?:eyJ[A-Za-z0-9_\-]{8,}(?:\.[A-Za-z0-9_\-]*){1,4}|(?:AKIA|ASIA)[A-Z0-9]{16}\b|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{16,}|xox[abprs]-[A-Za-z0-9\-]{10,}|sk-(?:ant-)?[A-Za-z0-9_\-]{20,}|[sr]k_live_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_\-]{30,}|npm_[A-Za-z0-9]{30,}|hv[sb]\.[A-Za-z0-9_\-]{20,}|dop_v1_[a-f0-9]{40,}|SG\.[A-Za-z0-9_\-]{16,}\.[A-Za-z0-9_\-]{16,}|pypi-AgE[A-Za-z0-9_\-]{20,}|kvt_[A-Za-z0-9_\-]{16,}|ya29\.[A-Za-z0-9_\-]{20,})`)
 
 func maskShapes(s string) string {
 	var spans []maskSpan
