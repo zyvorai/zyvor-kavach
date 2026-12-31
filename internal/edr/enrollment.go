@@ -251,6 +251,7 @@ func (r *CredentialRegistry) RegisterRoutes(mux *http.ServeMux, admin string) {
 			http.Error(w, "unauthorized or invalid heartbeat", 401)
 			return
 		}
+		markAuthenticated(req)
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /v1/agents", func(w http.ResponseWriter, req *http.Request) {

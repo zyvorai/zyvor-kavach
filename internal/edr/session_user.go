@@ -222,6 +222,9 @@ type sessionWho struct{ User, Role, SID string }
 func identifySession(secret string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := identify(secret, r)
+		if p.Kind != "" {
+			markAuthenticated(r)
+		}
 		if p.Kind == "console" || p.Kind == "oidc" {
 			r = r.WithContext(context.WithValue(r.Context(), sessionWhoKey{}, sessionWho{User: p.User, Role: p.Role, SID: p.SID}))
 		}

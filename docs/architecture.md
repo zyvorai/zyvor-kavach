@@ -147,7 +147,7 @@ All corpora and scores are **synthetic or heuristic**; detection rates measured 
 | Agent auth | Per-host credential (hashed at rest, host-scoped, revocable, ingest routes only) or the admin token; optional mTLS (`docs/agent-mtls.md`) |
 | Roles | Shared admin token, console users, personal tokens, optional OIDC. `KAVACH_RBAC=1` enforces `admin`/`analyst`/`mssp`/`viewer` on every route; mutating requests are recorded with their actor ([auth.md](auth.md)) |
 | TLS verify | Lab often uses self-signed → `KAVACH_TLS_INSECURE=true` for `kavachctl` and `kavach-mcp` (auto on loopback) |
-| Limits | Request bodies capped per route; write rate limit `KAVACH_RATE_LIMIT` (default 100 per second per IP); login and failed-auth throttles always on |
+| Limits | Request bodies capped per route; write rate limit `KAVACH_RATE_LIMIT` (default 100 per second per IP); login and failed-auth throttles always on. While an address is throttled for failed authentication, health probes and credentials that already authenticated from it still work |
 
 Details and accepted risks: [security-review.md](security-review.md), [observability.md](observability.md).
 

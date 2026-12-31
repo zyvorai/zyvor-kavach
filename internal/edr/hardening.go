@@ -2,6 +2,8 @@
 package edr
 
 import (
+	"context"
+	"crypto/sha256"
 	"net"
 	"net/http"
 	"os"
@@ -65,6 +67,10 @@ func Harden(next http.Handler) http.Handler {
 	// authFails throttles repeated credential failures per client IP on every
 	// route (token guessing against Bearer-protected endpoints, not just /v1/session).
 	authFails := newRateLimiter(0.2, 20)
+	// accepted holds the credentials that have authenticated from an address. They stay usable while it is
+	// throttled, so that one bad client behind a shared address does not lock the others out. A credential that
+	// never authenticated is not in it, so throttling still stops guessing.
+	accepted := &acceptedCredentials{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -92,17 +98,77 @@ func Harden(next http.Handler) http.Handler {
 			http.Error(w, "rate limited", http.StatusTooManyRequests)
 			return
 		}
-		if r.URL.Path != "/v1/session" && authFails.blocked(ip, now) { // login has its own limiter
+		cred, hasCred := credentialKey(ip, r)
+		known := hasCred && accepted.has(cred)
+		// Login has its own limiter; health probes carry no credential to guess.
+		if r.URL.Path != "/v1/session" && !healthProbe(r) && !known && authFails.blocked(ip, now) {
 			h.Set("Retry-After", "5")
 			http.Error(w, "too many failed authentication attempts", http.StatusTooManyRequests)
 			return
 		}
 		sw := &statusWriter{ResponseWriter: w, code: 200}
-		next.ServeHTTP(sw, r)
-		if sw.code == http.StatusUnauthorized {
+		authenticated := false
+		next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), authenticatedKey{}, &authenticated)))
+		authenticated = authenticated && hasCred
+		if authenticated {
+			accepted.add(cred)
+		}
+		// A recognised credential refused on a route that wants another kind is not a guess.
+		if sw.code == http.StatusUnauthorized && !known && !authenticated {
 			authFails.allow(ip, now)
 		}
 	})
+}
+
+type authenticatedKey struct{}
+
+// markAuthenticated records that the request's credential was verified. Harden reads it after the handler returns.
+func markAuthenticated(r *http.Request) {
+	if p, ok := r.Context().Value(authenticatedKey{}).(*bool); ok {
+		*p = true
+	}
+}
+
+// credentialKey names the credentials a request presents together with the address they come from.
+func credentialKey(ip string, r *http.Request) ([sha256.Size]byte, bool) {
+	auth, session := r.Header.Get("Authorization"), ""
+	if c, err := r.Cookie("zyvor_session"); err == nil {
+		session = c.Value
+	}
+	// Two credentials at once are never remembered: a good one must not cover guesses at the other.
+	if (auth == "") == (session == "") {
+		return [sha256.Size]byte{}, false
+	}
+	return sha256.Sum256([]byte(ip + "\x00" + auth + "\x00" + session)), true
+}
+
+func healthProbe(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/healthz", "/livez", "/readyz":
+		return r.Method == http.MethodGet || r.Method == http.MethodHead
+	}
+	return false
+}
+
+type acceptedCredentials struct {
+	mu sync.Mutex
+	m  map[[sha256.Size]byte]struct{}
+}
+
+func (a *acceptedCredentials) has(k [sha256.Size]byte) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, ok := a.m[k]
+	return ok
+}
+
+func (a *acceptedCredentials) add(k [sha256.Size]byte) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.m == nil || len(a.m) > 10000 { // bound memory
+		a.m = map[[sha256.Size]byte]struct{}{}
+	}
+	a.m[k] = struct{}{}
 }
 
 // blocked reports whether key has exhausted its bucket, without consuming a token.
