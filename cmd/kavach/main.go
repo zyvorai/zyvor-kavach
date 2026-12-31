@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"github.com/zyvorai/zyvor-kavach/internal/agenthook"
@@ -19,6 +20,18 @@ import (
 	"syscall"
 	"time"
 )
+
+// checkToken refuses a token that is too short, or still the placeholder of deploy/env/*.env.example: that value is
+// public, so anyone could sign in as admin with it.
+func checkToken(token string) error {
+	if len(token) < 8 {
+		return errors.New("set KAVACH_TOKEN to a secret of at least 8 characters")
+	}
+	if strings.Contains(token, "REPLACE_WITH_") {
+		return errors.New("KAVACH_TOKEN is still the placeholder from the example env file: set a random secret (openssl rand -hex 32)")
+	}
+	return nil
+}
 
 func main() {
 	mode := flag.String("mode", "server", "server or agent")
@@ -84,8 +97,8 @@ func main() {
 	if token == "" {
 		token = os.Getenv("ZYVOR_EDR_TOKEN") // legacy alias
 	}
-	if len(token) < 8 {
-		log.Fatal("set KAVACH_TOKEN to a secret of at least 8 characters")
+	if err := checkToken(token); err != nil {
+		log.Fatal(err)
 	}
 	if len(token) < 16 {
 		log.Printf("WARNING: KAVACH_TOKEN is shorter than 16 characters; use a random 32+ character secret")

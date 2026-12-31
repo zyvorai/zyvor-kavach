@@ -132,7 +132,7 @@ func run(args []string) error {
 	case "status":
 		return statusCmd(args[1:], os.Stdout)
 	case "version", "--version":
-		fmt.Println("kavachctl 0.1.1")
+		fmt.Println("kavachctl 0.4.0")
 		return nil
 
 	case "findings":

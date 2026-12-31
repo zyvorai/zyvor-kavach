@@ -16,7 +16,7 @@ import (
 	"github.com/zyvorai/zyvor-kavach/internal/mcpserver"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 
 func main() {
 	c := newClient()

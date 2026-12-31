@@ -11,11 +11,11 @@ database backups and survives a lost data volume; it is not high availability.
 | `KAVACH_STORE` | `file` (default) or `postgres`. Anything else stops the server at start |
 | `KAVACH_POSTGRES_DSN` | Connection URL, e.g. `postgres://kavach:secret@db:5432/kavach?sslmode=verify-full`. Keep it in a secret |
 
-Helm:
+Helm, on top of an [existing install](guide.md#install-on-kubernetes-helm) (`--reuse-values` keeps its image and settings):
 
 ```bash
 kubectl -n kavach-system create secret generic kavach-db --from-literal=dsn='postgres://...'
-helm upgrade --install kavach ./helm/kavach -n kavach-system \
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
   --set store.backend=postgres --set store.postgres.existingSecret=kavach-db
 ```
 
@@ -23,7 +23,7 @@ Use a database you run and back up where you have one. It can be on the same pri
 Or let the chart install a single Postgres pod:
 
 ```bash
-helm upgrade --install kavach ./helm/kavach -n kavach-system \
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
   --set store.backend=postgres --set store.postgres.bundled.enabled=true
 ```
 

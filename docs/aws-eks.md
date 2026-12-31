@@ -22,17 +22,17 @@ say so.
 
 ## 1. Get an image your cluster can pull
 
-Tagged releases publish a multi-arch image (amd64 and arm64, so Graviton works) to `ghcr.io/zyvorai/kavach`
-through `.github/workflows/release.yml`. If no tag has been released yet, build and push your own. To keep pulls
-inside AWS, copy it to ECR:
+**No image is published yet**, so build one from the checkout and push it to ECR, for both amd64 and arm64 (so
+Graviton works):
 
 ```sh
 aws ecr create-repository --repository-name kavach
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
-docker buildx imagetools create -t <account>.dkr.ecr.<region>.amazonaws.com/kavach:0.1.1 ghcr.io/zyvorai/kavach:0.1.1
+docker buildx build --platform linux/amd64,linux/arm64 --push \
+  -t <account>.dkr.ecr.<region>.amazonaws.com/kavach:0.4.0 .
 ```
 
-`imagetools create` copies the whole manifest list, so both architectures arrive. (*unverified*)
+A multi-platform push may need a `docker buildx create --use` builder first. (*unverified*)
 
 ## 2. Secrets
 
@@ -50,8 +50,8 @@ not ship an ExternalSecret. A certificate you issue yourself goes in a `kubernet
 
 ```yaml
 # values-eks.yaml
-image:      {repository: <account>.dkr.ecr.<region>.amazonaws.com/kavach, tag: "0.1.1"}
-agentImage: {repository: <account>.dkr.ecr.<region>.amazonaws.com/kavach, tag: "0.1.1"}
+image:      {repository: <account>.dkr.ecr.<region>.amazonaws.com/kavach, tag: "0.4.0"}
+agentImage: {repository: <account>.dkr.ecr.<region>.amazonaws.com/kavach, tag: "0.4.0"}
 auth:       {existingSecret: kavach-auth}
 persistence: {storageClass: gp3}          # EBS CSI driver; needs a gp3 StorageClass in the cluster
 service:

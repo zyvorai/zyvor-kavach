@@ -17,7 +17,7 @@ Kavach is observation-only: it matches the software inventory against advisories
 `KAVACH_VULN_FEED` is a comma list (`kev,osv`). Every network feed is off by default.
 
 ```sh
-helm upgrade kavach helm/kavach --reuse-values --set vulnFeeds.kev=true --set vulnFeeds.osv=true
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values --set vulnFeeds.kev=true --set vulnFeeds.osv=true
 ```
 
 ## What is sent to each service

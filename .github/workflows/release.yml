@@ -31,6 +31,11 @@ jobs:
         tag="${GITHUB_REF_NAME#v}"
         app="$(sed -n 's/^appVersion: "\(.*\)"/\1/p' helm/kavach/Chart.yaml)"
         if [ "$tag" != "$app" ]; then echo "tag $tag != chart appVersion $app" >&2; exit 1; fi
+        # The chart's image tags and the raw manifests must name the image this run publishes.
+        if [ "$(grep -c "^  tag: \"$tag\"" helm/kavach/values.yaml)" != 2 ]; then echo "values.yaml image tags != $tag" >&2; exit 1; fi
+        for f in deploy/kubernetes/*.yaml; do
+          grep -q "image: $IMAGE:$tag" "$f" || { echo "$f does not use $IMAGE:$tag" >&2; exit 1; }
+        done
     - id: meta
       uses: docker/metadata-action@v6
       with:

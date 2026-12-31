@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 # The eBPF objects are bytecode: clang on the build machine compiles them for the target architecture.
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS bpf
+FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3.24 AS bpf
 ARG TARGETARCH
 RUN apk add --no-cache bash clang libbpf-dev linux-headers
 WORKDIR /src
@@ -8,7 +8,7 @@ COPY bpf ./bpf
 COPY scripts/build-bpf.sh ./scripts/
 RUN KAVACH_BPF_ARCH=${TARGETARCH:-$(uname -m)} KAVACH_BPF_OBJ=/out ./scripts/build-bpf.sh
 
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH
 WORKDIR /src
@@ -20,7 +20,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -tags kavachbpf
 # Copy it out onto hosts whose AI coding agent reports tool calls (docs/agent-tool-events.md).
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags='-s -w' -o /kavach-hook ./cmd/kavach-hook
 
-FROM alpine:3.24
+FROM docker.io/library/alpine:3.24
 # bash is what the agent's opt-in self-test probe runs (-selftest); busybox sh does not count as a shell to the rule.
 RUN apk add --no-cache bash
 RUN addgroup -S kavach && adduser -S -G kavach kavach \

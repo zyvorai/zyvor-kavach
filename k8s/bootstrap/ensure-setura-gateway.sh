@@ -7,7 +7,7 @@
 #   - The `setura` CLI (https://github.com/zyvorai/zyvor-setura-gateway)
 #
 # If the GatewayClass is missing this script installs the Setura controller:
-#   setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0 \
+#   setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0 \
 #     --namespace setura-system --expose-gateway-ports | kubectl apply -f -
 #
 # Usage:
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 CLASS="${KAVACH_SETURA_GATEWAY_CLASS:-setura}"
-IMAGE="${KAVACH_SETURA_IMAGE:-ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0}"
+IMAGE="${KAVACH_SETURA_IMAGE:-ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0}"
 NAMESPACE="${KAVACH_SETURA_NAMESPACE:-setura-system}"
 CONTROLLER="zyvor.dev/setura-gateway"
 
