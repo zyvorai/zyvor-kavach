@@ -3,16 +3,18 @@
 # Admin API token is injected as KAVACH_TOKEN. Docs also accept the legacy
 # name ZYVOR_EDR_TOKEN for the same secret value outside this chart.
 
+# No image is published at ghcr.io/zyvorai/kavach yet. Until one is, build from source and set image.* and
+# agentImage.* (docs/guide.md#install-on-kubernetes-helm).
 image:
   repository: ghcr.io/zyvorai/kavach
-  tag: "0.1.1"
+  tag: "0.4.0"
   pullPolicy: IfNotPresent
 
 # The node agent is the same binary as the controller (-mode agent), so it uses the same image.
 # (deploy/kubernetes/agent-daemonset.yaml does the same.) Override only to mirror it, e.g. to ECR.
 agentImage:
   repository: ghcr.io/zyvorai/kavach
-  tag: "0.1.1"
+  tag: "0.4.0"
   pullPolicy: IfNotPresent
 
 # Pull secrets for a private registry. On EKS, pulling from ECR needs none: the node role does it.
@@ -117,7 +119,8 @@ mtls:
 # See docs/setura-gateway.md.
 gateway:
   enabled: false
-  # Gateway to attach to, e.g. [{name: setura, namespace: setura-system}].
+  # Your existing Gateway, e.g. [{name: my-gateway, namespace: my-gateway-namespace}]. It must allow routes
+  # from this namespace.
   parentRefs: []
   hostnames: []
   path: /
@@ -128,10 +131,11 @@ gateway:
   # Point caCertificateRefs at a ConfigMap holding the CA of tls.existingSecret.
   backendTLS:
     enabled: true
-    apiVersion: gateway.networking.k8s.io/v1alpha3
+    apiVersion: gateway.networking.k8s.io/v1
     hostname: ""
     caCertificateRefs: []
-    # e.g. [{group: "", kind: ConfigMap, name: kavach-ca}]
+    # e.g. [{group: "", kind: ConfigMap, name: kavach-ca}]. group is required. The chart does not create that
+    # ConfigMap here (docs/setura-gateway.md, Option B).
     wellKnownCACertificates: ""
 
 # First-class Setura Gateway front door (recommended Gateway API path).
@@ -140,10 +144,10 @@ gateway:
 # management, especially as Ingress Nginx Controllers are retiring in favor of
 # Gateway API.
 # Requires the Setura controller (GatewayClass "setura"):
-#   setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0 \
+#   setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0 \
 #     --namespace setura-system --expose-gateway-ports | kubectl apply -f -
 # Off by default; NodePort :30899 remains the direct lab path. Enable with
-# --setura-gateway on deploy (it patches the setura-gateway Service to NodePort).
+# --setura-gateway on deploy (it adds the NodePort Service kavach-setura-edge).
 seturaGateway:
   enabled: false
   gatewayClassName: setura
@@ -157,7 +161,8 @@ seturaGateway:
   httpRedirect: true
   httpsPort: 8443
   httpPort: 8080
-  # NodePorts are applied to the shared setura-gateway Service by deploy-remote.sh.
+  # httpsNodePort is what NOTES.txt prints; deploy-remote.sh creates a NodePort Service for it (override there with
+  # KAVACH_SETURA_HTTPS_NODE_PORT). Nothing applies httpNodePort: apply your own Service if you want the HTTP redirect.
   httpsNodePort: 30943
   httpNodePort: 30980
   tlsSecretName: kavach-tls

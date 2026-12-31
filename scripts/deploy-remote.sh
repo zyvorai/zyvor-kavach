@@ -3,7 +3,7 @@
 # Kavach — Remote deployment (SSH + rsync + optional K3s/Helm)
 #
 # Kavach runs as a Kubernetes workload (Helm). Default lab access is
-# HTTPS NodePort :30899 (alongside PacketWolf :9443 and Netra :30870).
+# HTTPS NodePort :30899; with --setura-gateway it is :30943 on the gateway.
 #
 # Profiles (pick one):
 #   default / --k3s   Sync + build + import image + Helm (expects K3s/kubeconfig)
@@ -14,7 +14,9 @@
 # Opt-in:
 #   --setura-gateway   Preferred Gateway API front door via Setura Gateway
 #                     (GatewayClass setura). Sets KAVACH_SETURA_GATEWAY=1 and runs
-#                     k8s/bootstrap/ensure-setura-gateway.sh when present.
+#                     k8s/bootstrap/ensure-setura-gateway.sh when present, and exposes
+#                     the listener on NodePort 30943 (KAVACH_SETURA_HTTPS_NODE_PORT)
+#                     through its own Service kavach-setura-edge in setura-system.
 #   --cilium-gateway  Sets KAVACH_GATEWAY_API=1 (Cilium GatewayClass; optional).
 #                     Calls k8s/bootstrap/ensure-kavach-cilium-gateway-tls.sh when present.
 #
@@ -47,13 +49,14 @@ TARGET_USER=""
 POSITIONAL=()
 SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
 
-IMAGE_REF="ghcr.io/zyvorai/kavach:0.1.1"
+IMAGE_REF="ghcr.io/zyvorai/kavach:0.4.0"
 IMAGE_REPO="ghcr.io/zyvorai/kavach"
-IMAGE_TAG="0.1.1"
+IMAGE_TAG="0.4.0"
 NODE_PORT="${KAVACH_NODE_PORT:-30899}"
+SETURA_NODE_PORT="${KAVACH_SETURA_HTTPS_NODE_PORT:-30943}"
 
 usage() {
-  sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 }
 
@@ -117,7 +120,7 @@ REMOTE_DIR="${REMOTE_HOME}/${KAVACH_REMOTE_SUBDIR:-.deployments/kavach}"
 log() { printf '[kavach-deploy] %s\n' "$*"; }
 
 if $VERIFY_ONLY; then
-  log "verify-only → ${TARGET} :${NODE_PORT}/healthz"
+  log "verify-only → ${TARGET}"
   ssh_host 'bash -s' <<EOF
 set -euo pipefail
 export KUBECONFIG="\${KUBECONFIG:-\$HOME/.kube/kavach-k3s.yaml}"
@@ -130,7 +133,15 @@ if [[ ! -r "\${KUBECONFIG}" ]]; then
   fi
 fi
 kubectl -n kavach-system get deploy,svc,pods 2>/dev/null || true
-curl -skf https://127.0.0.1:${NODE_PORT}/healthz
+# Behind Setura the kavach Service is ClusterIP: the way in is the gateway's NodePort.
+if [[ "${KAVACH_SETURA_GATEWAY:-0}" == "1" ]] || kubectl -n kavach-system get gateway kavach >/dev/null 2>&1; then
+  ip="\$(hostname -I | awk '{print \$1}')"
+  host="kavach.\${ip}.sslip.io"
+  echo "GET https://\${host}:${SETURA_NODE_PORT}/healthz (Setura Gateway)"
+  curl -skf --resolve "\${host}:${SETURA_NODE_PORT}:\${ip}" "https://\${host}:${SETURA_NODE_PORT}/healthz"
+else
+  curl -skf https://127.0.0.1:${NODE_PORT}/healthz
+fi
 echo
 EOF
   exit 0
@@ -171,6 +182,7 @@ IMAGE_REF="${IMAGE_REF}"
 IMAGE_REPO="${IMAGE_REPO}"
 IMAGE_TAG="${IMAGE_TAG}"
 NODE_PORT="${NODE_PORT}"
+SETURA_NODE_PORT="${SETURA_NODE_PORT}"
 HOST_IP_HINT="\$(hostname -I | awk '{print \$1}')"
 
 log() { printf '[kavach-deploy] %s\n' "\$*"; }
@@ -221,9 +233,9 @@ ensure_go() {
   local arch
   arch="\$(uname -m)"
   case "\$arch" in
-    x86_64|amd64) arch=amd64 ;;
-    aarch64|arm64) arch=arm64 ;;
-    *) log "unsupported arch: \$arch" >&2; return 1 ;;
+    (x86_64|amd64) arch=amd64 ;;
+    (aarch64|arm64) arch=arm64 ;;
+    (*) log "unsupported arch: \$arch" >&2; return 1 ;;
   esac
   local tgz="go\${ver}.linux-\${arch}.tar.gz"
   curl -fsSL "https://go.dev/dl/\${tgz}" -o "/tmp/\${tgz}"
@@ -311,7 +323,7 @@ build_image() {
   local tmp
   tmp="\$(mktemp -d)"
   cat > "\$tmp/Dockerfile" <<'DF'
-FROM alpine:3.24
+FROM docker.io/library/alpine:3.24
 RUN addgroup -S kavach && adduser -S -G kavach kavach
 USER kavach
 WORKDIR /app
@@ -368,9 +380,15 @@ if [[ -z "\$ADMIN_TOKEN" ]]; then
 fi
 (umask 077; printf '%s\n' "\$ADMIN_TOKEN" > "\$HOME/.kavach/admin-token")
 HOST_IP="\$(hostname -I | awk '{print \$1}')"
+SHOST="kavach.\${HOST_IP}.sslip.io"
+if [[ "\$SETURA_GATEWAY" == "1" ]]; then
+  BASE_URL="https://\${SHOST}:\${SETURA_NODE_PORT}"
+else
+  BASE_URL="https://\${HOST_IP}:\${NODE_PORT}"
+fi
 cat > "\$HOME/.kavach/env" <<ENVEOF
 # Written by deploy-remote.sh
-KAVACH_URL=https://\${HOST_IP}:\${NODE_PORT}
+KAVACH_URL=\${BASE_URL}
 KAVACH_TLS_INSECURE=true
 KAVACH_ADMIN_TOKEN=\${ADMIN_TOKEN}
 ENVEOF
@@ -407,6 +425,9 @@ HELM_SET=(
   --set image.repository="\${IMAGE_REPO}"
   --set image.tag="\${IMAGE_TAG}"
   --set image.pullPolicy=IfNotPresent
+  # The agent stays off, but it must name the same image so that turning it on later works.
+  --set agentImage.repository="\${IMAGE_REPO}"
+  --set agentImage.tag="\${IMAGE_TAG}"
   --set service.port="\${NODE_PORT}"
   --set service.nodePort="\${NODE_PORT}"
 )
@@ -466,6 +487,36 @@ if [[ "\$SETURA_GATEWAY" == "1" ]]; then
       -p '[{"op":"add","path":"/spec/ports/-","value":{"name":"gw-8443","port":8443,"targetPort":8443,"protocol":"TCP"}}]' \\
       || log "could not add port 8443 to the setura-gateway Service (continuing)"
   fi
+  # A fresh "setura gateway install" makes the shared Service ClusterIP, so nothing outside the cluster reaches it.
+  # Rather than change that Service (other workloads use it), add one NodePort Service for the Kavach listener only.
+  if ! kubectl -n setura-system get svc setura-gateway >/dev/null 2>&1; then
+    log "Service setura-system/setura-gateway not found: Kavach is installed but has no way in" >&2
+    exit 1
+  fi
+  have_port="\$(kubectl -n setura-system get svc setura-gateway -o jsonpath='{.spec.ports[?(@.port==8443)].nodePort}')"
+  if [[ "\$have_port" == "\$SETURA_NODE_PORT" ]]; then
+    log "setura-gateway already serves port 8443 on NodePort \$SETURA_NODE_PORT"
+  else
+    selector="\$(kubectl -n setura-system get svc setura-gateway -o jsonpath='{.spec.selector}')"
+    if [[ -z "\$selector" ]]; then
+      log "setura-gateway Service has no selector; expose its port 8443 yourself" >&2
+      exit 1
+    fi
+    log "exposing the Kavach listener on NodePort \$SETURA_NODE_PORT (Service setura-system/kavach-setura-edge)"
+    kubectl apply -f - <<SVCEOF
+apiVersion: v1
+kind: Service
+metadata:
+  name: kavach-setura-edge
+  namespace: setura-system
+  labels: {app.kubernetes.io/part-of: kavach}
+spec:
+  type: NodePort
+  selector: \$selector
+  ports:
+    - {name: https, protocol: TCP, port: 8443, targetPort: 8443, nodePort: \$SETURA_NODE_PORT}
+SVCEOF
+  fi
 fi
 
 # Fixed tag: force restart so freshly imported content is what runs.
@@ -481,12 +532,13 @@ fi
 # Never print the token value (deploy logs get pasted into tickets).
 log "console sign-in: user admin, password = the admin token. Value not logged; read it on this host: cat \$HOME/.kavach/admin-token"
 if [[ "\$SETURA_GATEWAY" == "1" ]]; then
-  SHOST="kavach.\${HOST_IP}.sslip.io"
-  log "Setura Gateway URL=https://\${SHOST}:8443/ (self-signed by Kavach's own CA; the NodePort is not exposed)"
+  log "KAVACH_URL=\${BASE_URL} (Setura Gateway, self-signed by Kavach's own CA)"
+  ready=0
   for _ in \$(seq 1 15); do
-    curl -skf --resolve "\${SHOST}:8443:127.0.0.1" "https://\${SHOST}:8443/healthz" && break
+    if curl -skf --resolve "\${SHOST}:\${SETURA_NODE_PORT}:\${HOST_IP}" "\${BASE_URL}/healthz"; then ready=1; break; fi
     sleep 2
-  done || log "Setura healthz not ready yet — check HTTPRoute/Gateway status"
+  done
+  if [[ "\$ready" != "1" ]]; then log "Setura healthz not ready yet — check HTTPRoute/Gateway status"; fi
   echo
 else
   log "KAVACH_URL=https://\${HOST_IP}:\${NODE_PORT}"
@@ -495,7 +547,7 @@ else
     || log "healthz not ready yet — retry with --verify-only"
   echo
 fi
-if [[ "\$SETURA_GATEWAY" == "1" ]]; then log "Kavach ready (behind Setura Gateway)"; else log "Kavach ready (HTTPS NodePort :\${NODE_PORT})"; fi
+if [[ "\$SETURA_GATEWAY" == "1" ]]; then log "Kavach deployed (behind Setura Gateway)"; else log "Kavach ready (HTTPS NodePort :\${NODE_PORT})"; fi
 EOF
 )
 
@@ -506,4 +558,8 @@ if $DRY_RUN; then
 fi
 
 ssh_host 'bash -s' <<<"$remote_script"
-log "done — open https://<host>:${NODE_PORT}"
+if [[ "${SETURA_GATEWAY_FLAG}" == "1" ]]; then
+  log "done — open the Setura KAVACH_URL printed above (NodePort ${SETURA_NODE_PORT})"
+else
+  log "done — open https://<host>:${NODE_PORT}"
+fi

@@ -2,7 +2,7 @@
 
 `scripts/deploy-remote.sh` syncs the repo over SSH (rsync), builds and imports the
 image when needed, installs the Helm chart `helm/kavach`, restarts the Deployment and
-probes `/healthz`. Default lab access is **HTTPS NodePort `:30899`**. Kavach stays
+probes `/healthz`. Default lab access is **HTTPS NodePort `:30899`** (`:30943` on the gateway with `--setura-gateway`). Kavach stays
 observation-only: nothing in this flow gives the platform any containment ability.
 
 ## Gated deploy flow
@@ -51,8 +51,8 @@ KAVACH_DEPLOY_HOST=user@host ./scripts/deploy-and-test.sh   # deploy and health 
 | default / `--k3s` | Sync, build binaries and image (podman preferred, else docker), import into k3s containerd, Helm. Expects K3s or a kubeconfig; runs `scripts/lib/ensure-cilium-k3s.sh` when present |
 | `--k8s` | Helm on an existing kubeconfig (`~/.kube/config` is preferred when readable) |
 | `--quick` | Sync + Helm only (image must already exist on the host) |
-| `--verify-only` | No sync or build; print `kubectl get deploy,svc,pods` and `curl -skf https://127.0.0.1:<nodePort>/healthz` on the host |
-| `--setura-gateway` | Sets `KAVACH_SETURA_GATEWAY=1`, runs `k8s/bootstrap/ensure-setura-gateway.sh` when present and installs the chart with `seturaGateway.enabled=true` (see [setura-gateway.md](setura-gateway.md)) |
+| `--verify-only` | No sync or build; print `kubectl get deploy,svc,pods` and check `/healthz` on the host: on the Kavach NodePort, or on the Setura one when the `kavach` Gateway exists |
+| `--setura-gateway` | Sets `KAVACH_SETURA_GATEWAY=1`, runs `k8s/bootstrap/ensure-setura-gateway.sh` when present and installs the chart with `seturaGateway.enabled=true`, a ClusterIP `kavach` Service and a NodePort Service `kavach-setura-edge` in `setura-system` (see [setura-gateway.md](setura-gateway.md)) |
 | `--cilium-gateway` | Sets `KAVACH_GATEWAY_API=1` (Cilium GatewayClass, optional). NodePort remains the default path |
 | `--dry-run` | Skips rsync and prints the generated remote script instead of running it. It still opens one SSH connection to read the remote `$HOME` |
 
@@ -66,7 +66,7 @@ missing. If Go is absent it installs a toolchain (version pinned in the script) 
 |---|---|---|
 | `KAVACH_ADMIN_TOKEN` | random | Admin token installed into the chart as `auth.token`. This is the variable the script reads, not `KAVACH_TOKEN`. Unset or empty: the script keeps the token already in `~/.kavach/admin-token` on the host (or in the `kavach-auth` Secret), else generates a random one |
 | `KAVACH_NODE_PORT` | `30899` | HTTPS NodePort for the controller |
-| `KAVACH_SETURA_HTTPS_NODE_PORT` | `30943` | HTTPS NodePort of the Setura Gateway listener |
+| `KAVACH_SETURA_HTTPS_NODE_PORT` | `30943` | NodePort of `kavach-setura-edge`, the way in with `--setura-gateway` |
 | `KAVACH_REMOTE_SUBDIR` | `.deployments/kavach` | Remote checkout directory, relative to the target user's `$HOME`. Use a path outside `.deployments/` on hosts where sibling projects `rsync --delete` the shared parent |
 | `KAVACH_SETURA_GATEWAY`, `KAVACH_GATEWAY_API` | `0` | Same as the two gateway flags |
 
@@ -82,11 +82,12 @@ checkout directory is removed on the next deploy.
   `--setura-gateway` is used (the chart then manages `kavach-tls`).
 - `helm upgrade --install kavach ./helm/kavach -n kavach-system --create-namespace --wait --timeout 300s`
   with `tls.enabled=true`, `agent.enabled=false`, `service.type=NodePort` and the image tag
-  pinned in the script and chart (`0.1.1`).
+  pinned in the script and chart (`0.4.0`), which is built on the host, not pulled. With `--setura-gateway` the
+  Service is ClusterIP and `kavach-setura-edge` in `setura-system` exposes the listener on NodePort `30943`.
 - A forced `rollout restart deployment/kavach` (the image tag is fixed, so a restart is
   how freshly imported content takes effect) followed by `rollout status` (180 s).
 - On the remote host, `~/.kavach/admin-token` and `~/.kavach/env` (`KAVACH_URL`,
-  `KAVACH_TLS_INSECURE=true`, `KAVACH_ADMIN_TOKEN`), mode 600. `kavachctl` picks up `KAVACH_URL` and
+  `KAVACH_TLS_INSECURE=true`, `KAVACH_ADMIN_TOKEN`), mode 600. `KAVACH_URL` is the Setura URL with `--setura-gateway`. `kavachctl` picks up `KAVACH_URL` and
   `KAVACH_TLS_INSECURE` from `~/.kavach/env`, and also reads `KAVACH_ADMIN_TOKEN` from it as a token fallback
   (lowest precedence, after `KAVACH_TOKEN` and `ZYVOR_EDR_TOKEN`), so `kavachctl` works on that host without further setup.
 
@@ -117,6 +118,8 @@ use a random 32+ character secret outside the lab. Use chart `auth.existingSecre
 keep the token out of Helm values.
 
 ## After deploy
+
+With `--setura-gateway`, use `https://kavach.HOST.sslip.io:30943` in place of `https://HOST:30899` below.
 
 ```bash
 export KAVACH_URL=https://HOST:30899

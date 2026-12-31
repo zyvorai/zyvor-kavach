@@ -20,7 +20,8 @@ spec:
         fsGroup: 100
       containers:
       - name: controller
-        image: ghcr.io/zyvorai/kavach:0.1.1
+        # Not published yet: build the image and put your own name here (docs/guide.md).
+        image: ghcr.io/zyvorai/kavach:0.4.0
         imagePullPolicy: IfNotPresent
         args: ["-mode","server","-listen","0.0.0.0:8099","-state","/app/data/findings.jsonl","-credentials","/app/data/agents.json","-tls-cert","/run/tls/tls.crt","-tls-key","/run/tls/tls.key"]
         ports: [{containerPort: 8099, name: https}]

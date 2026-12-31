@@ -58,12 +58,15 @@ The chart refuses to render (`helm template` fails) if `mtls.mode` is not one of
 values, if `tls.enabled=false` (a client certificate cannot be requested over plain HTTP)
 or if `mtls.secretName` is empty.
 
+On top of an [existing install](guide.md#install-on-kubernetes-helm), after creating the Secret:
+
 ```bash
-helm upgrade --install kavach ./helm/kavach -n kavach-system \
-  --set auth.token="$KAVACH_TOKEN" \
-  --set mtls.mode=required \
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
+  --set mtls.mode=optional \
   --set mtls.secretName=kavach-agent-mtls
 ```
+
+`required` also makes the chart's HTTPS probes fail (see above), so start with `optional`.
 
 The Secret must hold `ca.crt`. Agents also need `tls.crt` and `tls.key`; the DaemonSet
 mounts all three read-only at `/run/mtls`. The controller mounts the CA only, never the
@@ -85,16 +88,16 @@ There is no environment variable for any of these.
 ```bash
 mkdir -p /tmp/kavach-mtls && cd /tmp/kavach-mtls
 # CA
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 \
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve -nodes -days 30 \
   -subj "/CN=kavach-test-ca" -keyout ca.key -out ca.crt
 # Server certificate (SAN for localhost)
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=localhost" \
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve -nodes -subj "/CN=localhost" \
   -keyout server.key -out server.csr
 printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\n' > san.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 \
   -extfile san.ext -out server.crt
 # Agent certificate
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=agent-1" \
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -pkeyopt ec_param_enc:named_curve -nodes -subj "/CN=agent-1" \
   -keyout agent.key -out agent.csr
 printf 'extendedKeyUsage=clientAuth\n' > client.ext
 openssl x509 -req -in agent.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 \

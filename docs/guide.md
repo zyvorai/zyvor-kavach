@@ -6,17 +6,52 @@ Helm install, console sign-in, deployment, operator surfaces and tests.
 
 ## Install on Kubernetes (Helm)
 
-No public Kavach image is published, so build one and load it where the cluster can run it. On a k3s node, with Docker, from the checkout:
+**No Kavach container image or chart is published yet.** The chart's and the raw manifests' default image, `ghcr.io/zyvorai/kavach`, cannot be pulled, so build the image from source and name it in the install.
+
+### On a single k3s node
+
+Shown for Ubuntu, run on the node itself:
 
 ```bash
-docker build -t kavach:local .
-docker save kavach:local | sudo k3s ctr -n k8s.io images import -
+# Docker builds the image. The Dockerfile needs BuildKit, which Ubuntu's docker.io package gets from docker-buildx.
+sudo apt-get update && sudo apt-get install -y git docker.io docker-buildx
+git clone https://github.com/zyvorai/zyvor-kavach.git && cd zyvor-kavach
+./scripts/install-deps.sh     # Go, Helm, kubectl, openssl
+
+# k3s keeps its kubeconfig readable by root only, and Helm needs to be told where it is.
+mkdir -p ~/.kube
+(umask 077; sudo cat /etc/rancher/k3s/k3s.yaml > ~/.kube/k3s.yaml)
+export KUBECONFIG="$HOME/.kube/k3s.yaml"     # add to ~/.bashrc to keep it
+
+sudo docker build -t kavach:local .
+sudo docker save kavach:local | sudo k3s ctr -n k8s.io images import -
 helm upgrade --install kavach ./helm/kavach -n kavach-system --create-namespace \
   --set image.repository=docker.io/library/kavach --set image.tag=local \
-  --set agent.enabled=false --wait
+  --set agentImage.repository=docker.io/library/kavach --set agentImage.tag=local \
+  --wait
+kubectl -n kavach-system rollout status daemonset/kavach-agent
 ```
 
-This installs the controller and console on NodePort `30899` (`https://<node-ip>:30899/`, self-signed certificate). With Podman, build and save the image as `docker.io/library/kavach:local`. On another cluster, push the image to your registry and set `image.repository` and `image.tag` to match. The node agent needs its own image and stays off here.
+This installs the controller and console on NodePort `30899` (`https://<node-ip>:30899/`, self-signed certificate) and the node agent as a DaemonSet. The agent is the same binary, so it uses the same image; add `--set agent.enabled=false` for a controller only.
+
+With Podman instead of Docker (`sudo apt-get install -y podman`), replace the two `docker` lines:
+
+```bash
+sudo podman build -t docker.io/library/kavach:local .
+sudo podman save docker.io/library/kavach:local | sudo k3s ctr -n k8s.io images import -
+```
+
+**Other clusters, or more than one node:** every node that runs a Kavach pod needs the image. Push it to a registry your cluster can pull from and set `image.*` and `agentImage.*` to match, or import it on each node.
+
+### Rebuild and change settings
+
+After rebuilding under the same `:local` tag, import it again and restart the pods; Helm sees no change and would leave the old ones running:
+
+```bash
+kubectl -n kavach-system rollout restart deployment/kavach daemonset/kavach-agent
+```
+
+To change a setting later, keep what you installed with: `helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values --set ...`. Without `--reuse-values` the image goes back to the unpublished default.
 
 ## Console password
 

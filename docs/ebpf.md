@@ -26,8 +26,11 @@ The container image is built with `-tags kavachbpf` and carries the objects for 
 `/usr/local/share/kavach/bpf`. Nothing loads them unless you ask. Off by default.
 
 ```bash
-helm upgrade --install kavach helm/kavach --set agent.ebpf.enabled=true   # exits + the exec sensor
-helm upgrade --install kavach helm/kavach --set agent.ebpf.enabled=true --set agent.ebpf.sensors=all
+# Change an existing install (docs/guide.md). --reuse-values keeps its image and other settings.
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
+  --set agent.enabled=true --set agent.ebpf.enabled=true                               # exits + the exec sensor
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
+  --set agent.enabled=true --set agent.ebpf.enabled=true --set agent.ebpf.sensors=all
 ```
 
 | Value | Default | Meaning |

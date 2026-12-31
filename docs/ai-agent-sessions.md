@@ -14,8 +14,8 @@ kavach -mode agent -report-agent-sessions -ebpf-exits -ebpf-sensors exec,file,ne
 With the Helm chart:
 
 ```sh
-helm upgrade kavach ./helm/kavach --reset-then-reuse-values \
-  --set agent.reportAgentSessions=true --set agent.ebpf.enabled=true --set 'agent.ebpf.sensors=exec\,file\,net'
+helm upgrade kavach ./helm/kavach -n kavach-system --reuse-values \
+  --set agent.enabled=true --set agent.reportAgentSessions=true --set agent.ebpf.enabled=true --set 'agent.ebpf.sensors=exec\,file\,net'
 ```
 
 Run the agent as root. Upgrade the server first: an older server refuses the new event type.

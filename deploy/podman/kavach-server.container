@@ -2,7 +2,8 @@
 # Rootless: ~/.config/containers/systemd/   Rootful: /etc/containers/systemd/
 # Then: systemctl --user daemon-reload && systemctl --user start kavach-server
 # Token as a podman secret, never in the file:  openssl rand -hex 32 | podman secret create kavach-token -
-# TLS files go in /etc/kavach/tls (tls.crt, tls.key) and must be readable by the container user.
+# TLS files go in /etc/kavach/tls (tls.crt, tls.key). The container runs as uid 100, gid 101, which must be able to
+# read them: see docs/run-modes.md#podman
 [Unit]
 Description=Kavach server
 After=network-online.target

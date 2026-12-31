@@ -60,6 +60,6 @@ The chart gives the agent the CA of the certificate the server serves and passes
 
 With `mtls.mode` on and your own server Secret (or `agent.server`), the agent keeps using `ca.crt` of `mtls.secretName` unless `tls.caKey` is set. The agent reads the CA at start: after changing the certificate, restart both the Deployment and the DaemonSet. `helm template` and Argo CD cannot read the minted Secret and would replace it on each render, so set `tls.existingSecret` there.
 
-The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-identity.md). This needs an agent image that includes that change; `0.1.1` still reports the pod name.
+The agent reports the node name (`NODE_NAME`), see [host-identity.md](host-identity.md). This needs an agent image that includes that change; one built from an older checkout reports the pod name.
 
-The DaemonSet authenticates with the admin token. Events, findings and inventory are accepted with it, but heartbeats need an enrolled per-host credential, so these agents do not show as `online`.
+The DaemonSet authenticates with the admin token. Heartbeats need a per-host credential: with `agent.selfEnroll` (the default) each agent enrolls its own node with that token, so it shows as `online`. A revoked node stays revoked.

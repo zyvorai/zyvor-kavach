@@ -57,7 +57,7 @@ cat ~/.kavach/api-key         # prints the token
 
 Open <http://127.0.0.1:8099/> and sign in as `admin` with the token as the password (or as a [console user](docs/auth.md)). Check the setup with `./bin/kavachctl doctor`.
 
-Kubernetes (Helm), console passwords per install type and remote deploy: [docs/guide.md](docs/guide.md#install-on-kubernetes-helm).
+No container image or chart is published yet: for Kubernetes you build the image from source. Kubernetes (Helm), console passwords per install type and remote deploy: [docs/guide.md](docs/guide.md#install-on-kubernetes-helm).
 
 <a id="operator-surfaces"></a>
 

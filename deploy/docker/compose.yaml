@@ -1,7 +1,8 @@
 # Kavach server (and optional agent) with Docker or `podman compose`.
 # Build first: docker build -t kavach:local .   (no public image is published)
 # Secrets: put KAVACH_TOKEN in ./kavach.env (mode 0600, not committed; see deploy/env/*.env.example)
-# and TLS in ./tls/tls.crt + ./tls/tls.key (readable by the container user).
+# and TLS in ./tls/tls.crt + ./tls/tls.key. The server runs as uid 100, gid 101: the key must be readable by it.
+# With the agent, the certificate needs DNS:server in its SAN. Commands: docs/run-modes.md#docker
 # Run:  docker compose -f deploy/docker/compose.yaml up -d server
 services:
   server:
@@ -23,8 +24,14 @@ services:
     entrypoint: ["/usr/local/bin/kavach"]
     command: ["-mode", "agent", "-url", "https://server:8099", "-queue", "/var/lib/kavach-agent/outbox", "-ca", "/run/tls/tls.crt"]
     env_file: ./kavach.env
+    # Heartbeats need a per-host credential: the agent enrolls its own host once with the token above, as the Helm
+    # chart's agent does, and keeps the credential in its queue volume. A revoked host stays revoked.
+    environment:
+      KAVACH_SELF_ENROLL: "1"
     pid: host
-    # Root plus exactly the two capabilities the /proc poll needs. With the image user (uid 65532) and no
+    # The host's name, not the container id, which would list a new host after every recreate.
+    uts: host
+    # Root plus exactly the two capabilities the /proc poll needs. With the image user (uid 100) and no
     # capabilities the agent can read only its own processes (measured: 1 of 364 exe links on a real host).
     user: "0:0"
     cap_add: [DAC_READ_SEARCH, SYS_PTRACE]
