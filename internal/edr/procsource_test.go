@@ -63,11 +63,7 @@ func TestRealProcessSource(t *testing.T) {
 	if got.PID == 0 {
 		t.Fatal("the child process was not seen")
 	}
-	wantOS := ""
-	if runtime.GOOS != "linux" {
-		wantOS = runtime.GOOS
-	}
-	if got.OS != wantOS || got.PPID != os.Getpid() || got.ProcessStart == "" || got.GUID == "" || len(got.ExeSHA256) != 64 {
+	if got.OS != runtime.GOOS || got.PPID != os.Getpid() || got.ProcessStart == "" || got.GUID == "" || len(got.ExeSHA256) != 64 {
 		t.Errorf("incomplete event: %+v", got)
 	}
 	want, _ := filepath.EvalSymlinks(os.Args[0])
