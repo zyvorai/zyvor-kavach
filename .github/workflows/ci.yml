@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   go:
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@v7
@@ -46,7 +46,7 @@ jobs:
     # The chart tests check the Helm chart for a Linux cluster and do not run on a Windows runner.
     - run: go test ./cmd/kavach -skip "^TestChart"
   go-full:
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
       postgres:
@@ -62,7 +62,7 @@ jobs:
       env:
         KAVACH_TEST_POSTGRES_DSN: postgres://postgres:kavach-ci@127.0.0.1:5432/postgres?sslmode=disable
   image:
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner == 'ubuntu-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -91,7 +91,7 @@ jobs:
   # Response actions on a real kernel, as root: kill safeguards, nftables isolation and its expiry, all inside
   # throwaway network namespaces so the runner cannot be cut off.
   response:
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","Linux","X64","zyvor-ci"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
