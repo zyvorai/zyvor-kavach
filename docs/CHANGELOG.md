@@ -6,6 +6,12 @@ This file was written from `git log` and the docs on 2026-11-16 and has been kep
 
 ## Unreleased
 
+## v0.4.0 (2027-01-02)
+
+**Upgrade notes (behaviour changes):** upgrade the server and agent images together; a `KAVACH_TOKEN` still set to the example placeholder is refused at start. The full list is in the entries below.
+
+**Security:** node agents use a separate ingest token instead of the administrator token, tokens and passwords in command lines are masked before storage, and failed sign-ins can no longer lock out probes and working credentials.
+
 - **Ingest token for agents** ([auth.md](auth.md#the-ingest-token)). A separate `KAVACH_INGEST_TOKEN` enrols a host and sends agent data, and nothing else. The chart creates it (`kavach-ingest`) and the DaemonSet now uses it in place of the admin token. **Behaviour changes:** upgrade the server and agent images together with the chart; set `ingest.token` or `ingest.existingSecret` with `helm template` or Argo CD; response orders are no longer accepted on a self-enrolled credential; the raw `deploy/kubernetes/agent-daemonset.yaml` now needs the Secret `zyvor-edr-ingest`.
 - **Default install accuracy.** Sample data (indicators, actors, a custom rule, finance, sector, honeytoken, exposure, ITSM, BAS and eBPF rows) is shown only with `KAVACH_DEMO_DATA=1` (`demoData.enabled`). An agent in a container reports no host inventory instead of its image's. Process rules see BusyBox applets, macOS and Windows rules no longer match Linux, and a polling agent reports `proc-poll`. Derived ids (ITSM, MDR, OverWatch and others) no longer collide per host, `kavach_agents` counts `revoked` apart, and `/v1/findings` and `/v1/recent-events` take `limit` and `offset`.
 - **Install fixes.** No image or chart is published yet, and the docs now say so and give a build-from-source sequence for k3s. Versions are `0.4.0`. **Behaviour changes:** a `KAVACH_TOKEN` still set to the `REPLACE_WITH_...` placeholder of the example env files is refused at start; `gateway.backendTLS.apiVersion` now defaults to `gateway.networking.k8s.io/v1` (a release upgraded with `--reuse-values` keeps `v1alpha3`: set it to `v1`); Setura Gateway is pinned to `0.10.0`; `deploy-remote.sh --setura-gateway` now adds the NodePort Service `kavach-setura-edge`, so the console is reachable on `30943`. Follow-on `helm upgrade` commands keep the installed values. Base images are fully qualified, so Podman can build without short-name settings. `deploy-remote.sh` parses under bash 3.2 (macOS).
